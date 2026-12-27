@@ -36,7 +36,21 @@ describe("talking to the server", () => {
   });
   it("tells a refused run from a failed connection, since only one is worth retrying", async () => {
     expect(await submitRun("apartment-1", sent, answers({ error: "x" }, 400))).toBe("refused");
+    expect(await submitRun("apartment-1", sent, answers({ error: "x" }, 429))).toBe("failed");
     expect(await submitRun("apartment-1", sent, answers({ qualified: true, scores: five }))).toEqual({ qualified: true, scores: five });
+  });
+  it("posts the run to the level's address", async () => {
+    const fetcher = vi.fn(answers({ qualified: true, scores: five }));
+    await submitRun("graybox", sent, fetcher);
+    expect(fetcher).toHaveBeenCalledWith("/api/levels/graybox/scores", expect.objectContaining({ method: "POST", body: JSON.stringify(sent) }));
+  });
+  it("gives up on a server that never answers", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const silent = (_: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => { if (init.signal?.aborted) reject(init.signal.reason); });
+    expect(await fetchScores("apartment-1", silent)).toBeNull();
+    expect(await submitRun("apartment-1", sent, silent)).toBe("failed");
+    vi.restoreAllMocks();
   });
   it("makes run ids the server accepts, also without a secure connection", () => {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -109,6 +123,32 @@ describe("after a run", () => {
     await results.save("NEW");
     expect(results.view).toMatchObject({ phase: "list", message: "The leaderboard did not accept this run" });
   });
+  it("while saving it stays busy and cannot be skipped", async () => {
+    let arrive = (_: "failed") => {};
+    const { results } = setup({ submit: () => new Promise((resolve) => (arrive = resolve)) });
+    await results.start(run);
+    const waiting = results.save("NEW");
+    results.skip();
+    expect([results.view.phase, results.busy]).toEqual(["saving", true]);
+    arrive("failed");
+    await waiting;
+    expect(results.view.phase).toBe("failed");
+  });
+  it("a failed save can be skipped", async () => {
+    const { results } = setup({});
+    await results.start(run);
+    await results.save("NEW");
+    results.skip();
+    expect([results.view.phase, results.busy]).toEqual(["list", false]);
+  });
+  it("marks the later of two equal runs, and nothing in the next run", async () => {
+    const { results } = setup({ submit: async () => ({ qualified: true, scores: [entry(650, "NEW"), entry(650, "NEW")] }) });
+    await results.start(run);
+    await results.save("NEW");
+    expect(results.view.mine).toBe(1);
+    await results.start({ ...run, score: 1 });
+    expect(results.view.mine).toBe(-1);
+  });
   it("skipping shows the list", async () => {
     const { results, api } = setup({});
     await results.start(run);
@@ -116,15 +156,14 @@ describe("after a run", () => {
     expect(results.view).toMatchObject({ phase: "list", scores: five, message: "" });
     expect(api.submit).not.toHaveBeenCalled();
   });
-  it("ignores an answer that arrives after a restart", async () => {
+  it("is busy while the list loads, since the run may be in the top 5", async () => {
     let arrive = (_: Entry[]) => {};
     const { results } = setup({ fetch: () => new Promise((resolve) => (arrive = resolve)) });
+    expect(results.busy).toBe(false);
     const waiting = results.start(run);
-    expect(results.busy).toBe(false);
-    results.stop();
-    arrive([]);
+    expect(results.busy).toBe(true);
+    arrive(five);
     await waiting;
-    expect(results.busy).toBe(false);
-    expect(results.view.phase).toBe("loading");
+    expect(results.view.phase).toBe("entering");
   });
 });

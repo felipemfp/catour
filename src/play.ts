@@ -39,7 +39,7 @@ function restart(): void {
 }
 
 function onMove(move: Move): void {
-  if (!paused() && !finish.busy) pending.push(move);
+  if (!paused()) pending.push(move);
 }
 
 function frame(now: number): void {

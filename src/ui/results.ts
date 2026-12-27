@@ -27,16 +27,15 @@ export class Results {
 
   constructor(private api: Api, private onChange: () => void) {}
 
-  /** While initials are being entered, the game must not restart. */
+  /** Until a run is saved, skipped or known to be too low, a restart would lose it. */
   get busy(): boolean {
-    return this.run !== null && ["entering", "saving", "failed"].includes(this.view.phase);
+    return this.run !== null && this.view.phase !== "list";
   }
 
   async start(run: FinishedRun): Promise<void> {
     this.run = run;
     this.show({ phase: "loading", scores: null, mine: -1, message: "Loading the leaderboard" });
     const scores = await this.api.fetch();
-    if (this.run !== run) return; // the player has started another run
     if (!scores) this.show({ phase: "list", message: "The leaderboard is unavailable" });
     else if (pointsNeeded(scores, run.score) > 0) this.show({ phase: "list", scores, message: missing(scores, run.score) });
     else this.show({ phase: "entering", scores, message: "Top 5! Enter your initials" });
@@ -48,7 +47,6 @@ export class Results {
     this.show({ phase: "saving", message: "Saving" });
     const { runId, timeMs, catches, score } = run;
     const result = await this.api.submit({ runId, initials, timeMs, catches });
-    if (this.run !== run) return;
     if (result === "failed") this.show({ phase: "failed", message: "Could not save. Check your connection" });
     else if (result === "refused") this.show({ phase: "list", message: "The leaderboard did not accept this run" });
     else if (!result.qualified) {
@@ -62,11 +60,6 @@ export class Results {
 
   skip(): void {
     if (this.view.phase === "entering" || this.view.phase === "failed") this.show({ phase: "list", message: "" });
-  }
-
-  /** Forgets the run; answers that arrive later are ignored. */
-  stop(): void {
-    this.run = null;
   }
 
   private show(change: Partial<ResultsView>): void {

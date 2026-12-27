@@ -33,6 +33,7 @@ Checked on 2026-12-27 by installing these together and running the leaderboard S
 | cf | 1.4.0 |
 | @cloudflare/vite-plugin | 2.2.3 |
 | @cloudflare/vitest-plugin | 1.13.2 |
+| happy-dom | 21.0.4 |
 
 Node must be 22.19 or newer. Do not use `@cloudflare/vitest-pool-workers`: it is the old name of the Vitest plugin and is no longer updated.
 
@@ -156,6 +157,8 @@ One second is worth 100 points. Time stops counting after 120 seconds, so the no
 Valid input means: `runId` is a UUID, `initials` match `^[A-Z]{3}$`, `timeMs` is a whole number from `minTimeMs` to 600000, and `catches` is a whole number from 0 to `maxCatches`.
 
 The game creates `runId` once per run, so retrying after a lost connection cannot add the same run twice.
+
+The game cannot be restarted until the list has loaded and any top-5 run is saved or skipped; otherwise a quick restart would lose the run. Loading gives up after 3 seconds, saving after 8.
 
 ### Leaderboard storage
 

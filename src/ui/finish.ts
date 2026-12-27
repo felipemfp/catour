@@ -52,13 +52,12 @@ export class FinishScreen {
       { fetch: () => fetchScores(levelId), submit: (run) => submitRun(levelId, run) },
       () => this.render(),
     );
-    this.root.addEventListener("click", () => {
-      if (!this.tooSoon()) onRestart();
-    });
+    this.root.addEventListener("click", onRestart);
 
     const panel = find("initials");
+    // A clicked button must not take the focus, or Enter would press it again instead of saving.
+    panel.addEventListener("mousedown", (event) => event.preventDefault());
     panel.addEventListener("click", (event) => {
-      event.stopPropagation(); // the screen behind it restarts the game
       const button = (event.target as Element).closest("button");
       if (!button || this.tooSoon()) return;
       if (button.dataset.letter) this.edit(() => this.initials.add(button.dataset.letter!));
@@ -78,7 +77,7 @@ export class FinishScreen {
 
   /** While true, the game must not restart. */
   get busy(): boolean {
-    return this.results.busy;
+    return this.results.busy || (!this.root.hidden && this.tooSoon());
   }
 
   show(state: SimState, run: number): void {
@@ -97,7 +96,6 @@ export class FinishScreen {
   }
 
   hide(): void {
-    this.results.stop();
     this.root.hidden = true;
   }
 
@@ -106,7 +104,7 @@ export class FinishScreen {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (!this.busy || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.results.busy || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.repeat || this.tooSoon()) return;
     if (event.key === "Backspace") this.edit(() => this.initials.erase());
     else if (event.key === "Escape") this.results.skip();

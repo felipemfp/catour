@@ -78,6 +78,9 @@
         pointer-events: auto;
         touch-action: manipulation;
       }
+      #hud:has(~ #finish:not([hidden])) {
+        visibility: hidden;
+      }
       button:focus-visible {
         outline: 3px solid #d8344f;
         outline-offset: 2px;

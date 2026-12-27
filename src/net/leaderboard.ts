@@ -4,14 +4,16 @@ export interface Submission { runId: string; initials: string; timeMs: number; c
 export interface Ranked { qualified: boolean; scores: Entry[] }
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
-const PATIENCE_MS = 8000;
+/** Loading holds up the next run, so it gives up sooner than saving. */
+const LOAD_MS = 3000;
+const SAVE_MS = 8000;
 const url = (levelId: string) => `/api/levels/${levelId}/scores`;
 const browser: Fetcher = (...args) => fetch(...args);
 
 /** The level's best runs, or null if the leaderboard cannot be reached. */
 export async function fetchScores(levelId: string, fetcher = browser): Promise<Entry[] | null> {
   try {
-    const response = await fetcher(url(levelId), { signal: AbortSignal.timeout(PATIENCE_MS) });
+    const response = await fetcher(url(levelId), { signal: AbortSignal.timeout(LOAD_MS) });
     const body = (await response.json()) as { scores?: Entry[] };
     return response.ok && Array.isArray(body.scores) ? body.scores : null;
   } catch {
@@ -26,9 +28,9 @@ export async function submitRun(levelId: string, run: Submission, fetcher = brow
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(run),
-      signal: AbortSignal.timeout(PATIENCE_MS),
+      signal: AbortSignal.timeout(SAVE_MS),
     });
-    if (response.status >= 400 && response.status < 500) return "refused";
+    if (response.status === 400 || response.status === 404) return "refused";
     const body = (await response.json()) as Ranked;
     return response.ok && Array.isArray(body.scores) ? body : "failed";
   } catch {

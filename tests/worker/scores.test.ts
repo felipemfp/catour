@@ -29,6 +29,7 @@ describe("requests", () => {
     const response = await exports.default.fetch(`https://catour.test${path}`);
     expect(response.status).toBe(404);
     expect((await answer(response)).error).toEqual(expect.any(String));
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
   it("an unknown level cannot be written to", async () => {
     expect((await post(run(), "nowhere")).status).toBe(404);
@@ -129,6 +130,18 @@ describe("invalid input gets a 400 and is not stored", () => {
     expect(response.status).toBe(400);
     expect((await answer(response)).error).toEqual(expect.any(String));
     expect(await names()).toBe("");
+  });
+  it("says that a body is too long, whether or not its length is announced", async () => {
+    const long = JSON.stringify(run(60_000, { more: "x".repeat(5000) }));
+    const stream = () => new Blob([long]).stream();
+    for (const init of [{ body: long }, { body: stream(), duplex: "half" }]) {
+      const response = await exports.default.fetch(`${API}/apartment-1/scores`, { method: "POST", ...init } as RequestInit);
+      expect([response.status, (await answer(response)).error]).toEqual([400, "The body is too long"]);
+    }
+  });
+  it("each level has its own limits", async () => {
+    const status = async (timeMs: number, catches: number) => (await post(run(timeMs, { catches }), "graybox")).status;
+    expect([await status(20_000, 6), await status(19_999, 0), await status(20_000, 7)]).toEqual([200, 400, 400]);
   });
   it.each([[45_000, 0], [600_000, 14]])("the limits themselves are allowed: %i ms, %i catches", async (timeMs, catches) => {
     expect((await post(run(timeMs, { catches }))).status).toBe(200);

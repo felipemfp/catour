@@ -68,8 +68,9 @@ export default {
 
     let run: Submission | string | null = null;
     if (request.method === "POST") {
-      const text = Number(request.headers.get("content-length") ?? 0) > MAX_BODY ? "" : await request.text();
-      run = text.length > MAX_BODY ? "The body is too long" : check(text, rules);
+      const announced = Number(request.headers.get("content-length") ?? 0);
+      const text = announced > MAX_BODY ? null : await request.text();
+      run = text === null || text.length > MAX_BODY ? "The body is too long" : check(text, rules);
       if (typeof run === "string") return problem(400, run);
     }
 
