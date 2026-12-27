@@ -3,7 +3,9 @@ import { drawCat } from "../cat/draw";
 import { solve } from "../cat/rig";
 import { Tail } from "../cat/tail";
 import { CAT_WIDTH, height } from "../game/collide";
+import { drawBackground, drawBehind, drawFloor, drawGoal, drawSolid, type Room } from "./apartment";
 import { LaserDot } from "./dot";
+import type { Furniture } from "../levels/apartment";
 import type { Level, SimState } from "../game/types";
 
 const VIEW_HEIGHT = 6; // metres visible from top to bottom
@@ -18,7 +20,7 @@ export class Scene {
   private tail = new Tail();
   private dot = new LaserDot();
 
-  constructor(private canvas: HTMLCanvasElement, private showBox = false) {
+  constructor(private canvas: HTMLCanvasElement, private rooms: readonly Room[], private showBox = false) {
     this.ctx = canvas.getContext("2d")!;
   }
 
@@ -43,29 +45,21 @@ export class Scene {
     const right = left + width / scale;
     const px = (x: number) => (x - left) * scale;
     const py = (y: number) => pixels - (y - this.cameraY + FLOOR_DEPTH) * scale;
-    const box = (x: number, y: number, w: number, h: number) =>
-      ctx.fillRect(px(x), py(y + h), w * scale, h * scale);
+    const view = { px, py, left, right, scale, width, pixels };
 
-    ctx.fillStyle = "#c9d2e8";
-    ctx.fillRect(0, 0, width, pixels);
-    ctx.fillStyle = "#b9c4df";
-    for (let x = Math.floor(left / 5) * 5; x < right; x += 5) box(x, 1.2, 1.6, 2.4);
-
-    ctx.fillStyle = "#11131c";
-    ctx.fillRect(0, py(0), width, pixels - py(0));
-    for (const o of level.solids) {
-      if (o.x > right || o.x + o.w < left) continue;
-      ctx.fillStyle = o.clingable ? "#6a3f63" : "#11131c";
-      box(o.x, o.y, o.w, o.h);
-    }
-    ctx.fillStyle = "#4f8a5b";
-    box(level.length, 0, 0.15, 10);
+    drawBackground(ctx, view, this.rooms);
+    drawGoal(ctx, view, level.length);
+    drawFloor(ctx, view);
+    // A little wider than the screen, because decoration can stick out of its solid.
+    const visible = level.solids.filter((o) => o.x < right + 1 && o.x + o.w > left - 1);
+    for (const o of visible) if ("look" in o) drawBehind(ctx, o as Furniture, view);
+    for (const o of visible) drawSolid(ctx, o, view);
 
     const pose = this.cat.advance({ ...state, x: catX, y: catY }, seconds);
     const skeleton = solve(pose);
     const tail = this.tail.advance(skeleton, pose.tailCurl, catX, catY, seconds);
     drawCat(ctx, skeleton, tail, pose.earsBack, px(catX + CAT_WIDTH / 2), py(catY), scale);
-    this.dot.draw(ctx, level, state, catX, seconds, { px, py, right, scale });
+    this.dot.draw(ctx, level, state, catX, seconds, view);
     if (this.showBox) {
       const tall = height(state.phase);
       ctx.strokeStyle = "#d8344f";

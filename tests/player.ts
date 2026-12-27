@@ -29,14 +29,16 @@ function passes(height: number): [up: number, down: number] {
 export function playLevel(level: Level, { chases, climbs, sprintEvery = 2.5, slack = () => 0 }: Style) {
   let s = initialState();
   const states = [s];
+  const moves: { tick: number; move: Move }[] = [];
   let sprinted = -Infinity;
   let early = slack();
   let climbing: Solid | null = null;
 
   const decide = (): Move | null => {
     const front = s.x + CAT_WIDTH;
-    if (s.phase === "wall") return s.kicked ? "claw" : "leap";
-    if (s.phase === "cling") return "leap";
+    // Hands take a moment, even when the kick was planned.
+    if (s.phase === "wall") return s.phaseTicks < 6 ? null : s.kicked ? "claw" : "leap";
+    if (s.phase === "cling") return s.phaseTicks < 18 ? null : "leap";
     if (s.phase !== "run") return null;
 
     const ahead = level.solids.filter((o) => o.x >= front - 0.01).sort((a, b) => a.x - b.x);
@@ -87,12 +89,15 @@ export function playLevel(level: Level, { chases, climbs, sprintEvery = 2.5, sla
     if (s.tick > 200 * 120) throw new Error(`stuck at x=${s.x.toFixed(1)} in ${s.phase}`);
     const move = decide();
     if (move === "pounce") sprinted = s.tick;
-    if (move) early = slack();
+    if (move) {
+      moves.push({ tick: s.tick, move });
+      early = slack();
+    }
     s = step(s, move ? [move] : [], level);
     states.push(s);
     if (climbing && s.phase === "run" && s.y > 1.95) climbed.push(climbing);
     if (s.phase === "run") climbing = null;
   }
   const count = (phase: string) => states.filter((t, i) => i > 0 && t.phase === phase && states[i - 1]!.phase !== phase).length;
-  return { end: s, states, stumbles: count("stumble"), climbed };
+  return { end: s, states, moves, stumbles: count("stumble"), climbed };
 }

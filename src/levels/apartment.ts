@@ -1,7 +1,7 @@
 import type { Level, Point, Solid } from "../game/types";
 
 export type Look =
-  | "stool" | "sofa" | "cabinet" | "bookcase" | "shelf" | "basket" | "tv" | "curtain" | "dresser"
+  | "stool" | "sofa" | "cabinet" | "shelf" | "basket" | "tv" | "curtain" | "dresser"
   | "wall" | "rack" | "table" | "drawers" | "boxes" | "nightstand" | "bed" | "wardrobe" | "chair"
   | "counter" | "fridge" | "stove" | "crate" | "armchair" | "bench" | "cupboard" | "coats" | "plant";
 
