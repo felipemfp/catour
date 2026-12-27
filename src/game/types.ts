@@ -1,0 +1,31 @@
+export type Move = "leap" | "slip" | "pounce" | "claw";
+
+export type Phase =
+  | "run" | "air" | "slip" | "pounce" | "brake" | "cling"
+  | "wall" | "twist" | "stumble" | "scramble" | "squeeze" | "finished";
+
+/** A rectangle in metres. `x`, `y` is its bottom-left corner; `y` grows upwards. */
+export interface Solid { x: number; y: number; w: number; h: number; clingable?: boolean }
+export interface Point { x: number; y: number }
+
+export interface Level {
+  id: string;
+  /** The run finishes at `x >= length`. */
+  length: number;
+  solids: Solid[];
+  /** Sorted by x, covers 0..length. */
+  dotRoute: Point[];
+}
+
+export interface SimState {
+  /** Steps since the start; 120 per second. */
+  tick: number;
+  x: number; y: number; vx: number; vy: number;
+  phase: Phase;
+  /** Steps spent in the current phase. */
+  phaseTicks: number;
+  /** -1 only during a wall-kick. */
+  facing: 1 | -1;
+}
+
+export const TICKS_PER_SECOND = 120;
