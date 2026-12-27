@@ -22,7 +22,9 @@ The cat runs automatically. Four moves work the same way on both devices:
 | Pounce | swipe right | D | Lunges forward: fast, but cannot be corrected |
 | Claw | swipe left | A | Digs in to brake, or clings to curtains and shelves |
 
-**Scoring:** a faster finish scores higher, and each dot caught adds a bonus. After a catch, a new dot appears further ahead, so one run can hold several catches. At the finish, the player enters three initials to join the leaderboard, arcade style.
+**Scoring:** a faster finish scores higher, and each dot caught adds a bonus. After a catch, a new dot appears further ahead, so one run can hold several catches.
+
+**Leaderboard:** each level stores only its five best runs across all players. A run that makes the top 5 asks for three initials, arcade style, and pushes out the lowest score. Any other run shows the player's score and the points needed to get in. On a tie, the earlier score keeps its place. The same initials can appear more than once, because initials do not identify a player.
 
 ## Key Assumptions to Validate
 
@@ -46,10 +48,10 @@ In:
 - The laser dot, with a bonus for each catch
 - The cat silhouette, drawn and animated in code
 - Landscape only on phones, with a "rotate your phone" screen in portrait
-- Three-initial entry at the finish and a top-scores list
+- A top-5 leaderboard, with three-initial entry for runs that make it
 - Basic sound
 
-Technology: TypeScript and Canvas, hosted on Cloudflare. The leaderboard needs a small backend: a Worker with a D1 database. Each score stores its level ID, so new levels get their own leaderboard without rework.
+Technology: TypeScript and Canvas, hosted on Cloudflare. The leaderboard needs a small backend: a Worker with a D1 database. Each score stores its level ID, so new levels get their own top 5 without rework. The server decides whether a run qualifies, because another player may take the spot while initials are being typed.
 
 Build order:
 
@@ -75,4 +77,3 @@ If the weekend or two runs short, cut apartment detail first. Do not cut animati
 ## Open Questions
 
 - How many points is a catch worth, measured in seconds of finish time? Settle this by playing the gray box.
-- Does the leaderboard keep every run, or only the best score for each set of initials?
