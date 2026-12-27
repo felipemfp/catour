@@ -6,6 +6,7 @@ import { listenToSwipes } from "./input/swipe";
 import { graybox } from "./levels/graybox";
 import { Scene } from "./render/scene";
 import { Hud } from "./ui/hud";
+import { StartScreen } from "./ui/start";
 
 const level = graybox;
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -20,7 +21,8 @@ let pending: Move[] = [];
 let run = 0;
 let lastFrame = 0;
 
-const paused = () => document.hidden || heldUpright.matches;
+const start = new StartScreen();
+const paused = () => document.hidden || heldUpright.matches || start.open;
 
 function restart(): void {
   if (paused()) return;

@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#11131c" />
     <title>Catour</title>
     <link rel="icon" href="data:," />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <style>
       html,
       body {
@@ -48,6 +49,8 @@
       }
       #restart {
         margin-left: auto;
+      }
+      button {
         min-width: 48px;
         min-height: 48px;
         padding: 0 1rem;
@@ -59,12 +62,13 @@
         pointer-events: auto;
         touch-action: manipulation;
       }
-      #restart:focus-visible {
+      button:focus-visible {
         outline: 3px solid #d8344f;
         outline-offset: 2px;
       }
       #finish,
-      #rotate {
+      #rotate,
+      #start {
         position: fixed;
         inset: 0;
         place-content: center;
@@ -87,6 +91,35 @@
         background: #11131c;
         font-size: 1.5rem;
       }
+      #start {
+        display: grid;
+        justify-items: center;
+        gap: 1rem;
+        padding: 2rem;
+        background: #11131c;
+      }
+      #start h1,
+      #start p {
+        margin: 0;
+      }
+      #start p {
+        max-width: 24rem;
+        font-weight: 400;
+      }
+      #start-full {
+        background: #d8344f;
+        font-size: 1.25rem;
+      }
+      #start-page {
+        border: 2px solid #5b6178;
+      }
+      #start [data-for] {
+        display: none;
+      }
+      #start[data-prompt="fullscreen"] [data-for="fullscreen"],
+      #start[data-prompt="home-screen"] [data-for="home-screen"] {
+        display: block;
+      }
       @media (orientation: portrait) and (pointer: coarse) {
         #rotate {
           display: grid;
@@ -107,6 +140,14 @@
       <div>Tap or press R to run again</div>
     </div>
     <div id="rotate">Rotate your phone to play</div>
+    <div id="start" hidden>
+      <h1>Catour</h1>
+      <p data-for="home-screen">
+        For full screen, tap Share, then Add to Home Screen, and open Catour from there.
+      </p>
+      <button id="start-full" type="button" data-for="fullscreen">Play full screen</button>
+      <button id="start-page" type="button">Play in the browser</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
