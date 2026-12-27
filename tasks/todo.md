@@ -81,9 +81,9 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Deploy the static page as a Cloudflare Worker with static assets, at `catour.felipemfp.dev`. **Felipe confirms the Cloudflare account and the first deploy.**
 
 **Acceptance criteria:**
-- [ ] `npm run deploy` builds and publishes
+- [x] `npm run deploy` builds and publishes
 - [ ] The public address shows the running box on a real phone
-- [ ] The README gives the address and the deploy command
+- [x] The README gives the address and the deploy command
 
 **Verification:**
 - [ ] Open the address on a phone over mobile data
