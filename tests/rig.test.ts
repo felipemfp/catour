@@ -70,3 +70,20 @@ it("paws lie flat on the ground, bend while they swing and never dig in", () => 
     expect(Math.min(...angles), `leg ${leg} folds its paw`).toBeLessThan(-1.2);
   }
 });
+
+it("a front paw folds under the leg, then opens before it lands", () => {
+  // The angle between the foot and the paw: negative is folded under, positive is opened.
+  const bend = (s: Skeleton) => {
+    const { ankle, toe, tip } = s.legs[2]!;
+    const a = Math.atan2(tip.y - toe.y, tip.x - toe.x) - Math.atan2(toe.y - ankle.y, toe.x - ankle.x);
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  };
+  const lifted = cycle.filter((s) => s.legs[2]!.toe.y > 0.07);
+  expect(Math.min(...lifted.map(bend))).toBeLessThan(-0.9);
+  expect(Math.max(...lifted.map(bend))).toBeGreaterThan(0.3);
+});
+
+it("keeps the head level", () => {
+  const heights = cycle.map((s) => s.head.y);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.01);
+});

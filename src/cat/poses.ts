@@ -200,14 +200,15 @@ export function strideAfter(phase: Phase): number {
 export const POSES: Record<Phase, (s: SimState, cycle?: number) => Pose> = {
   run: (s, cycle = s.x / STRIDE) => blend(base, gallop(cycle, strideAt(s.vx)), clamp(s.vx / 2.5)),
   air: (s) =>
-    paddle(s.vy > 0 ? blend(tucked, leaping, clamp(s.vy / 7)) : blend(tucked, falling, clamp(-s.vy / 7)), s.phaseTicks / 50, 0.02),
+    paddle(s.vy > 0 ? blend(tucked, leaping, clamp(s.vy / 4.5)) : blend(tucked, falling, clamp(-s.vy / 7)), s.phaseTicks / 50, 0.02),
   slip: (s) => paddle(sliding, s.phaseTicks / 30, 0.014, 0.002),
   // A sprint: the same gallop, lower and flatter.
   pounce: (s, cycle = s.x / STRIDE) => {
     const sprint = gallop(cycle, strideAt(s.vx));
     return { ...sprint, hipY: sprint.hipY - 0.02, chestY: sprint.chestY - 0.03, headY: sprint.headY + 0.005, headX: 0.115, earsBack: 1, tailCurl: 0.1 };
   },
-  brake: () => braking,
+  // Skidding, with quick little steps.
+  brake: (s) => step(braking, s.phaseTicks / 16, 0.025, 0.02),
   wall: (s) => ({ ...landing, arch: landing.arch - 0.02 * clamp(s.phaseTicks / 18) }),
   // Clinging hangs from stretched arms; climbing is bunched up and moves.
   cling: (s) => paddle({ ...hanging, hipX: -0.18, chestX: 0.08, arch: 0, hindNearX: -0.23, hindFarX: -0.16, frontNearX: 0.25, frontFarX: 0.21, headTilt: 0.1 + 0.12 * wave(s.phaseTicks / 90) }, s.phaseTicks / 60, 0.012),

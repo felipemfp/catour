@@ -171,6 +171,67 @@ describe("pounce", () => {
   });
 });
 
+describe("speed stays earned", () => {
+  it("no pounce-and-leap rhythm holds a sprint", () => {
+    for (let every = 100; every <= 180; every += 8) {
+      for (let leapAfter = 6; leapAfter <= 42; leapAfter += 6) {
+        let s = running();
+        const from = s;
+        for (let i = 0; i < 2400; i++) {
+          const at = i % every;
+          s = step(s, at === 0 ? ["pounce"] : at === leapAfter ? ["leap"] : [], open);
+        }
+        const average = (s.x - from.x) / 20;
+        expect(average, `pounce every ${every}, leap after ${leapAfter}`).toBeLessThan(8.5);
+      }
+    }
+  });
+  it("a landing keeps half of the speed above running", () => {
+    const falling: SimState = { ...initialState(), phase: "air", y: 0.01, vx: 10, vy: -5 };
+    const landed = until(open, falling, inPhase("run"));
+    expect(landed.vx).toBeCloseTo(8, 0);
+  });
+  it("a wall kick recovers to running speed and no more", () => {
+    const kick: SimState = { ...initialState(), phase: "air", y: 30, vx: -3, vy: 8, kicked: true };
+    expect(wait(open, kick, 100).vx).toBe(6);
+  });
+  it("a slide sheds sprint speed", () => {
+    const s = step({ ...running(), vx: 10 }, ["slip"], open);
+    expect(wait(open, s, 55).vx).toBeLessThanOrEqual(6);
+  });
+  it("a leap from a standstill pushes off, but slower than a run", () => {
+    expect(step({ ...running(), vx: 0 }, ["leap"], open).vx).toBe(3);
+  });
+  it("a late leap off an edge adds no speed", () => {
+    const off: SimState = { ...initialState(), phase: "air", y: 5, vx: 2, edgeGrace: 5 };
+    const s = step(off, ["leap"], open);
+    expect(s.vy).toBeGreaterThan(5);
+    expect(s.vx).toBe(2);
+  });
+});
+
+it("mashing leap and slip at a wall always gets past it in the end", () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const patterns: Move[][] = [["leap", "leap", "slip"], ["leap", "slip"], ["leap"], ["leap", "slip", "slip"]];
+  for (const h of [0.4, 0.9, 2.2, 3]) {
+    const lvl = level(20, { x: 10, y: 0, w: 3, h });
+    for (const pattern of patterns) {
+      for (const every of [6, 8, 10, 14, 18]) {
+        for (const unevenness of [0, 0.6]) {
+          let s = initialState();
+          for (let next = 0, n = 0; s.phase !== "finished"; ) {
+            if (s.tick > 40 * 120) expect.fail(`${pattern} every ${every} is stuck at x=${s.x}, wall ${h} m`);
+            const press = s.tick >= next;
+            if (press) next += every * (1 + (random() - 0.5) * unevenness);
+            s = step(s, press ? [pattern[n++ % pattern.length]!] : [], lvl);
+          }
+        }
+      }
+    }
+  }
+});
+
 describe("claw", () => {
   it("brakes on the ground, then runs again", () => {
     const s = wait(open, step(running(), ["claw"], open), 30);

@@ -292,7 +292,7 @@ Every task ends with a working game, passing checks and its own pull request.
 ### Gate 2: Does it look like a cat?
 
 - [ ] `npm run check` passes and the public address has the latest version
-- [ ] Three friends watch run, leap and landing in `?view=cat`, and all say "cat" without being told
+- [x] Three friends watch run, leap and landing in `?view=cat`, and all say "cat" without being told
 - [ ] **If not, stop.** Rework the rig before building the apartment
 
 ## Phase 3: The apartment

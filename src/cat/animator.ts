@@ -1,6 +1,6 @@
 import type { Phase, SimState } from "../game/types";
 import { POSES, strideAfter, strideAt } from "./poses";
-import { addScaled, difference, type Pose } from "./rig";
+import { addScaled, difference, solve, type Pose } from "./rig";
 
 /** How long a change between poses takes. */
 const BLEND_SECONDS = 0.18;
@@ -55,6 +55,25 @@ export class CatAnimator {
       if (this.offset.hipY < 0) this.shown.hipY = target.hipY + this.offset.hipY * rise;
       if (this.offset.chestY < 0) this.shown.chestY = target.chestY + this.offset.chestY * rise;
     }
+    // Turning upright off a wall swings the paws through the floor; lifting them then would whip them.
+    const upright = !this.offset || Math.abs(this.offset.turn) < 0.8;
+    // On a wall "down" is sideways, and a cat on its way up has left the floor behind.
+    const nearFloor = upright && !["wall", "cling", "scramble", "twist"].includes(state.phase) && !(state.phase === "air" && state.vy > 0);
+    if (nearFloor) this.shown = liftPaws(this.shown);
     return this.shown;
   }
+}
+
+const FEET = ["hindNearY", "hindFarY", "frontNearY", "frontFarY"] as const;
+
+/** While poses blend, a paw can end up below the floor. Raises just that paw. */
+function liftPaws(pose: Pose): Pose {
+  const out = { ...pose };
+  // Raising a paw also swings it a little when the cat is tilted, so check again.
+  for (let i = 0; i < 3; i++) {
+    solve(out).legs.forEach(({ toe }, leg) => {
+      if (toe.y < 0) out[FEET[leg]!] -= toe.y;
+    });
+  }
+  return out;
 }

@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { CatAnimator } from "../src/cat/animator";
-import { POSES, STRIDE } from "../src/cat/poses";
+import { POSES, STRIDE, strideAfter } from "../src/cat/poses";
 import { sampleState } from "../src/cat/sample";
 import { solve } from "../src/cat/rig";
 import { Tail } from "../src/cat/tail";
-import { initialState } from "../src/game/sim";
-import type { Phase } from "../src/game/types";
+import { initialState, step } from "../src/game/sim";
+import type { Level, Move, Phase } from "../src/game/types";
 import { joints } from "./rig.test";
 
 const phases = Object.keys(POSES) as Phase[];
@@ -107,10 +107,40 @@ it("leaps nose up and falls nose down", () => {
   expect(down.hip.y - down.chest.y).toBeGreaterThan(0.03);
 });
 
+it("paws never sink into the floor when a move lands or ends", () => {
+  const cues: [string, [number, Move][]][] = [
+    ["leap", [[0, "leap"]]], ["pounce and leap", [[0, "pounce"], [14, "leap"]]], ["slip", [[0, "slip"]]],
+    ["pounce", [[0, "pounce"]]], ["brake", [[0, "claw"]]], ["drop", [[0, "leap"], [20, "slip"]]],
+  ];
+  const open: Level = { id: "open", length: 1000, solids: [], dotRoute: [] };
+  for (const [name, moves] of cues) {
+    for (let start = 120; start < 150; start += 3) {
+      const cat = new CatAnimator();
+      let s = initialState();
+      while (s.tick < start + 200) {
+        s = step(s, moves.filter(([at]) => s.tick === start + at).map(([, move]) => move), open);
+        if (s.tick % 2) continue;
+        const shown = solve(cat.advance(s, FRAME));
+        if (s.phase === "air" && s.vy > 0) continue;
+        for (const leg of shown.legs) {
+          expect(s.y + leg.toe.y, `${name}, step ${s.tick - start}, ${s.phase}`).toBeGreaterThan(-0.01);
+        }
+      }
+    }
+  }
+});
+
+it("a leap lands on the front feet", () => {
+  const landing = solve(POSES.run({ ...initialState(), vx: 6 }, strideAfter("air") + 0.08));
+  const height = (a: number, b: number) => Math.min(landing.legs[a]!.toe.y, landing.legs[b]!.toe.y);
+  expect(height(2, 3)).toBeLessThan(0.02);
+  expect(height(0, 1)).toBeGreaterThan(0.05);
+});
+
 it("no move holds its legs still", () => {
   for (const phase of phases) {
-    // Sitting, and bracing for a moment while braking or on a wall, are meant to be still.
-    if (["finished", "brake", "wall"].includes(phase)) continue;
+    // Sitting, and bracing for a moment on a wall, are meant to be still.
+    if (["finished", "wall"].includes(phase)) continue;
     const seen = Array.from({ length: 18 }, (_, i) => solve(POSES[phase](sampleState(phase, i * 2, initialState()))));
     const moves = seen[0]!.legs.map((_, leg) => {
       // Relative to the body, so that turning the whole cat does not count.

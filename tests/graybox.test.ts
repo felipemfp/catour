@@ -58,7 +58,7 @@ it("is at least 20% faster than a run with no input, which also finishes", () =>
 
 it("mashing keys without looking is at least 15% slower than a good run", () => {
   const good = play(graybox, goodRun).end.tick;
-  const patterns: Move[][] = [["leap"], ["pounce"], ["leap", "pounce"], ["leap", "slip"], ["leap", "pounce", "slip"], ["leap", "slip", "pounce", "claw"], ["claw"], ["leap", "claw"]];
+  const patterns: Move[][] = [["leap"], ["pounce"], ["leap", "pounce"], ["leap", "slip"], ["leap", "pounce", "slip"], ["leap", "slip", "pounce", "claw"], ["claw"], ["leap", "claw"], ["leap", "leap", "slip"]];
   // Nobody presses keys at perfectly even times.
   let seed = 5;
   const uneven = () => 0.7 + 0.6 * ((seed = (seed * 48271) % 2147483647) / 2147483647);

@@ -45,11 +45,13 @@ const LEDGE_HELP = 0.15;
 const IMPACT_SPEED = 1;
 /** Share of the speed above running pace that survives a landing. */
 const LANDING_KEEPS = 0.5;
+/** After this many hits on one wall the cat drops and climbs it, so mashing cannot trap it there. */
+const WALL_TRIES = 3;
 
 export function initialState(): SimState {
   return {
     tick: 0, x: 0, y: 0, vx: 0, vy: 0, phase: "run", phaseTicks: 0, facing: 1,
-    buffered: null, pounceRest: 0, edgeGrace: 0, kicked: false,
+    buffered: null, pounceRest: 0, wallX: -1, wallHits: 0, edgeGrace: 0, kicked: false,
   };
 }
 
@@ -69,7 +71,8 @@ export function step(state: SimState, moves: Move[], level: Level): SimState {
     ...state,
     tick: state.tick + 1,
     phaseTicks: state.phaseTicks + 1,
-    pounceRest: Math.max(0, state.pounceRest - 1),
+    // The cat only catches its breath on the ground, so leaping does not bring the next sprint closer.
+    pounceRest: Math.max(0, state.pounceRest - (state.phase === "air" ? 0 : 1)),
   };
   act(s, moves, level);
   s.edgeGrace = Math.max(0, s.edgeGrace - 1);
@@ -105,7 +108,7 @@ function tryMove(s: SimState, move: Move, level: Level): boolean {
       if (inAir && s.edgeGrace === 0) return false;
       if (s.phase === "wall" && s.kicked) return false;
       s.vy = LEAP_SPEED;
-      s.vx = Math.max(s.vx, LEAP_PUSH);
+      if (!inAir) s.vx = Math.max(s.vx, LEAP_PUSH);
       s.edgeGrace = 0;
       if (onWall) {
         s.vx = -KICK_BACK_SPEED;
@@ -191,7 +194,7 @@ function travel(s: SimState, level: Level): void {
   const across = sweepX(s.x, s.y, height(s.phase), s.vx * DT, solids);
   s.x = across.to;
   if (across.hit) hitSide(s, across.hit, grounded, room, level);
-  if (s.phase === "wall" || (s.phase as Phase) === "scramble") return;
+  if (s.phase === "wall" || (s.phase as Phase) === "scramble" || (across.hit && s.phase === "twist")) return;
 
   const down = sweepY(s.x, s.y, height(s.phase), s.vy * DT, solids);
   s.y = down.to;
@@ -222,7 +225,9 @@ function hitSide(s: SimState, solid: Solid, grounded: boolean, room: boolean, le
     enter(s, "run");
   } else if (impact > IMPACT_SPEED) {
     s.vy = 0;
-    enter(s, "wall");
+    s.wallHits = s.x === s.wallX ? s.wallHits + 1 : 1;
+    s.wallX = s.x;
+    enter(s, s.wallHits > WALL_TRIES ? "twist" : "wall");
   }
 }
 
