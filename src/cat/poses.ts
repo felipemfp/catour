@@ -1,5 +1,5 @@
 import type { Phase, SimState } from "../game/types";
-import { blend, type Pose } from "./rig";
+import { addScaled, blend, type Pose } from "./rig";
 
 /** Metres covered by one full gallop cycle, at running speed and at a full sprint. */
 export const STRIDE = 1.5;
@@ -90,19 +90,54 @@ const base: Pose = {
   tailAngle: 2.4, tailCurl: -0.8, turn: 0, moveX: 0, moveY: 0,
 };
 
-const leaping: Pose = {
-  ...base, hipX: -0.175, chestX: 0.165, arch: -0.016, headX: 0.105, headY: 0.05, headTilt: 0.05, earsBack: 0.4,
-  hindNearX: -0.44, hindNearY: 0.09, hindFarX: -0.41, hindFarY: 0.055,
-  frontNearX: 0.35, frontNearY: 0.15, frontFarX: 0.38, frontFarY: 0.19,
-  tailAngle: 3.0, tailCurl: 0.3, turn: 0.3,
-};
+/**
+ * A leap, as a cat really does it, by how fast it is rising: push off with the front paws
+ * folded, reach forward, fly long and level, tip over, and stretch the front legs down.
+ */
+const LEAP: readonly (readonly [vy: number, pose: Pose])[] = [
+  [-8.5, {
+    ...base, hipX: -0.13, chestX: 0.13, arch: 0.036, headX: 0.105, headY: 0.055, headTilt: 0.12, earsBack: 0.3,
+    hindNearX: -0.14, hindNearY: 0.115, hindFarX: -0.09, hindFarY: 0.1, frontNearX: 0.24, frontNearY: 0.03, frontFarX: 0.29, frontFarY: 0.055,
+    tailAngle: 2.35, tailCurl: -0.9, turn: -0.3, moveY: 0.055,
+  }],
+  [-4.5, {
+    ...base, hipX: -0.15, chestX: 0.15, arch: 0.016, headX: 0.105, headY: 0.05, headTilt: 0.05, earsBack: 0.35,
+    hindNearX: -0.25, hindNearY: 0.085, hindFarX: -0.2, hindFarY: 0.075, frontNearX: 0.31, frontNearY: 0.045, frontFarX: 0.35, frontFarY: 0.075,
+    tailAngle: 2.6, tailCurl: -0.6, turn: -0.2, moveY: 0.04,
+  }],
+  [0, {
+    ...base, hipX: -0.168, chestX: 0.162, arch: 0.002, headX: 0.105, headY: 0.045, headTilt: 0, earsBack: 0.4,
+    hindNearX: -0.34, hindNearY: 0.06, hindFarX: -0.295, hindFarY: 0.045, frontNearX: 0.355, frontNearY: 0.095, frontFarX: 0.385, frontFarY: 0.125,
+    tailAngle: 2.75, tailCurl: -0.2, moveY: 0.03,
+  }],
+  [4.5, {
+    ...base, hipX: -0.168, chestX: 0.16, arch: -0.01, headX: 0.105, headY: 0.045, headTilt: -0.05, earsBack: 0.4,
+    hindNearX: -0.41, hindNearY: 0.03, hindFarX: -0.375, hindFarY: 0.005, frontNearX: 0.31, frontNearY: 0.15, frontFarX: 0.34, frontFarY: 0.175,
+    tailAngle: 2.85, tailCurl: 0.1, turn: 0.27, moveY: 0.015,
+  }],
+  [8.5, {
+    ...base, hipX: -0.16, chestX: 0.155, arch: -0.008, headX: 0.1, headY: 0.055, headTilt: -0.1, earsBack: 0.4,
+    hindNearX: -0.365, hindNearY: 0.005, hindFarX: -0.33, hindFarY: -0.02, frontNearX: 0.2, frontNearY: 0.1, frontFarX: 0.235, frontFarY: 0.125,
+    tailAngle: 2.9, tailCurl: 0.3, turn: 0.42,
+  }],
+];
 
-const falling: Pose = {
-  ...base, arch: 0.035, headX: 0.1, headY: 0.045, headTilt: -0.15, earsBack: 0.3,
-  hindNearX: -0.13, hindNearY: 0.1, hindFarX: -0.09, hindFarY: 0.12,
-  frontNearX: 0.22, frontNearY: 0.01, frontFarX: 0.26, frontFarY: 0.04,
-  tailAngle: 2.3, tailCurl: -0.6, turn: -0.22, moveY: 0.03,
-};
+/** The leap pose for a vertical speed, on a smooth curve through the poses above. */
+function leapAt(vy: number): Pose {
+  const v = Math.min(8.5, Math.max(-8.5, vy));
+  let i = 1;
+  while (i < LEAP.length - 1 && v > LEAP[i]![0]) i++;
+  const [low, a] = LEAP[i - 1]!;
+  const [high, b] = LEAP[i]!;
+  const width = high - low;
+  const t = (v - low) / width;
+  const slope = (k: number) => {
+    const [from, to] = [LEAP[Math.max(0, k - 1)]!, LEAP[Math.min(LEAP.length - 1, k + 1)]!];
+    return addScaled(to[1], from[1], -1, width / (to[0] - from[0]));
+  };
+  const middle = addScaled(addScaled(a, a, 2 * t ** 3 - 3 * t ** 2), b, -2 * t ** 3 + 3 * t ** 2);
+  return addScaled(addScaled(middle, slope(i - 1), t ** 3 - 2 * t ** 2 + t), slope(i), t ** 3 - t ** 2);
+}
 
 const flat: Pose = {
   ...base, hipX: -0.16, hipY: 0.078, chestX: 0.12, chestY: 0.075, arch: 0, headX: 0.105, headY: 0.012,
@@ -112,14 +147,6 @@ const flat: Pose = {
 const sliding: Pose = {
   ...flat, hindNearX: -0.435, hindNearY: 0.03, hindFarX: -0.425, hindFarY: 0.015,
   frontNearX: 0.35, frontNearY: 0.02, frontFarX: 0.345, frontFarY: 0.014,
-};
-
-/** The top of a leap, with all four feet tucked up. */
-const tucked: Pose = {
-  ...base, arch: 0.03, headX: 0.1, headY: 0.055, headTilt: -0.05, earsBack: 0.35,
-  hindNearX: -0.14, hindNearY: 0.09, hindFarX: -0.1, hindFarY: 0.1,
-  frontNearX: 0.13, frontNearY: 0.09, frontFarX: 0.17, frontFarY: 0.11,
-  tailAngle: 2.6, tailCurl: -0.2, turn: 0.05, moveY: 0.02,
 };
 
 const braking: Pose = {
@@ -199,8 +226,7 @@ export function strideAfter(phase: Phase): number {
 /** What the cat looks like in each phase. `cycle` counts strides since the run began. */
 export const POSES: Record<Phase, (s: SimState, cycle?: number) => Pose> = {
   run: (s, cycle = s.x / STRIDE) => blend(base, gallop(cycle, strideAt(s.vx)), clamp(s.vx / 2.5)),
-  air: (s) =>
-    paddle(s.vy > 0 ? blend(tucked, leaping, clamp(s.vy / 4.5)) : blend(tucked, falling, clamp(-s.vy / 7)), s.phaseTicks / 50, 0.02),
+  air: (s) => leapAt(s.vy),
   slip: (s) => paddle(sliding, s.phaseTicks / 30, 0.014, 0.002),
   // A sprint: the same gallop, lower and flatter.
   pounce: (s, cycle = s.x / STRIDE) => {

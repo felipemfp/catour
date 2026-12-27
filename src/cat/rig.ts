@@ -52,9 +52,10 @@ export function difference(a: Pose, b: Pose): Pose {
   return out;
 }
 
-export function addScaled(a: Pose, b: Pose, scale: number): Pose {
+/** `(a + b * scale) * size`. */
+export function addScaled(a: Pose, b: Pose, scale: number, size = 1): Pose {
   const out = {} as Pose;
-  for (const key of Object.keys(a) as (keyof Pose)[]) out[key] = a[key] + b[key] * scale;
+  for (const key of Object.keys(a) as (keyof Pose)[]) out[key] = (a[key] + b[key] * scale) * size;
   return out;
 }
 

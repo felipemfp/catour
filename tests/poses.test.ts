@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CatAnimator } from "../src/cat/animator";
 import { POSES, STRIDE, strideAfter } from "../src/cat/poses";
 import { sampleState } from "../src/cat/sample";
@@ -128,6 +128,54 @@ it("paws never sink into the floor when a move lands or ends", () => {
       }
     }
   }
+});
+
+describe("the arc of a leap", () => {
+  const at = (vy: number) => solve(POSES.air({ ...sampleState("air", 0, initialState()), vy }));
+  const pitch = (vy: number) => Math.atan2(at(vy).chest.y - at(vy).hip.y, at(vy).chest.x - at(vy).hip.x);
+  const length = (vy: number) => Math.hypot(at(vy).chest.x - at(vy).hip.x, at(vy).chest.y - at(vy).hip.y);
+
+  it("tips over steadily from nose up to nose down, without wobbling", () => {
+    let last = pitch(8.5);
+    expect(last).toBeGreaterThan(0.3);
+    for (let vy = 8; vy >= -8.5; vy -= 0.5) {
+      expect(pitch(vy), `vy ${vy}`).toBeLessThanOrEqual(last + 0.001);
+      last = pitch(vy);
+    }
+    expect(last).toBeLessThan(-0.2);
+  });
+  it("is long and level at the top, not tucked up", () => {
+    expect(Math.abs(pitch(0))).toBeLessThan(0.1);
+    expect(length(0)).toBeGreaterThan(length(-8.5));
+    const { legs, chest, hip } = at(0);
+    for (const leg of [legs[2]!, legs[3]!]) expect(leg.toe.x - chest.x).toBeGreaterThan(0.12);
+    for (const leg of [legs[0]!, legs[1]!]) expect(hip.x - leg.toe.x).toBeGreaterThan(0.1);
+  });
+  it("pushes off with straight hind legs and the front paws folded", () => {
+    const { legs, chest } = at(8.5);
+    for (const leg of [legs[0]!, legs[1]!]) expect(Math.hypot(leg.toe.x - leg.root.x, leg.toe.y - leg.root.y)).toBeGreaterThan(0.24);
+    for (const leg of [legs[2]!, legs[3]!]) expect(Math.hypot(leg.toe.x - chest.x, leg.toe.y - chest.y)).toBeLessThan(0.17);
+  });
+  it("reaches down for the ground with the front legs before landing", () => {
+    const { legs } = at(-8.5);
+    const front = Math.max(legs[2]!.toe.y, legs[3]!.toe.y);
+    const hind = Math.min(legs[0]!.toe.y, legs[1]!.toe.y);
+    expect(front).toBeLessThan(0.05);
+    expect(hind).toBeGreaterThan(front + 0.05);
+  });
+  it("sinks into the landing, more after a longer fall, then stands back up", () => {
+    const lowest = (vy: number) => {
+      const cat = new CatAnimator();
+      cat.advance({ ...initialState(), phase: "air", tick: 1, phaseTicks: 1, vx: 6, vy }, FRAME);
+      let low = 1;
+      for (let t = 2; t < 40; t += 2) {
+        const pose = cat.advance({ ...initialState(), tick: t, phaseTicks: t - 2, vx: 6, x: t / 20 }, FRAME);
+        low = Math.min(low, (pose.hipY + pose.chestY) / 2);
+      }
+      return low;
+    };
+    expect(lowest(-8.5)).toBeLessThan(lowest(-0.5) - 0.02);
+  });
 });
 
 it("a leap lands on the front feet", () => {
