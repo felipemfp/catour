@@ -3,14 +3,18 @@ import { initialState, step } from "./game/sim";
 import type { Move } from "./game/types";
 import { listenToKeyboard } from "./input/keyboard";
 import { listenToSwipes } from "./input/swipe";
+import { apartment, ROOMS } from "./levels/apartment";
 import { graybox } from "./levels/graybox";
 import { Scene } from "./render/scene";
+import { FinishScreen } from "./ui/finish";
 import { Hud } from "./ui/hud";
 import { StartScreen } from "./ui/start";
 
-const level = graybox;
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
-const scene = new Scene(canvas, new URLSearchParams(location.search).has("box"));
+const query = new URLSearchParams(location.search);
+/** `?level=graybox` plays the old test level; `?box` shows the collision box. */
+const level = query.get("level") === "graybox" ? graybox : apartment;
+const scene = new Scene(canvas, level === apartment ? ROOMS : [{ name: "living room", from: 0 }], query.has("box"));
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
 
@@ -31,6 +35,7 @@ function restart(): void {
   pending = [];
   scene.reset();
   hud.showRun(++run);
+  finish.hide();
 }
 
 function onMove(move: Move): void {
@@ -51,15 +56,16 @@ function frame(now: number): void {
     pending = [];
     if (state.phase === "finished") {
       previous = state;
-      hud.showFinish(state.tick, run);
+      finish.show(state, run);
     }
   }
   scene.draw(level, previous, state, clock.exactTick - target, Math.min(0.1, (now - lastFrame) / 1000));
   lastFrame = now;
-  hud.showTime(state.tick);
+  hud.update(state);
 }
 
 const hud = new Hud(restart);
+const finish = new FinishScreen(restart);
 hud.showRun(++run);
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);

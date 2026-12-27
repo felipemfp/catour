@@ -1,4 +1,5 @@
 import { CAT_HEIGHT, CAT_WIDTH, FLAT_HEIGHT, height, overlapsSolid, supported, sweepX, sweepY } from "./collide";
+import { advanceDot, FULL_LEAD } from "./dot";
 import { TICKS_PER_SECOND, type Level, type Move, type Phase, type SimState, type Solid } from "./types";
 
 const DT = 1 / TICKS_PER_SECOND;
@@ -52,6 +53,7 @@ export function initialState(): SimState {
   return {
     tick: 0, x: 0, y: 0, vx: 0, vy: 0, phase: "run", phaseTicks: 0, facing: 1,
     buffered: null, pounceRest: 0, wallX: -1, wallHits: 0, edgeGrace: 0, kicked: false,
+    dot: { lead: FULL_LEAD, catches: 0 },
   };
 }
 
@@ -80,6 +82,7 @@ export function step(state: SimState, moves: Move[], level: Level): SimState {
   else if (s.phase === "wall" || s.phase === "cling") hold(s);
   else travel(s, level);
   if (s.vx >= 0) s.facing = 1;
+  s.dot = advanceDot(s.dot, s.x + CAT_WIDTH / 2, s.y + height(s.phase) / 2, s.vx, level);
   if (s.x >= level.length) enter(s, "finished");
   return s;
 }

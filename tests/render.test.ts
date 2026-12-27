@@ -1,0 +1,73 @@
+import { expect, it } from "vitest";
+import { initialState } from "../src/game/sim";
+import { apartment } from "../src/levels/apartment";
+import { drawSolid, type View } from "../src/render/apartment";
+import { LaserDot } from "../src/render/dot";
+
+/** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
+function fakeCanvas() {
+  const rects: { x: number; top: number; w: number; h: number }[] = [];
+  const circles: { x: number; radius: number }[] = [];
+  const glows: number[] = [];
+  const nothing = () => {};
+  const ctx = {
+    fillRect: (x: number, top: number, w: number, h: number) => rects.push({ x, top, w, h }),
+    arc: (x: number, _y: number, radius: number) => circles.push({ x, radius }),
+    createRadialGradient: (x: number) => (glows.push(x), { addColorStop: nothing }),
+    beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing, fill: nothing,
+    strokeRect: nothing, roundRect: nothing, ellipse: nothing,
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows };
+}
+const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
+
+it("draws every solid as exactly its collision box, with nothing sticking out", () => {
+  for (const o of apartment.solids) {
+    const { ctx, rects } = fakeCanvas();
+    drawSolid(ctx, o, view);
+    const name = `${(o as { look?: string }).look} at ${o.x}`;
+    const left = Math.min(...rects.map((r) => r.x));
+    const right = Math.max(...rects.map((r) => r.x + r.w));
+    expect(left, name).toBeGreaterThanOrEqual(o.x - 1e-6);
+    expect(right, name).toBeLessThanOrEqual(o.x + o.w + 1e-6);
+    expect(Math.min(...rects.map((r) => r.top)), name).toBeGreaterThanOrEqual(-(o.y + o.h) - 1e-6);
+    if (name.startsWith("plant")) continue; // a pot with leaves, not a block
+    expect(rects[0], name).toEqual({ x: o.x, top: -(o.y + o.h), w: o.w, h: o.h });
+  }
+});
+
+/** Draws the dot with a lead of 0.7 metres, then again just after it escaped. */
+function escape(catches: number, reset = false) {
+  const dot = new LaserDot();
+  const at = (lead: number, caught: number) => ({ ...initialState(), x: 100, dot: { lead, catches: caught } });
+  dot.draw(fakeCanvas().ctx, apartment, at(0.7, 0), 100, 0.016, view);
+  if (reset) dot.reset();
+  const after = fakeCanvas();
+  dot.draw(after.ctx, apartment, at(12, catches), 100, 0.016, view);
+  return after;
+}
+
+it("the dot darts away instead of jumping, and flashes only when it is caught", () => {
+  const start = 100 + 0.25 + 0.7;
+  const missed = escape(0);
+  expect(missed.glows[0]).toBeLessThan(start + 2);
+  expect(missed.circles).toEqual([]);
+  expect(escape(1).circles[0]!.x).toBeCloseTo(start);
+});
+
+it("a restart does not make the dot dart or flash", () => {
+  const { glows, circles } = escape(1, true);
+  expect(glows[0]).toBeCloseTo(100 + 0.25 + 12);
+  expect(circles).toEqual([]);
+});
+
+it("the glow grows smoothly as the dot comes onto the screen", () => {
+  const sizes: number[] = [];
+  for (let lead = 11; lead > 5; lead -= 0.03) {
+    const { ctx, rects } = fakeCanvas();
+    new LaserDot().draw(ctx, apartment, { ...initialState(), dot: { lead, catches: 0 } }, 100, 0.016, { ...view, right: 108 });
+    sizes.push(rects[0]!.w);
+  }
+  expect(sizes.at(-1)! / sizes[0]!).toBeGreaterThan(1.5);
+  sizes.forEach((size, i) => i && expect(size / sizes[i - 1]!).toBeLessThan(1.1));
+});
