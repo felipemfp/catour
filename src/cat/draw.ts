@@ -35,19 +35,19 @@ export function drawCat(
 function body(ctx: CanvasRenderingContext2D, { hip, mid, chest, head }: Skeleton): void {
   const back = towards(hip, mid, -0.03);
   chain(ctx, curve([
-    { ...back, r: 0.045 }, { ...hip, r: 0.06 }, { ...mid, r: 0.056 }, { ...chest, r: 0.064 },
+    { ...back, r: 0.045 }, { ...hip, r: 0.06 }, { ...mid, r: 0.05 }, { ...chest, r: 0.064 },
     { ...towards(chest, head, 0.055), r: 0.05 }, { ...head, r: 0.042 },
   ]));
 }
 
-function hindLeg(ctx: CanvasRenderingContext2D, { root, knee, ankle, toe }: Leg): void {
+function hindLeg(ctx: CanvasRenderingContext2D, { root, knee, ankle, toe, tip }: Leg): void {
   chain(ctx, [{ ...root, r: 0.052 }, { ...knee, r: 0.028 }, { ...ankle, r: 0.014 }, { ...toe, r: 0.012 }]);
-  dot(ctx, toe, PAW);
+  chain(ctx, [{ ...toe, r: PAW }, { ...tip, r: 0.013 }]);
 }
 
-function frontLeg(ctx: CanvasRenderingContext2D, { root, knee, ankle, toe }: Leg): void {
+function frontLeg(ctx: CanvasRenderingContext2D, { root, knee, ankle, toe, tip }: Leg): void {
   chain(ctx, [{ ...root, r: 0.036 }, { ...knee, r: 0.022 }, { ...ankle, r: 0.013 }, { ...toe, r: 0.012 }]);
-  dot(ctx, toe, PAW);
+  chain(ctx, [{ ...toe, r: PAW }, { ...tip, r: 0.013 }]);
 }
 
 function head(ctx: CanvasRenderingContext2D, cat: Skeleton, earsBack: number): void {

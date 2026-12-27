@@ -12,7 +12,7 @@ const goodRun: Cue[] = [
   { x: 29, move: "slip" },
   { x: 38.2, move: "leap" },
   { x: 43.8, move: "leap" },
-  { x: 50.8, move: "leap" },
+  { x: 51, move: "leap" },
   { x: 60.5, move: "pounce" },
   { x: 63, move: "leap" },
   { x: 65, move: "leap", phase: "wall" },

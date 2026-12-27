@@ -25,7 +25,8 @@ export interface Pose {
   turn: number; moveX: number; moveY: number;
 }
 
-export interface Leg { root: Point; knee: Point; ankle: Point; toe: Point }
+/** `tip` is the end of the paw, which bends at `toe`. */
+export interface Leg { root: Point; knee: Point; ankle: Point; toe: Point; tip: Point }
 
 export interface Skeleton {
   hip: Point; mid: Point; chest: Point; head: Point;
@@ -91,7 +92,7 @@ export function solve(p: Pose): Skeleton {
     chest: place(chest),
     head: place({ x: chest.x + p.headX, y: chest.y + p.headY }),
     headAngle: p.headTilt + p.turn,
-    legs: legs.map((l) => ({ root: place(l.root), knee: place(l.knee), ankle: place(l.ankle), toe: place(l.toe) })),
+    legs: legs.map((l) => ({ root: place(l.root), knee: place(l.knee), ankle: place(l.ankle), toe: place(l.toe), tip: place(l.tip) })),
     tailAngle: p.tailAngle + p.turn,
   };
 }
@@ -126,5 +127,23 @@ function leg(root: Point, want: Point, bones: readonly [number, number, number],
     x: root.x + Math.cos(angle + inner * bend) * upper,
     y: root.y + Math.sin(angle + inner * bend) * upper,
   };
-  return { root, knee, ankle, toe: { x: ankle.x - lift.x, y: ankle.y - lift.y } };
+  const toe = { x: ankle.x - lift.x, y: ankle.y - lift.y };
+  const paw = pawAngle(root, ankle, toe, bend);
+  return { root, knee, ankle, toe, tip: { x: toe.x + Math.cos(paw) * PAW_LENGTH, y: toe.y + Math.sin(paw) * PAW_LENGTH } };
+}
+
+const PAW_LENGTH = 0.036;
+
+/**
+ * A paw lies flat on the ground. Lifted, it follows the foot, so it peels off and trails
+ * behind; a front paw also folds under the leg, then opens as it reaches ahead to land.
+ */
+function pawAngle(root: Point, ankle: Point, toe: Point, bend: 1 | -1): number {
+  const along = Math.atan2(toe.y - ankle.y, toe.x - ankle.x);
+  const ahead = clamp((toe.x - root.x) / 0.12);
+  const fold = bend === -1 ? 1.3 * (1 - ahead) - 0.4 * ahead : 0.3;
+  const angle = (along - fold) * clamp((toe.y - 0.001) / 0.05);
+  // Near the ground the end of the paw must not dig in.
+  const lowest = Math.asin(Math.min(1, Math.max(0, toe.y + 0.003) / PAW_LENGTH)) + clamp((toe.y - 0.033) / 0.03) * Math.PI;
+  return Math.max(angle, -lowest);
 }

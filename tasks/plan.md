@@ -72,7 +72,6 @@ export interface SimState {
   pounceRest: number;    // steps until the cat may pounce again
   edgeGrace: number;     // steps left in which a leap counts after an edge
   kicked: boolean;       // has kicked off a wall and not landed or clung since
-  fromGround: boolean;   // the last pounce started on the ground
   dot: { lead: number; catches: number };  // added in Task 14
 }
 
@@ -88,14 +87,16 @@ The page works out how many steps to run from the total running time, not by add
 
 | Move | On the ground | In the air |
 |---|---|---|
-| Leap | Jump | Kick off a wall during the `wall` phase, once until the cat lands or clings; otherwise blocked |
+| Leap | Jump, keeping the running speed: a run-up with Pounce makes it longer. Also allowed during a Pounce | Kick off a wall during the `wall` phase, once until the cat lands or clings; otherwise blocked |
 | Slip | Slide under low gaps | Drop faster |
-| Pounce | Lunge 3.3 metres forward; other moves are blocked until it ends, and the next Pounce is blocked for 750 ms after that | Same, without falling; blocked on a wall |
+| Pounce | Sprint for 300 ms, speeding up to 11 metres per second. Only Leap can interrupt it, and the next Pounce is blocked for 750 ms after that | Blocked |
 | Claw | Brake briefly | Cling to a `clingable` surface for up to 1 second; Leap kicks off and Slip lets go |
 
 A **blocked** move waits in `buffered` for up to 12 steps (100 ms). It runs as soon as it is allowed, or is dropped. A newer blocked move replaces it.
 
 A Leap still counts up to 83 ms after leaving an edge.
+
+**Speed is gained on the ground, never in the air.** A leap keeps the speed it started with, and each landing keeps half of whatever is above running speed. The one exception is a wall kick, which recovers to running speed. A leap from a standstill pushes off at 3 metres per second, so that a cat at a wall is never stuck.
 
 Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
 

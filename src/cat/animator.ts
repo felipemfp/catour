@@ -1,5 +1,5 @@
 import type { Phase, SimState } from "../game/types";
-import { POSES } from "./poses";
+import { POSES, strideAfter, strideAt } from "./poses";
 import { addScaled, difference, type Pose } from "./rig";
 
 /** How long a change between poses takes. */
@@ -17,13 +17,20 @@ export class CatAnimator {
   private tick = 0;
   private entered = 0;
   private vy = 0;
+  private x = 0;
+  private cycle = 0;
   private shown: Pose | null = null;
   private offset: Pose | null = null;
   private progress = 1;
 
   advance(state: SimState, seconds: number): Pose {
     if (state.tick < this.tick) this.phase = this.shown = this.offset = null;
-    const target = POSES[state.phase](state);
+    const striding = (phase: Phase | null) => phase === "run" || phase === "pounce";
+    if (this.phase === null) this.cycle = 0;
+    else if (striding(state.phase) && !striding(this.phase)) this.cycle = strideAfter(this.phase);
+    else this.cycle += Math.max(0, state.x - this.x) / strideAt(state.vx);
+    this.x = state.x;
+    const target = POSES[state.phase](state, this.cycle);
     // The step the phase began on. A late jump off an edge enters "air" again without leaving it.
     const entered = state.tick - state.phaseTicks;
     if (state.phase !== this.phase || entered !== this.entered || Math.abs(state.vy - this.vy) > BUMP) {

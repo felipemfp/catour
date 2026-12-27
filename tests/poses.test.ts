@@ -29,13 +29,15 @@ function biggestStep(from: Phase, to: Phase, stay: number, x: number): number {
   return biggest;
 }
 
-it.each(phases)("changing from %s never jerks a joint more than 15 cm in a frame", (from) => {
+it.each(phases)("changing from %s never jerks a joint", (from) => {
   for (const to of phases) {
+    // At a sprint, a planted foot alone moves 18 cm under the body in every frame.
+    const limit = [from, to].includes("pounce") ? 11 / 60 + 0.06 : 0.15;
     for (const stay of [6, 17, 24, 36, 48]) {
       // The stride can be anywhere in its cycle when the phase changes.
       for (let x = 0; x < STRIDE; x += STRIDE / 10) {
         const step = biggestStep(from, to, stay, x);
-        if (step >= 0.15) expect.fail(`${from} to ${to} after ${stay} at ${x}: ${step}`);
+        if (step >= limit) expect.fail(`${from} to ${to} after ${stay} at ${x}: ${step}`);
       }
     }
   }
@@ -103,6 +105,20 @@ it("leaps nose up and falls nose down", () => {
   const down = solve(POSES.air({ ...air, vy: -8 }));
   expect(up.chest.y - up.hip.y).toBeGreaterThan(0.05);
   expect(down.hip.y - down.chest.y).toBeGreaterThan(0.03);
+});
+
+it("no move holds its legs still", () => {
+  for (const phase of phases) {
+    // Sitting, and bracing for a moment while braking or on a wall, are meant to be still.
+    if (["finished", "brake", "wall"].includes(phase)) continue;
+    const seen = Array.from({ length: 18 }, (_, i) => solve(POSES[phase](sampleState(phase, i * 2, initialState()))));
+    const moves = seen[0]!.legs.map((_, leg) => {
+      // Relative to the body, so that turning the whole cat does not count.
+      const reach = seen.map((s) => Math.hypot(s.legs[leg]!.toe.x - s.legs[leg]!.root.x, s.legs[leg]!.toe.y - s.legs[leg]!.root.y));
+      return Math.max(...reach) - Math.min(...reach);
+    });
+    expect(Math.max(...moves), phase).toBeGreaterThan(0.012);
+  }
 });
 
 it("planted feet do not slide at the speed the game runs", () => {

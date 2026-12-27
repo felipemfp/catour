@@ -57,3 +57,16 @@ it("gathers and stretches like a galloping cat", () => {
   const arch = (i: number) => cycle[i]!.mid.y - (cycle[i]!.hip.y + cycle[i]!.chest.y) / 2;
   expect(arch(spans.indexOf(Math.min(...spans)))).toBeGreaterThan(arch(spans.indexOf(Math.max(...spans))) + 0.03);
 });
+
+it("paws lie flat on the ground, bend while they swing and never dig in", () => {
+  for (let leg = 0; leg < 4; leg++) {
+    const angles = cycle.map((s) => {
+      const { toe, tip } = s.legs[leg]!;
+      expect(tip.y).toBeGreaterThan(-0.005);
+      const angle = Math.atan2(tip.y - toe.y, tip.x - toe.x);
+      if (toe.y < 0.001) expect(Math.abs(angle)).toBeLessThan(0.1);
+      return angle;
+    });
+    expect(Math.min(...angles), `leg ${leg} folds its paw`).toBeLessThan(-1.2);
+  }
+});

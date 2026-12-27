@@ -1,49 +1,84 @@
 import type { Phase, SimState } from "../game/types";
 import { blend, type Pose } from "./rig";
 
-/** Metres covered by one full gallop cycle. */
+/** Metres covered by one full gallop cycle, at running speed and at a full sprint. */
 export const STRIDE = 1.5;
+const SPRINT_STRIDE = 2.4;
 
-const TAU = Math.PI * 2;
-/** How far a planted foot travels under the body, and the share of the cycle that takes. */
-const SWEEP = 0.22;
-const PLANTED = SWEEP / STRIDE;
-
-/**
- * One foot through the cycle: planted and moving back, then lifted and swung forward.
- * `reach` stretches the swing: negative trails behind after pushing off, positive reaches
- * ahead before landing.
- */
-function paw(cycle: number, lands: number, centre: number, lift: number, reach: number) {
-  const t = (((cycle - lands) % 1) + 1) % 1;
-  if (t < PLANTED) return { x: centre + SWEEP / 2 - t * STRIDE, y: 0 };
-  const u = (t - PLANTED) / (1 - PLANTED);
-  // A curve that leaves and lands at the speed of the ground, so the foot never jerks.
-  const speed = -STRIDE * (1 - PLANTED);
-  const h = (2 * u ** 3 - 3 * u ** 2 + 1) * (-SWEEP / 2) + (u ** 3 - 2 * u ** 2 + u) * speed * 0.35
-    + (-2 * u ** 3 + 3 * u ** 2) * (SWEEP / 2) + (u ** 3 - u ** 2) * speed * 0.35;
-  const when = reach < 0 ? 0.22 : 0.78;
-  const stretch = reach * Math.exp(-(((u - when) / 0.2) ** 2)) * Math.min(1, u * 8, (1 - u) * 8);
-  return { x: centre + h + stretch, y: lift * Math.sin(Math.PI * u) ** 0.9 };
+/** Faster running takes longer strides, not just quicker ones. */
+export function strideAt(speed: number): number {
+  return STRIDE + (SPRINT_STRIDE - STRIDE) * clamp((speed - 6) / 5);
 }
 
-/** The run. `cycle` counts strides, so feet stay planted at any speed. */
-export function gallop(cycle: number): Pose {
-  // 1 when stretched out in the air, -1 when gathered up with the hind feet under the chest.
-  const stretch = Math.cos(TAU * (cycle - 0.32));
-  const half = 0.135 + 0.032 * stretch;
-  const hindNear = paw(cycle, 0, -0.06, 0.11, -0.12);
-  const hindFar = paw(cycle, 0.07, -0.05, 0.1, -0.12);
-  const frontNear = paw(cycle, 0.55, 0.13, 0.11, 0.1);
-  const frontFar = paw(cycle, 0.47, 0.14, 0.1, 0.1);
+const TAU = Math.PI * 2;
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const wave = (cycle: number) => Math.sin(TAU * cycle);
+
+/** How far a planted foot travels under the body. */
+const SWEEP = 0.36;
+
+/** A foot's path while it is lifted: when (0 to 1), and where relative to the middle of the cat. */
+type Swing = readonly (readonly [when: number, x: number, y: number])[];
+
+/** Pushes off far behind, stays stretched, folds up under the hip and lands under the chest. */
+const HIND: Swing = [
+  [0, -0.3, 0], [0.15, -0.435, 0.08], [0.33, -0.385, 0.13], [0.55, -0.17, 0.115], [0.76, 0.04, 0.085], [0.91, 0.105, 0.035], [1, 0.06, 0],
+];
+/** Trails under the belly, folds below the chest and reaches far ahead to land. */
+const FRONT: Swing = [
+  [0, -0.06, 0], [0.13, -0.14, 0.045], [0.3, -0.08, 0.095], [0.5, 0.09, 0.115], [0.72, 0.29, 0.13], [0.88, 0.365, 0.075], [1, 0.3, 0],
+];
+
+/** One foot through the cycle: planted and moving back with the ground, then along its swing. */
+function paw(cycle: number, lands: number, swing: Swing, stride: number) {
+  const t = (((cycle - lands) % 1) + 1) % 1;
+  const planted = SWEEP / stride; // share of the cycle
+  if (t < planted) return { x: swing.at(-1)![1] - t * stride, y: 0 };
+  const u = (t - planted) / (1 - planted);
+  // Leaves and lands at the speed of the ground, so the foot never jerks.
+  const ground = -stride * (1 - planted);
+  let i = 1;
+  while (i < swing.length - 1 && u > swing[i]![0]) i++;
+  const [from, to] = [swing[i - 1]!, swing[i]!];
+  const slope = (k: number, axis: 1 | 2) => {
+    if (k === 0 || k === swing.length - 1) return axis === 1 ? ground * 0.6 : (k === 0 ? 0.3 : -0.3);
+    return (swing[k + 1]![axis] - swing[k - 1]![axis]) / (swing[k + 1]![0] - swing[k - 1]![0]);
+  };
+  const width = to[0] - from[0];
+  const v = (u - from[0]) / width;
+  const at = (axis: 1 | 2) =>
+    (2 * v ** 3 - 3 * v ** 2 + 1) * from[axis] + (v ** 3 - 2 * v ** 2 + v) * width * slope(i - 1, axis)
+    + (-2 * v ** 3 + 3 * v ** 2) * to[axis] + (v ** 3 - v ** 2) * width * slope(i, axis);
+  return { x: at(1), y: Math.max(0, at(2)) };
+}
+
+/**
+ * The run: a rotary gallop. The hind feet push off (0 to 0.3), the cat flies stretched out
+ * (0.4), the front feet land one after the other (0.5 to 0.8), and the body coils up in the
+ * air so the hind feet land ahead of where the front feet were (0.9).
+ */
+export function gallop(cycle: number, stride = STRIDE): Pose {
+  // 1 when stretched out, -1 when coiled up.
+  const stretch = Math.cos(TAU * (cycle - 0.38));
+  const half = 0.132 + 0.044 * stretch;
+  // Up during both flights, down while feet carry the weight.
+  const bob = 0.01 * Math.cos(2 * TAU * (cycle - 0.4));
+  const hipY = 0.216 + bob + 0.02 * Math.cos(TAU * (cycle - 0.66));
+  const chestY = 0.216 + bob + 0.02 * Math.cos(TAU * (cycle - 0.2));
+  const hindNear = paw(cycle, 0, HIND, stride);
+  const hindFar = paw(cycle, 0.08, HIND, stride);
+  const frontNear = paw(cycle, 0.56, FRONT, stride);
+  const frontFar = paw(cycle, 0.48, FRONT, stride);
   return {
-    hipX: -half - 0.01, hipY: 0.222 + 0.012 * Math.cos(TAU * (cycle - 0.28)),
-    chestX: half, chestY: 0.222 + 0.012 * Math.cos(TAU * (cycle - 0.85)),
-    arch: 0.018 - 0.03 * stretch,
-    headX: 0.105, headY: 0.055 + 0.006 * stretch, headTilt: -0.08, earsBack: 0.35,
+    hipX: -half - 0.012, hipY, chestX: half, chestY,
+    arch: 0.022 - 0.038 * stretch,
+    // The head stays level while the body works underneath it.
+    headX: 0.1 + 0.012 * stretch, headY: 0.278 - chestY, headTilt: -0.05, earsBack: 0.35,
     hindNearX: hindNear.x, hindNearY: hindNear.y, hindFarX: hindFar.x, hindFarY: hindFar.y,
     frontNearX: frontNear.x, frontNearY: frontNear.y, frontFarX: frontFar.x, frontFarY: frontFar.y,
-    tailAngle: 2.85 - 0.15 * stretch, tailCurl: -0.5, turn: 0, moveX: 0, moveY: 0,
+    // The tail answers the hips a moment later.
+    tailAngle: 2.95 + 0.3 * Math.cos(TAU * (cycle - 0.8)), tailCurl: -0.35 - 0.5 * Math.cos(TAU * (cycle - 0.62)),
+    turn: 0, moveX: 0, moveY: 0,
   };
 }
 
@@ -56,10 +91,10 @@ const base: Pose = {
 };
 
 const leaping: Pose = {
-  ...base, hipX: -0.155, chestX: 0.15, arch: -0.005, headX: 0.1, headY: 0.06, headTilt: 0.05, earsBack: 0.4,
-  hindNearX: -0.36, hindNearY: 0.07, hindFarX: -0.32, hindFarY: 0.04,
-  frontNearX: 0.3, frontNearY: 0.14, frontFarX: 0.33, frontFarY: 0.18,
-  tailAngle: 2.95, tailCurl: 0.3, turn: 0.32,
+  ...base, hipX: -0.175, chestX: 0.165, arch: -0.016, headX: 0.105, headY: 0.05, headTilt: 0.05, earsBack: 0.4,
+  hindNearX: -0.44, hindNearY: 0.09, hindFarX: -0.41, hindFarY: 0.055,
+  frontNearX: 0.35, frontNearY: 0.15, frontFarX: 0.38, frontFarY: 0.19,
+  tailAngle: 3.0, tailCurl: 0.3, turn: 0.3,
 };
 
 const falling: Pose = {
@@ -75,16 +110,16 @@ const flat: Pose = {
 };
 
 const sliding: Pose = {
-  ...flat, hindNearX: -0.43, hindNearY: 0.03, hindFarX: -0.425, hindFarY: 0.015,
-  frontNearX: 0.35, frontNearY: 0.02, frontFarX: 0.345, frontFarY: 0.005,
+  ...flat, hindNearX: -0.435, hindNearY: 0.03, hindFarX: -0.425, hindFarY: 0.015,
+  frontNearX: 0.35, frontNearY: 0.02, frontFarX: 0.345, frontFarY: 0.014,
 };
 
-const pouncing: Pose = {
-  ...base, hipX: -0.17, hipY: 0.215, chestX: 0.16, chestY: 0.225, arch: -0.012,
-  headX: 0.105, headY: 0.035, headTilt: 0, earsBack: 1,
-  hindNearX: -0.44, hindNearY: 0.08, hindFarX: -0.41, hindFarY: 0.05,
-  frontNearX: 0.41, frontNearY: 0.19, frontFarX: 0.38, frontFarY: 0.14,
-  tailAngle: 3.1, tailCurl: 0.2, turn: 0.04,
+/** The top of a leap, with all four feet tucked up. */
+const tucked: Pose = {
+  ...base, arch: 0.03, headX: 0.1, headY: 0.055, headTilt: -0.05, earsBack: 0.35,
+  hindNearX: -0.14, hindNearY: 0.09, hindFarX: -0.1, hindFarY: 0.1,
+  frontNearX: 0.13, frontNearY: 0.09, frontFarX: 0.17, frontFarY: 0.11,
+  tailAngle: 2.6, tailCurl: -0.2, turn: 0.05, moveY: 0.02,
 };
 
 const braking: Pose = {
@@ -124,10 +159,19 @@ const sitting: Pose = {
   hindNearX: 0.05, hindFarX: 0.02, frontNearX: 0.085, frontFarX: 0.06, tailAngle: 3.25, tailCurl: -1,
 };
 
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** Starts and ends a little slower than the middle. */
 const ease = (t: number) => (t + t * t * (3 - 2 * t)) / 2;
-const wave = (cycle: number) => Math.sin(TAU * cycle);
+
+/** Kicks the legs in the air, near and far ones in turn. */
+function paddle(pose: Pose, cycle: number, size: number, lift = size): Pose {
+  const a = wave(cycle) * size;
+  const b = wave(cycle + 0.25) * lift;
+  return {
+    ...pose,
+    hindNearX: pose.hindNearX + a, hindNearY: pose.hindNearY + b, hindFarX: pose.hindFarX - a, hindFarY: pose.hindFarY - b,
+    frontNearX: pose.frontNearX - a, frontNearY: pose.frontNearY + b, frontFarX: pose.frontFarX + a, frontFarY: pose.frontFarY - b,
+  };
+}
 
 /** Moves the feet in turn, for crawling and climbing. Opposite legs move together. */
 function step(pose: Pose, cycle: number, length: number, lift: number): Pose {
@@ -142,18 +186,33 @@ function step(pose: Pose, cycle: number, length: number, lift: number): Pose {
   };
 }
 
-/** What the cat looks like in each phase, from the simulation state alone. */
-export const POSES: Record<Phase, (s: SimState) => Pose> = {
-  run: (s) => blend(base, gallop(s.x / STRIDE), clamp(s.vx / 2.5)),
-  air: (s) => blend(falling, leaping, clamp(0.5 + s.vy / 12)),
-  slip: () => sliding,
-  pounce: () => pouncing,
+/**
+ * Where in the stride the cat starts running after another phase. A leap lands on the front
+ * feet; getting up from a stretched pose starts stretched; otherwise the hind feet are about
+ * to land and push off.
+ */
+export function strideAfter(phase: Phase): number {
+  if (phase === "air") return 0.42;
+  return phase === "slip" || phase === "squeeze" ? 0.4 : 0.9;
+}
+
+/** What the cat looks like in each phase. `cycle` counts strides since the run began. */
+export const POSES: Record<Phase, (s: SimState, cycle?: number) => Pose> = {
+  run: (s, cycle = s.x / STRIDE) => blend(base, gallop(cycle, strideAt(s.vx)), clamp(s.vx / 2.5)),
+  air: (s) =>
+    paddle(s.vy > 0 ? blend(tucked, leaping, clamp(s.vy / 7)) : blend(tucked, falling, clamp(-s.vy / 7)), s.phaseTicks / 50, 0.02),
+  slip: (s) => paddle(sliding, s.phaseTicks / 30, 0.014, 0.002),
+  // A sprint: the same gallop, lower and flatter.
+  pounce: (s, cycle = s.x / STRIDE) => {
+    const sprint = gallop(cycle, strideAt(s.vx));
+    return { ...sprint, hipY: sprint.hipY - 0.02, chestY: sprint.chestY - 0.03, headY: sprint.headY + 0.005, headX: 0.115, earsBack: 1, tailCurl: 0.1 };
+  },
   brake: () => braking,
   wall: (s) => ({ ...landing, arch: landing.arch - 0.02 * clamp(s.phaseTicks / 18) }),
   // Clinging hangs from stretched arms; climbing is bunched up and moves.
-  cling: (s) => ({ ...hanging, hipX: -0.18, chestX: 0.08, arch: 0, hindNearX: -0.23, hindFarX: -0.16, frontNearX: 0.25, frontFarX: 0.21, headTilt: 0.1 + 0.12 * wave(s.phaseTicks / 90) }),
+  cling: (s) => paddle({ ...hanging, hipX: -0.18, chestX: 0.08, arch: 0, hindNearX: -0.23, hindFarX: -0.16, frontNearX: 0.25, frontFarX: 0.21, headTilt: 0.1 + 0.12 * wave(s.phaseTicks / 90) }, s.phaseTicks / 60, 0.012),
   // The cat falls off backwards and rights itself, whatever the height.
-  twist: (s) => ({ ...tumbling, turn: landing.turn + (TAU - landing.turn) * ease(clamp(s.phaseTicks / 36)) }),
+  twist: (s) => paddle({ ...tumbling, turn: landing.turn + (TAU - landing.turn) * ease(clamp(s.phaseTicks / 36)) }, s.phaseTicks / 30, 0.025),
   stumble: (s) => {
     const t = clamp(s.phaseTicks / 48);
     return blend({ ...crumpled, headTilt: -0.45 + 0.15 * wave(t * 3) }, base, t * t);
@@ -162,11 +221,11 @@ export const POSES: Record<Phase, (s: SimState) => Pose> = {
   // Slip is one long slide; squeeze bunches up and stretches out like a caterpillar.
   squeeze: (s) => {
     const bunch = (1 + wave(s.x / 0.3)) / 2;
-    return {
+    return paddle({
       ...sliding, hipX: -0.16 + 0.07 * bunch, chestX: 0.12 - 0.05 * bunch, arch: 0.04 * bunch,
       hindNearX: -0.43 + 0.07 * bunch, hindFarX: -0.425 + 0.07 * bunch,
       frontNearX: 0.35 - 0.05 * bunch, frontFarX: 0.345 - 0.05 * bunch, tailCurl: 0.35,
-    };
+    }, s.x / 0.3, 0.015, 0.0015);
   },
   // A leap across the finish line stays a leap.
   finished: (s) => (s.y > 0.02 ? POSES.air(s) : sitting),
