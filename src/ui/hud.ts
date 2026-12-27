@@ -2,8 +2,11 @@ import { TICKS_PER_SECOND, type SimState } from "../game/types";
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+export const timeMs = (ticks: number) => Math.round((ticks * 1000) / TICKS_PER_SECOND);
+
+/** Rounds up, as the score does, so that the time on screen adds up to the points. */
 export function formatTime(ticks: number): string {
-  return (Math.floor((ticks * 100) / TICKS_PER_SECOND) / 100).toFixed(2);
+  return (Math.ceil(timeMs(ticks) / 10) / 100).toFixed(2);
 }
 
 export class Hud {

@@ -51,8 +51,8 @@ export class LaserDot {
     this.last = { x, y };
     // Off screen, a smaller glow at the edge shows the height the dot will come in at.
     const edge = view.right - 0.15;
-    const hidden = x > edge;
-    this.glow(ctx, view.px(hidden ? edge : x), view.py(y), (hidden ? 0.5 : 1) * view.scale);
+    const size = Math.min(1, 0.5 + Math.max(0, edge - x) / 2);
+    this.glow(ctx, view.px(Math.min(edge, x)), view.py(y), size * view.scale);
   }
 
   private glow(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {

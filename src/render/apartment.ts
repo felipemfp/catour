@@ -128,12 +128,14 @@ function drawWallThing(ctx: CanvasRenderingContext2D, room: string, i: number, x
   ctx.strokeStyle = ctx.fillStyle = DECOR;
   ctx.lineWidth = 0.05 * scale;
   if (room === "kitchen") {
+    ctx.globalAlpha = 0.5; // faint, or they swallow the plants on the shelves
     for (let k = 0; k < 3; k++) { // hanging pans
       ctx.beginPath();
       ctx.arc(x + k * 0.42 * scale, py(2.5), (0.13 + 0.03 * k) * scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillRect(x + (k * 0.42 - 0.02) * scale, py(3), 0.04 * scale, 0.45 * scale);
     }
+    ctx.globalAlpha = 1;
   } else if (room === "hallway" || i % 2) {
     const tall = i % 3 ? 0.9 : 0.6;
     ctx.strokeRect(x, py(2.9), 0.75 * scale, tall * scale); // a picture
@@ -276,7 +278,6 @@ export function drawSolid(ctx: CanvasRenderingContext2D, o: Solid | Furniture, {
     case "drawers": drawers(2); break;
     case "tv": doors(3, h * 0.6); break;
     case "basket": for (let y = 0.1; y < h; y += 0.1) line(0.04, y, w - 0.04, y); line(w / 3, 0, w / 3, h); line((2 * w) / 3, 0, (2 * w) / 3, h); break;
-    case "rack": line(0, h * 0.5, w, h * 0.5); for (let x = 0.12; x < w - 0.2; x += 0.36) { box(x, 0.03, 0.24, 0.09); box(x, h * 0.5 + 0.03, 0.24, 0.09); } break;
     case "bench": line(0, h - 0.13, w, h - 0.13); line(w / 3, h - 0.13, w / 3, h); line((2 * w) / 3, h - 0.13, (2 * w) / 3, h); break;
     case "boxes": line(0, h / 2, w, h / 2); for (let i = 1; i < 3; i++) line((w * i) / 3, 0, (w * i) / 3, h); for (let i = 0; i < 3; i++) { box((w * (i + 0.5)) / 3 - 0.06, h - 0.2, 0.12, 0.2); box((w * (i + 0.5)) / 3 - 0.06, h / 2 - 0.2, 0.12, 0.2); } break;
     case "crate": line(0, 0, w, h); line(0, h, w, 0); ctx.strokeRect(px(o.x) + 1, py(o.y + h) + 1, w * scale - 2, h * scale - 2); break;

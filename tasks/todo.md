@@ -302,12 +302,12 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Add the shared score function and level rules from the plan. The finish screen shows the time, the catches (zero until Task 14) and the score. Rules for `graybox` and `apartment-1` start with provisional limits.
 
 **Acceptance criteria:**
-- [ ] The score matches worked examples: 60 seconds with 3 catches is 6600, and 130 seconds with 1 catch is 200
-- [ ] The finish screen shows time, catches, score and run count, and fits a phone in landscape
+- [x] The score matches worked examples: 60 seconds with 3 catches is 6600, and 130 seconds with 1 catch is 200
+- [x] The finish screen shows time, catches, score and run count, and fits a phone in landscape
 
 **Verification:**
-- [ ] `npm test` passes, with the worked examples written first
-- [ ] Finish a run and check the score by hand
+- [x] `npm test` passes, with the worked examples written first
+- [x] Finish a run and check the score by hand
 
 **Dependencies:** Task 12
 
@@ -325,13 +325,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Add the dot to the simulation, following the dot rules in the plan, and draw it as a red glow. A catch plays a short flash and adds the bonus.
 
 **Acceptance criteria:**
-- [ ] The lead follows the plan's rates at top speed and after a stumble, and never exceeds 12 metres
-- [ ] Passing more than 0.6 metres above or below the dot is a miss, and the lead returns to 12 metres
-- [ ] One touch counts as one catch, and no catch is possible once the dot is past the end
+- [x] The lead follows the plan's rates at top speed and after a stumble, and never exceeds 12 metres
+- [x] Passing more than 0.6 metres above or below the dot is a miss, and the lead returns to 12 metres
+- [x] One touch counts as one catch, and no catch is possible once the dot is past the end
 
 **Verification:**
-- [ ] `npm test` passes, with one test per dot rule written first
-- [ ] Catch and miss a dot in the browser
+- [x] `npm test` passes, with one test per dot rule written first
+- [x] Catch and miss a dot in the browser
 
 **Dependencies:** Task 13
 
@@ -349,12 +349,12 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Build the `apartment-1` course from plain rectangles: sofa, shelves, curtains and kitchen counter. It is roughly 360 to 540 metres long at the starting speed. Use a flat dot route for now.
 
 **Acceptance criteria:**
-- [ ] A scripted fast run takes 60 to 90 seconds
-- [ ] A run with no input finishes in under 120 seconds
-- [ ] The course has at least 3 places where a higher or lower path is possible but slower
+- [x] A scripted fast run takes 60 to 90 seconds
+- [x] A run with no input finishes in under 120 seconds
+- [x] The course has at least 3 places where a higher or lower path is possible but slower
 
 **Verification:**
-- [ ] `npm test` passes with both scripted runs
+- [x] `npm test` passes with both scripted runs
 - [ ] Play the level from start to finish
 
 **Dependencies:** Task 14
@@ -371,11 +371,11 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Shape the dot's route through the apartment so that some of it leaves the fastest line, and script a run that goes for catches.
 
 **Acceptance criteria:**
-- [ ] The scripted catch run gets at least 2 more catches than the fast run and takes longer
-- [ ] The scores of the two scripted runs are within 10% of each other
+- [x] The scripted catch run gets at least 2 more catches than the fast run and takes longer
+- [x] The scores of the two scripted runs are within 10% of each other
 
 **Verification:**
-- [ ] `npm test` passes with both scripted runs
+- [x] `npm test` passes with both scripted runs
 - [ ] Play once for speed and once for catches
 
 **Dependencies:** Task 15
@@ -391,13 +391,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Draw the apartment as dark silhouettes against moonlit windows, with background layers that move at different speeds.
 
 **Acceptance criteria:**
-- [ ] Every solid in the level is drawn as recognizable furniture that matches its collision box
-- [ ] The cat, the dot and the next obstacle stand out in every section of the level
-- [ ] The Task 15 scripted times are unchanged
+- [x] Every solid in the level is drawn as recognizable furniture that matches its collision box
+- [x] The cat, the dot and the next obstacle stand out in every section of the level
+- [x] The Task 15 scripted times are unchanged
 
 **Verification:**
-- [ ] `npm test` passes
-- [ ] Check screenshots of each section at phone size, with `?box` on and off
+- [x] `npm test` passes
+- [x] Check screenshots of each section at phone size, with `?box` on and off
 
 **Dependencies:** Task 16
 

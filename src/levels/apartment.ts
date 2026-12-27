@@ -2,7 +2,7 @@ import type { Level, Point, Solid } from "../game/types";
 
 export type Look =
   | "stool" | "sofa" | "cabinet" | "shelf" | "basket" | "tv" | "curtain" | "dresser"
-  | "wall" | "rack" | "table" | "drawers" | "boxes" | "nightstand" | "bed" | "wardrobe" | "chair"
+  | "wall" | "table" | "drawers" | "boxes" | "nightstand" | "bed" | "wardrobe" | "chair"
   | "counter" | "fridge" | "stove" | "crate" | "armchair" | "bench" | "cupboard" | "coats" | "plant";
 
 /** A solid that knows what it is, so that it can be drawn. The simulation ignores `look`. */
@@ -71,18 +71,18 @@ export const apartment: Level & { solids: Furniture[] } = {
     // Hallway.
     cupboard(84, 4),
     shelf(91, 2.1, 4),
-    on("basket", 100, 0.7, 0.35),
-    shelf(98, 2.1, 4),
-    plant(100, 2.2),
+    on("basket", 101, 0.7, 0.35),
+    shelf(97.5, 2.1, 5),
+    plant(100.2, 2.2),
     shelf(105, 2.1, 5),
     ...table(116, 12),
     coats(135),
     shelf(135.8, 2.7, 4),
-    on("stool", 148, 0.6, 0.4),
-    shelf(142.5, 2.7, 4),
-    plant(144.5, 2.8),
-    shelf(149, 2.7, 4),
-    shelf(155.5, 2.7, 4),
+    on("stool", 146.8, 0.6, 0.4),
+    shelf(142.5, 2.7, 5.5),
+    plant(145.5, 2.8),
+    shelf(150.5, 2.7, 3.5),
+    shelf(156.5, 2.7, 3),
     flap(168),
     // Bedroom.
     on("nightstand", 176, 0.7, 0.55),
@@ -93,7 +93,7 @@ export const apartment: Level & { solids: Furniture[] } = {
     flap(222),
     // Kitchen.
     cupboard(231, 4),
-    on("chair", 246, 0.6, 0.45),
+    on("chair", 249.5, 0.6, 0.45),
     shelf(238, 2.1, 5),
     shelf(245.5, 2.1, 5),
     plant(248, 2.2),
@@ -102,10 +102,10 @@ export const apartment: Level & { solids: Furniture[] } = {
     on("fridge", 272, 1.4, 2.1),
     cupboard(284, 4),
     shelf(291, 2.1, 4),
-    on("stove", 299, 2, 0.8),
-    shelf(297.5, 2.1, 4),
-    plant(299.5, 2.2),
-    shelf(304, 2.1, 4),
+    on("stove", 301, 2, 0.8),
+    shelf(297.5, 2.1, 5),
+    plant(300.2, 2.2),
+    shelf(305, 2.1, 3),
     flap(316),
     // Study.
     ...table(325, 12),
@@ -114,15 +114,15 @@ export const apartment: Level & { solids: Furniture[] } = {
     onLegs("cabinet", 364, 1.8),
     coats(377),
     shelf(377.8, 2.7, 4),
-    on("stool", 390, 0.6, 0.4),
-    shelf(384.5, 2.7, 4),
-    plant(386.5, 2.8),
-    shelf(391, 2.7, 4),
-    shelf(397.5, 2.7, 4),
-    on("armchair", 405, 1.6, 0.7),
-    on("bench", 414, 2, 0.45),
-    on("crate", 422, 0.6, 0.4),
-    on("crate", 429, 0.6, 0.5),
+    on("stool", 388.8, 0.6, 0.4),
+    shelf(384.5, 2.7, 5.5),
+    plant(387.5, 2.8),
+    shelf(392.5, 2.7, 3.5),
+    shelf(398.5, 2.7, 3),
+    on("armchair", 410, 1.6, 0.7),
+    on("bench", 417, 2, 0.45),
+    on("crate", 425, 0.6, 0.4),
+    on("crate", 432, 0.6, 0.5),
   ],
   dotRoute: route(
     LENGTH,

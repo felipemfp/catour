@@ -41,6 +41,23 @@ describe("reaching the dot", () => {
   });
 });
 
+it("reaches equally far in every direction, not further in the corners", () => {
+  expect(advanceDot({ lead: 0.5, catches: 0 }, 100, 0.65, 6, floor).catches).toBe(0);
+  expect(advanceDot({ lead: 0.5, catches: 0 }, 100, 0.35, 6, floor).catches).toBe(1);
+});
+
+it("is measured from the middle of the cat's box, which is lower while slipping", () => {
+  const catches = (phase: "run" | "slip", y: number) =>
+    step({ ...initialState(), x: 50, vx: 6, phase, dot: { lead: 0.05, catches: 0 } }, [], withRoute(y)).dot.catches;
+  expect(catches("run", 0.74)).toBe(1);
+  expect(catches("slip", 0.74)).toBe(0);
+  const lead = (x: number) => step({ ...initialState(), x: 50, vx: 6, dot: { lead: x, catches: 0 } }, [], floor).dot.catches;
+  expect(lead(0.7)).toBe(0);
+  const short = { ...floor, length: 60, dotRoute: [{ x: 0, y: 5 }, { x: 50.6, y: 5 }, { x: 50.6, y: 0.15 }, { x: 60, y: 0.15 }] };
+  // The dot is at x = 50 + 0.05 + half a cat + 0.4, where the route is already low.
+  expect(step({ ...initialState(), x: 50, vx: 6, dot: { lead: 0.4167, catches: 0 } }, [], short).dot.catches).toBe(1);
+});
+
 it("a run along the dot's line catches it once per touch, about every 6 seconds", () => {
   let state = initialState();
   const at: number[] = [];

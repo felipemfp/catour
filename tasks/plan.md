@@ -74,7 +74,7 @@ export interface SimState {
   wallHits: number;      // hits in a row on that wall
   edgeGrace: number;     // steps left in which a leap counts after an edge
   kicked: boolean;       // has kicked off a wall and not landed or clung since
-  dot: { lead: number; catches: number };  // added in Task 14
+  dot: { lead: number; catches: number };  // how far ahead the dot is, and catches so far
 }
 
 export const TICKS_PER_SECOND = 120;
@@ -126,6 +126,10 @@ When building a level, leave at least 0.5 metres of open floor after a low gap, 
 - Once the dot would be past the end of the level, it disappears and cannot be caught.
 
 These numbers are starting values. Gate 3 settles them.
+
+At running speed the dot comes within reach about every 5.7 seconds, or every 40 to 50 metres. The high routes of `apartment-1` sit where that usually happens. Moving them can make every catch free, so check the balance tests after any change to the layout.
+
+`tests/player.ts` is a rule-based player that looks ahead, with optional timing errors. The level's tests use it instead of recorded key presses, so they survive changes to the layout.
 
 ### Score (`src/shared/score.ts`)
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CAT_WIDTH } from "../src/game/collide";
 import { CATCH_RADIUS, CHASE_SPEED, CLOSING, FULL_LEAD } from "../src/game/dot";
 import { apartment, ROOMS, type Furniture } from "../src/levels/apartment";
 import { LEVELS } from "../src/shared/levels";
@@ -52,6 +53,7 @@ describe("speed or catches", () => {
     expect(average(chasingCrowd, seconds)).toBeGreaterThan(average(fastCrowd, seconds));
     expect(Math.abs(average(chasingCrowd, points) - average(fastCrowd, points))).toBeLessThan(0.1 * average(fastCrowd, points));
     expect(Math.max(...fastCrowd.map(points))).toBeGreaterThan(average(chasingCrowd, points));
+    expect(Math.max(...chasingCrowd.map(points))).toBeGreaterThan(average(fastCrowd, points));
   });
 });
 
@@ -76,6 +78,25 @@ describe("the high routes", () => {
     });
     const seconds = lost.reduce((a, b) => a + b, 0) / lost.length / 120;
     expect(seconds).toBeGreaterThan(0.5);
+  });
+
+  it("coming down from any of them leaves time to see the next obstacle and leap", () => {
+    for (const from of furniture.filter((o) => o.look !== "plant" && o.y + o.h > 1.95 && o.y + o.h < 3)) {
+      const end = from.x + from.w;
+      for (const speed of [6, 8]) {
+        const landing = end + CAT_WIDTH + speed * Math.sqrt((2 * (from.y + from.h)) / 28);
+        const next = furniture.find((o) => o.x > end && o.y < 0.3)!;
+        expect(next.x - landing, `${next.look} at ${next.x} after ${end}, at ${speed} m/s`).toBeGreaterThan(speed * 0.25);
+      }
+    }
+  });
+
+  it.each(faces.map((o) => o.x))("a player who climbs at %i metres can stay up to the last shelf", (x) => {
+    const stayed = [2.2, 2.6, 3, 3.4].filter((sprintEvery) => {
+      const { states } = playLevel(apartment, { chases: false, climbs: [x], sprintEvery });
+      return states.find((s) => s.x >= x + 22)!.y > 1.95;
+    });
+    expect(stayed.length).toBeGreaterThanOrEqual(3);
   });
 
   it("the dot up there can be caught from the shelves, and not by leaping from the floor", () => {
@@ -106,6 +127,8 @@ it("the level rules allow every one of these runs", () => {
   const rules = LEVELS.find((l) => l.id === apartment.id)!;
   const metresPerCatch = ((FULL_LEAD - CATCH_RADIUS) / CLOSING) * CHASE_SPEED;
   expect(rules.maxCatches).toBe(Math.floor(apartment.length / metresPerCatch));
+  // The fastest run a search could find takes 52.6 seconds.
+  expect(rules.minTimeMs).toBeLessThan(52_000);
   for (const run of [fast, chasing, ...fastCrowd, ...chasingCrowd]) {
     expect(seconds(run) * 1000).toBeGreaterThan(rules.minTimeMs);
     expect(run.end.dot.catches).toBeLessThanOrEqual(rules.maxCatches);
