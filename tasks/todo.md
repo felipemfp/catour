@@ -1,0 +1,596 @@
+# Catour MVP: Tasks
+
+Read [plan.md](plan.md) first. It holds the contracts these tasks refer to: types, move rules, collisions, dot rules, score, API and SQL.
+
+Every task ends with a working game, passing checks and its own pull request.
+
+## Phase 1: Movement
+
+### Task 1: Show a canvas that fills the screen
+
+**Description:** Create the TypeScript and Vite project. The page draws a floor line and a cat-sized box on a full-window canvas.
+
+**Acceptance criteria:**
+- [ ] `npm ci && npm run dev` serves the page with no console errors
+- [ ] The canvas fills the window, stays sharp on high-density screens and follows a resize
+- [ ] `npm run build` type-checks and creates `dist/`
+
+**Verification:**
+- [ ] `npm run build` passes
+- [ ] Resize the browser window and check that the box keeps its proportions
+
+**Dependencies:** None
+
+**Files likely touched:**
+- `package.json`
+- `tsconfig.json`
+- `index.html`
+- `src/main.ts`
+- `.gitignore`
+
+**Estimated scope:** Medium
+
+### Task 2: Make the box run on a fixed-step simulation
+
+**Description:** Add the simulation types from the plan and a `step` function that accelerates the box to running speed. The page advances it in fixed steps and the camera follows. Leave `dot` out until Task 14.
+
+**Acceptance criteria:**
+- [ ] The same number of simulated seconds gives an identical state at 30, 60 and 144 frames per second
+- [ ] After the browser tab was hidden, the run resumes without a jump
+- [ ] `src/game/` imports nothing from the browser
+
+**Verification:**
+- [ ] `npm test` passes, with the frame-rate test written first
+- [ ] Watch the box run past background markers
+
+**Dependencies:** Task 1
+
+**Files likely touched:**
+- `src/game/types.ts`
+- `src/game/sim.ts`
+- `src/main.ts`
+- `tests/sim.test.ts`
+- `package.json`
+
+**Estimated scope:** Medium
+
+### Task 3: Run the checks automatically
+
+**Description:** Add a pre-commit hook that runs `npm test`, and a GitHub Actions workflow that runs `npm run check` on every pull request.
+
+**Acceptance criteria:**
+- [ ] A commit with a failing test is refused
+- [ ] The workflow runs on a pull request and goes red when a type error is pushed
+- [ ] `npm test` finishes in under 2 seconds
+
+**Verification:**
+- [ ] Break a test on purpose, try to commit, then restore it
+- [ ] Open the workflow run for this task's own pull request
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `.githooks/pre-commit`
+- `.github/workflows/ci.yml`
+- `package.json`
+
+**Estimated scope:** Small
+
+### Task 4: Put the page online
+
+**Description:** Deploy the static page as a Cloudflare Worker with static assets, on its free `workers.dev` address. **Felipe confirms the Cloudflare account and the first deploy.**
+
+**Acceptance criteria:**
+- [ ] `npm run deploy` builds and publishes
+- [ ] The public address shows the running box on a real phone
+- [ ] The README gives the address and the deploy command
+
+**Verification:**
+- [ ] Open the address on a phone over mobile data
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `wrangler.jsonc`
+- `package.json`
+- `README.md`
+
+**Estimated scope:** Small
+
+### Task 5: Hit obstacles without dying
+
+**Description:** Add solid rectangles and the ground rules from "Hitting things" in the plan: stumble, scramble and squeeze. The air rules come in Tasks 6 and 7.
+
+**Acceptance criteria:**
+- [ ] With no input, the box finishes a test level that has a low block, a tall block and a low gap
+- [ ] Each of the three costs time compared with an empty level
+- [ ] The box never ends a step inside a solid, including at top speed
+
+**Verification:**
+- [ ] `npm test` passes, with the no-input test written first
+- [ ] Watch the no-input run in the browser
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `src/game/sim.ts`
+- `src/game/collide.ts`
+- `src/main.ts`
+- `tests/collide.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 6: Leap and slip with W and S
+
+**Description:** Read the keyboard and pass moves to the simulation. Leap jumps; Slip slides on the ground and drops faster in the air. Add the bad landing: hitting a wall in the air leads to `wall`, `twist` and `stumble`.
+
+**Acceptance criteria:**
+- [ ] Leaping the low block and slipping under the gap are both faster than using no input, and a leap into a tall block goes through `wall`, `twist`, `stumble` and `scramble` in that order
+- [ ] Holding a key triggers one move, not many
+- [ ] A blocked move runs if it is allowed within 100 ms and is dropped at 150 ms
+
+**Verification:**
+- [ ] `npm test` passes, with the early-press test written first
+- [ ] Play the test level with W and S
+
+**Dependencies:** Task 5
+
+**Files likely touched:**
+- `src/game/sim.ts`
+- `src/input/keyboard.ts`
+- `src/main.ts`
+- `tests/moves.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 7: Pounce, claw and wall-kick with D and A
+
+**Description:** Add the two cat-specific moves and the wall-kick, following the move rules in the plan.
+
+**Acceptance criteria:**
+- [ ] Pounce covers a set distance faster than running, and other moves are blocked until it ends
+- [ ] Claw brakes on the ground and clings to a `clingable` surface for at most 1 second
+- [ ] Leap during the `wall` phase reaches a ledge that a normal leap cannot, and Leap after that phase does not kick
+
+**Verification:**
+- [ ] `npm test` passes, with one test per rule written first
+- [ ] Play all four moves in the browser
+
+**Dependencies:** Task 6
+
+**Files likely touched:**
+- `src/game/sim.ts`
+- `src/input/keyboard.ts`
+- `tests/moves.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 8: Swipe in landscape on phones
+
+**Description:** Turn swipes into the same four moves. In portrait, pause the game and show a "rotate your phone" screen.
+
+**Acceptance criteria:**
+- [ ] A move triggers once the finger has travelled 24 CSS pixels, before it lifts, and only once per swipe
+- [ ] On a real iPhone and a real Android phone, swipes that start at least 30 pixels from the screen edges never scroll, zoom, refresh or leave the page
+- [ ] Portrait or leaving the page pauses the run, and returning resumes it from the same state
+
+**Verification:**
+- [ ] `npm test` passes, with recorded pointer paths written first
+- [ ] Play the test level on both phones
+
+**Dependencies:** Task 4, Task 7
+
+**Files likely touched:**
+- `src/input/swipe.ts`
+- `src/main.ts`
+- `index.html`
+- `tests/swipe.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 9: Play a full gray-box run
+
+**Description:** Build a level of about 30 seconds from plain rectangles that uses every move. Show a timer, the finish time and how many runs were played this session. R or an on-screen button restarts at any time; a tap elsewhere restarts only on the finish screen.
+
+**Acceptance criteria:**
+- [ ] A scripted run using all four moves finishes at least 20% faster than a run with no input
+- [ ] Restarting takes under 100 ms without reloading the page and adds one to the run count, and a short swipe during a run never restarts
+- [ ] The level is playable from start to finish on a phone and a PC
+
+**Verification:**
+- [ ] `npm test` passes, with the scripted run and the no-input run
+- [ ] Finish the level on both devices from the public address
+
+**Dependencies:** Task 8
+
+**Files likely touched:**
+- `src/levels/graybox.ts`
+- `src/main.ts`
+- `src/ui/hud.ts`
+- `tests/graybox.test.ts`
+
+**Estimated scope:** Medium
+
+### Gate 1: Is it fun as plain boxes?
+
+- [ ] `npm run check` passes and the public address has the latest version
+- [ ] Felipe plays the gray-box level on a phone and a PC, and **wants** to replay it 10 times
+- [ ] Swipes feel immediate to Felipe
+- [ ] **If not, stop.** Rework movement or rethink the idea; do not start the cat
+
+## Phase 2: The cat
+
+### Task 10: Draw a cat that runs
+
+**Description:** Build the skeleton (flexible spine, four legs, head and tail) and draw it as a filled black silhouette in a run cycle. Opening the page with `?view=cat` shows the cat alone with a speed control.
+
+**Acceptance criteria:**
+- [ ] `?view=cat` shows a looping run with no visible jump where it repeats
+- [ ] Leg bones keep their length in every frame of the cycle
+- [ ] Feet on the ground do not slide more than 2 cm at running speed
+
+**Verification:**
+- [ ] `npm test` passes for bone length and foot sliding
+- [ ] Check a strip of 8 frames from the cycle side by side
+
+**Dependencies:** Task 9
+
+**Files likely touched:**
+- `src/cat/rig.ts`
+- `src/cat/draw.ts`
+- `src/cat/viewer.ts`
+- `src/main.ts`
+- `tests/rig.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 11: Pose the cat for every phase
+
+**Description:** Add poses for each `Phase` in the plan, including the mid-air twist and the stumble, with smooth blends between them. The tail follows with simple physics.
+
+**Acceptance criteria:**
+- [ ] Every `Phase` value has a pose, enforced by the type checker
+- [ ] No joint moves more than 15 cm relative to the body in one 60 Hz frame during any phase change
+- [ ] `?view=cat` can play every phase and every change between them
+
+**Verification:**
+- [ ] `npm test` passes for all phase pairs
+- [ ] Check a strip of frames for leap, landing, twist and stumble
+
+**Dependencies:** Task 10
+
+**Files likely touched:**
+- `src/cat/poses.ts`
+- `src/cat/rig.ts`
+- `src/cat/tail.ts`
+- `src/cat/viewer.ts`
+- `tests/poses.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 12: Put the cat in the game
+
+**Description:** Replace the box with the cat, driven only by the simulation state.
+
+**Acceptance criteria:**
+- [ ] The gray-box level plays with the cat in all phases
+- [ ] The Task 9 scripted run still gives exactly the same finish time
+- [ ] Adding `?box` to the address shows the collision box over the cat
+
+**Verification:**
+- [ ] `npm test` passes with the Task 9 times unchanged
+- [ ] Play the gray-box level on a phone
+
+**Dependencies:** Task 11
+
+**Files likely touched:**
+- `src/render/scene.ts`
+- `src/main.ts`
+
+**Estimated scope:** Small
+
+### Gate 2: Does it look like a cat?
+
+- [ ] `npm run check` passes and the public address has the latest version
+- [ ] Three friends watch run, leap and landing in `?view=cat`, and all say "cat" without being told
+- [ ] **If not, stop.** Rework the rig before building the apartment
+
+## Phase 3: The apartment
+
+### Task 13: Score a run
+
+**Description:** Add the shared score function and level rules from the plan. The finish screen shows the time, the catches (zero until Task 14) and the score. Rules for `graybox` and `apartment-1` start with provisional limits.
+
+**Acceptance criteria:**
+- [ ] The score matches worked examples: 60 seconds with 3 catches is 6600, and 130 seconds with 1 catch is 200
+- [ ] The finish screen shows time, catches, score and run count, and fits a phone in landscape
+
+**Verification:**
+- [ ] `npm test` passes, with the worked examples written first
+- [ ] Finish a run and check the score by hand
+
+**Dependencies:** Task 12
+
+**Files likely touched:**
+- `src/shared/score.ts`
+- `src/shared/levels.ts`
+- `src/ui/finish.ts`
+- `src/main.ts`
+- `tests/score.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 14: Chase and catch the laser dot
+
+**Description:** Add the dot to the simulation, following the dot rules in the plan, and draw it as a red glow. A catch plays a short flash and adds the bonus.
+
+**Acceptance criteria:**
+- [ ] The lead follows the plan's rates at top speed and after a stumble, and never exceeds 12 metres
+- [ ] Passing more than 0.6 metres above or below the dot is a miss, and the lead returns to 12 metres
+- [ ] One touch counts as one catch, and no catch is possible once the dot is past the end
+
+**Verification:**
+- [ ] `npm test` passes, with one test per dot rule written first
+- [ ] Catch and miss a dot in the browser
+
+**Dependencies:** Task 13
+
+**Files likely touched:**
+- `src/game/types.ts`
+- `src/game/dot.ts`
+- `src/game/sim.ts`
+- `src/render/scene.ts`
+- `tests/dot.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 15: Lay out the apartment level
+
+**Description:** Build the `apartment-1` course from plain rectangles: sofa, shelves, curtains and kitchen counter. It is roughly 360 to 540 metres long at the starting speed. Use a flat dot route for now.
+
+**Acceptance criteria:**
+- [ ] A scripted fast run takes 60 to 90 seconds
+- [ ] A run with no input finishes in under 120 seconds
+- [ ] The course has at least 3 places where a higher or lower path is possible but slower
+
+**Verification:**
+- [ ] `npm test` passes with both scripted runs
+- [ ] Play the level from start to finish
+
+**Dependencies:** Task 14
+
+**Files likely touched:**
+- `src/levels/apartment.ts`
+- `src/main.ts`
+- `tests/apartment.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 16: Make the dot a real choice
+
+**Description:** Shape the dot's route through the apartment so that some of it leaves the fastest line, and script a run that goes for catches.
+
+**Acceptance criteria:**
+- [ ] The scripted catch run gets at least 2 more catches than the fast run and takes longer
+- [ ] The scores of the two scripted runs are within 10% of each other
+
+**Verification:**
+- [ ] `npm test` passes with both scripted runs
+- [ ] Play once for speed and once for catches
+
+**Dependencies:** Task 15
+
+**Files likely touched:**
+- `src/levels/apartment.ts`
+- `tests/apartment.test.ts`
+
+**Estimated scope:** Small
+
+### Task 17: Make it look like 3 a.m.
+
+**Description:** Draw the apartment as dark silhouettes against moonlit windows, with background layers that move at different speeds.
+
+**Acceptance criteria:**
+- [ ] Every solid in the level is drawn as recognizable furniture that matches its collision box
+- [ ] The cat, the dot and the next obstacle stand out in every section of the level
+- [ ] The Task 15 scripted times are unchanged
+
+**Verification:**
+- [ ] `npm test` passes
+- [ ] Check screenshots of each section at phone size, with `?box` on and off
+
+**Dependencies:** Task 16
+
+**Files likely touched:**
+- `src/render/apartment.ts`
+- `src/render/scene.ts`
+
+**Estimated scope:** Medium
+
+### Gate 3: Does the chase work?
+
+- [ ] `npm run check` passes and the public address has the latest version
+- [ ] At least two friends try to catch the dot without being told to
+- [ ] Felipe plays for speed and then for catches, and neither always scores higher
+- [ ] Felipe settles `CATCH_BONUS`; update it in the code, the tests and `plan.md`
+- [ ] **If not, stop.** Rework the dot before continuing
+
+## Phase 4: The leaderboard
+
+### Task 18: Answer API requests
+
+**Description:** Add the Worker code that handles `/api/*`, plus the Worker test lane. An unknown level returns 404; a known level returns an empty list for now.
+
+**Acceptance criteria:**
+- [ ] `GET` for a known level returns `200 { "scores": [] }`, and for an unknown level `404` with an `error`
+- [ ] The game still loads from the same address, and `/api/` paths never return the game's HTML
+- [ ] `npm run check` includes `npm run test:worker`
+
+**Verification:**
+- [ ] `npm run test:worker` passes, with the API tests written first
+- [ ] Request both paths from the local dev server
+
+**Dependencies:** Task 13
+
+**Files likely touched:**
+- `src/worker/index.ts`
+- `wrangler.jsonc`
+- `vitest.worker.config.ts`
+- `package.json`
+- `tests/worker/api.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 19: Store only the top 5
+
+**Description:** Add the database table and the submit request, using the SQL and validation rules in the plan.
+
+**Acceptance criteria:**
+- [ ] A sixth run removes the lowest; a tie keeps the earlier run; repeating a `runId` changes nothing
+- [ ] 20 simultaneous submissions leave exactly the best 5, and levels do not affect each other
+- [ ] Every validation rule in the plan has a test that gets a `400`, and a score sent by the browser is ignored
+
+**Verification:**
+- [ ] `npm run test:worker` passes, with these tests written first
+- [ ] Submit a run to the local dev server and read it back
+
+**Dependencies:** Task 18
+
+**Files likely touched:**
+- `migrations/0001_scores.sql`
+- `src/worker/index.ts`
+- `wrangler.jsonc`
+- `vitest.worker.config.ts`
+- `tests/worker/scores.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 20: Show the top 5 at the finish
+
+**Description:** The finish screen loads the level's top 5. Vite forwards `/api` to the local Worker in development. A run that does not make it shows the points still needed.
+
+**Acceptance criteria:**
+- [ ] The list shows rank, initials and score, and handles 0 to 5 entries
+- [ ] Points needed is the fifth score minus the player's score, plus 1, because a tie does not get in
+- [ ] With no connection, the finish screen still works, says the leaderboard is unavailable and allows a restart
+
+**Verification:**
+- [ ] `npm test` passes for the points-needed and connection cases, written first
+- [ ] Finish a run with the network turned off
+
+**Dependencies:** Task 17, Task 19
+
+**Files likely touched:**
+- `src/net/leaderboard.ts`
+- `src/ui/finish.ts`
+- `src/main.ts`
+- `vite.config.ts`
+- `tests/leaderboard.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 21: Enter three initials
+
+**Description:** When a run makes the top 5, ask for three initials and submit them. Letters are chosen on screen, so a phone keyboard never covers the game; a PC can also type them.
+
+**Acceptance criteria:**
+- [ ] Initials can be entered with touch only and with keyboard only, and moves and restarts are off meanwhile
+- [ ] If another player takes the place first, the player sees the updated list and a clear message
+- [ ] A failed submission can be retried with the same `runId`, and appears only once
+
+**Verification:**
+- [ ] `npm test` passes for the retry and lost-place cases, written first
+- [ ] Submit a run from a phone and from a PC
+
+**Dependencies:** Task 20
+
+**Files likely touched:**
+- `src/ui/initials.ts`
+- `src/ui/finish.ts`
+- `src/net/leaderboard.ts`
+- `tests/initials.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 22: Put the leaderboard online
+
+**Description:** Create the production D1 database, run the migration and deploy. Set the final limits for `apartment-1` in the level rules. **Felipe confirms before the database is created and before the deploy.**
+
+**Acceptance criteria:**
+- [ ] The scripted fast run and catch run from Tasks 15 and 16 are both within the final limits
+- [ ] A run submitted from a phone appears on a PC
+- [ ] The README explains deploying, migrating and deleting a bad score
+
+**Verification:**
+- [ ] `npm run check` passes
+- [ ] Submit a real run on the public address, then remove it with the README command
+
+**Dependencies:** Task 21
+
+**Files likely touched:**
+- `wrangler.jsonc`
+- `src/shared/levels.ts`
+- `tests/apartment.test.ts`
+- `README.md`
+
+**Estimated scope:** Small
+
+### Checkpoint: Leaderboard
+
+- [ ] `npm run check` passes
+- [ ] Two people on different devices can see each other's runs
+- [ ] A run outside the top 5 is not stored
+
+## Phase 5: Sound and polish
+
+### Task 23: Add sound
+
+**Description:** Generate short sounds in code for leaping, landing, stumbling, catching the dot and finishing. Add a mute button.
+
+**Acceptance criteria:**
+- [ ] Each of the five events plays its sound once
+- [ ] Sound starts after the first tap or key press on a real iPhone and a real Android phone
+- [ ] Mute works at once and is remembered after a reload
+
+**Verification:**
+- [ ] `npm test` passes for matching events to sounds, written first
+- [ ] Play one run with sound on each phone
+
+**Dependencies:** Task 17
+
+**Files likely touched:**
+- `src/audio/sfx.ts`
+- `src/ui/hud.ts`
+- `src/main.ts`
+- `tests/sfx.test.ts`
+
+**Estimated scope:** Medium
+
+### Task 24: Keep it smooth on phones
+
+**Description:** Measure frame times over a full run on real phones and fix the slowest drawing code. Adding `?fps` to the address shows the numbers.
+
+**Acceptance criteria:**
+- [ ] 95% of frames in a full apartment run take 17 ms or less on both test phones
+- [ ] The page can be played within 3 seconds of opening on a phone over 4G
+- [ ] The scripted times are unchanged
+
+**Verification:**
+- [ ] `npm run check` passes
+- [ ] Record the `?fps` result for both phones in the pull request
+
+**Dependencies:** Task 22, Task 23
+
+**Files likely touched:**
+- `src/ui/hud.ts`
+- `src/render/scene.ts`
+- `src/render/apartment.ts`
+- `src/main.ts`
+
+**Estimated scope:** Medium
+
+### Checkpoint: MVP complete
+
+- [ ] Every item under "In" in the one-pager works on the public address
+- [ ] Felipe confirms the final deploy
+- [ ] Friends play it, and the run count on their finish screens shows restarts nobody asked for
