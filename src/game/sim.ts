@@ -43,7 +43,7 @@ const IMPACT_SPEED = 1;
 export function initialState(): SimState {
   return {
     tick: 0, x: 0, y: 0, vx: 0, vy: 0, phase: "run", phaseTicks: 0, facing: 1,
-    buffered: null, pounceRest: 0, edgeGrace: 0,
+    buffered: null, pounceRest: 0, edgeGrace: 0, kicked: false, fromGround: false,
   };
 }
 
@@ -64,9 +64,9 @@ export function step(state: SimState, moves: Move[], level: Level): SimState {
     tick: state.tick + 1,
     phaseTicks: state.phaseTicks + 1,
     pounceRest: Math.max(0, state.pounceRest - 1),
-    edgeGrace: Math.max(0, state.edgeGrace - 1),
   };
   act(s, moves, level);
+  s.edgeGrace = Math.max(0, s.edgeGrace - 1);
   if (s.phase === "scramble") scramble(s, level);
   else if (s.phase === "wall" || s.phase === "cling") hold(s);
   else travel(s, level);
@@ -96,11 +96,13 @@ function tryMove(s: SimState, move: Move, level: Level): boolean {
   switch (move) {
     case "leap":
       if (inAir && s.edgeGrace === 0) return false;
+      if (s.phase === "wall" && s.kicked) return false;
       s.vy = LEAP_SPEED;
       s.edgeGrace = 0;
       if (onWall) {
         s.vx = -KICK_BACK_SPEED;
         s.facing = -1;
+        s.kicked = true;
       }
       enter(s, "air");
       return true;
@@ -119,6 +121,7 @@ function tryMove(s: SimState, move: Move, level: Level): boolean {
       s.vx = POUNCE_SPEED;
       s.vy = 0;
       s.pounceRest = POUNCE + POUNCE_REST;
+      s.fromGround = onGround;
       enter(s, "pounce");
       return true;
     case "claw":
@@ -143,6 +146,7 @@ function travel(s: SimState, level: Level): void {
   const { solids } = level;
   const grounded = supported(s.x, s.y, solids) && s.vy <= 0;
   const room = !overlapsSolid(s.x, s.y, CAT_HEIGHT, solids);
+  if (grounded) s.kicked = false;
 
   switch (s.phase) {
     case "air":
@@ -150,18 +154,17 @@ function travel(s: SimState, level: Level): void {
       break;
     case "run":
     case "brake":
-      if (!grounded) {
-        enter(s, "air");
-        s.edgeGrace = EDGE_GRACE;
-      } else if (s.phase === "brake" && s.phaseTicks >= BRAKE) enter(s, "run");
+      if (!grounded) leaveEdge(s); else if (s.phase === "brake" && s.phaseTicks >= BRAKE) enter(s, "run");
       break;
     case "slip":
-      if (room && !grounded) enter(s, "air");
+      if (room && !grounded) leaveEdge(s);
       else if (room && s.phaseTicks >= SLIP && !gapAhead(s, level)) enter(s, "run");
       break;
     case "pounce":
       if (s.phaseTicks >= POUNCE) {
-        enter(s, grounded ? "run" : "air");
+        if (grounded) enter(s, "run");
+        else if (s.fromGround) leaveEdge(s);
+        else enter(s, "air");
         s.vx = RUN_SPEED;
       }
       break;
@@ -184,17 +187,24 @@ function travel(s: SimState, level: Level): void {
   const across = sweepX(s.x, s.y, height(s.phase), s.vx * DT, solids);
   s.x = across.to;
   if (across.hit) hitSide(s, across.hit, grounded, room, level);
-  if (s.phase === "wall") return;
+  if (s.phase === "wall" || (s.phase as Phase) === "scramble") return;
 
   const down = sweepY(s.x, s.y, height(s.phase), s.vy * DT, solids);
   s.y = down.to;
   if (down.hit) s.vy = 0;
 }
 
+/** Starts a fall in which a leap still counts for a moment. */
+function leaveEdge(s: SimState): void {
+  enter(s, "air");
+  s.edgeGrace = EDGE_GRACE;
+}
+
 function hitSide(s: SimState, solid: Solid, grounded: boolean, room: boolean, level: Level): void {
   const impact = s.vx;
   s.vx = 0;
-  if (s.phase === "twist" || s.phase === "stumble" || s.phase === "squeeze") return;
+  if (s.phase === "squeeze" && room) enter(s, "scramble");
+  if (s.phase === "twist" || s.phase === "stumble" || s.phase === "squeeze" || s.phase === "scramble") return;
   if (grounded) {
     enter(s, room ? "stumble" : "squeeze");
     return;

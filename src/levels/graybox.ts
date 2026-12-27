@@ -1,8 +1,8 @@
 import type { Level, Solid } from "../game/types";
 
 const box = (x: number, w: number, h: number): Solid => ({ x, y: 0, w, h });
-/** Something hanging so low that the cat has to slip under it. */
-const lowGap = (x: number, w: number): Solid => ({ x, y: 0.2, w, h: 1.1 });
+/** Something hanging so low that the cat has to slip under it, and too tall to get over. */
+const lowGap = (x: number, w: number): Solid => ({ x, y: 0.2, w, h: 6 });
 
 /** Plain rectangles that use every move, to find out whether the movement is fun. */
 export const graybox: Level = {

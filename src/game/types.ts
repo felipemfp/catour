@@ -32,6 +32,10 @@ export interface SimState {
   pounceRest: number;
   /** Steps left in which a leap still counts after running off an edge. */
   edgeGrace: number;
+  /** The cat has kicked off a wall and has not landed or clung since. */
+  kicked: boolean;
+  /** The last pounce started on the ground, so leaving an edge allows a leap. */
+  fromGround: boolean;
 }
 
 export const TICKS_PER_SECOND = 120;

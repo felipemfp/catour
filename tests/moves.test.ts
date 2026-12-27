@@ -157,6 +157,98 @@ describe("wall-kick", () => {
   });
 });
 
+describe("the numbers in the plan", () => {
+  /** The first number of steps for which `works` gives a different answer than for 0. */
+  const flipsAt = (works: (ticks: number) => boolean) => {
+    for (let n = 1; n < 400; n++) if (works(n) !== works(0)) return n;
+    throw new Error("never changes");
+  };
+
+  it("a blocked move waits 12 steps", () => {
+    const up = step(running(), ["leap"], open);
+    const landed = until(open, up, inPhase("run")).tick;
+    const kept = (early: number) =>
+      wait(open, step(until(open, up, (s) => s.tick === landed - 1 - early), ["leap"], open), early + 3).phase === "air";
+    // Landing shows one step before the cat may leap again, so 11 early means 12 of waiting.
+    expect(flipsAt(kept)).toBe(12);
+  });
+  it("a leap counts for 10 steps after running off an edge", () => {
+    const ledge = level(100, { x: 0, y: 0, w: 8, h: 2 });
+    const off = until(ledge, { ...initialState(), y: 2 }, inPhase("air"));
+    expect(flipsAt((n) => step(wait(ledge, off, n), ["leap"], ledge).vy > 5)).toBe(10);
+  });
+  it.each<Move>(["slip", "pounce"])("a leap also counts just after a %s carries the cat off an edge", (move) => {
+    const ledge = level(100, { x: 0, y: 0, w: 8, h: 2 });
+    const start = until(ledge, { ...initialState(), y: 2 }, (s) => s.x >= 6.5);
+    const off = until(ledge, step(start, [move], ledge), inPhase("air"));
+    expect(step(off, ["leap"], ledge).vy).toBeGreaterThan(5);
+  });
+  it("a pounce rests for 90 steps", () => {
+    const done = until(open, step(running(), ["pounce"], open), inPhase("run"));
+    const first = flipsAt((n) => step(wait(open, done, n), ["pounce"], open).phase === "pounce");
+    expect(first).toBeGreaterThanOrEqual(88);
+    expect(first).toBeLessThanOrEqual(91);
+  });
+  it("the cat makes a ledge it misses by 0.14 m, but not by 0.16 m", () => {
+    const wall = level(20, { x: 10, y: 0, w: 3, h: 2 });
+    const reach = (miss: number) =>
+      step({ ...initialState(), phase: "air", x: 9.49, y: 2 - miss, vx: 6 }, [], wall).phase;
+    expect([reach(0.14), reach(0.16)]).toEqual(["run", "wall"]);
+  });
+  it("squeezing is slow", () => {
+    const s = until(level(30, { ...gap, w: 6 }), initialState(), inPhase("squeeze"));
+    expect(wait(level(30, { ...gap, w: 6 }), s, 60).x - s.x).toBeCloseTo(0.6, 2);
+  });
+});
+
+it("leaping again in the air does nothing", () => {
+  const up = wait(open, step(running(), ["leap"], open), 3);
+  expect(step(up, ["leap"], open).vy).toBeLessThan(up.vy);
+});
+
+it("a pounce started in the air does not allow another leap", () => {
+  const high = { ...initialState(), y: 30 };
+  const up = wait(open, step(high, ["leap"], open), 10);
+  const after = until(open, step(up, ["pounce"], open), inPhase("air"));
+  expect(step(after, ["leap"], open).vy).toBeLessThan(0);
+});
+
+it("cannot pounce off a wall or out of a cling", () => {
+  const lvl = level(20, curtain);
+  expect(step(atWall(lvl), ["pounce"], lvl).phase).toBe("wall");
+  expect(step(step(atWall(lvl), ["claw"], lvl), ["pounce"], lvl).phase).toBe("cling");
+});
+
+describe("one wall-kick per climb", () => {
+  const cues = (...moves: [Move, Phase][]) => [{ x: 8.4, move: "leap" as Move }, ...moves.map(([move, phase]) => ({ x: 9, move, phase }))];
+  it("a second kick is blocked until the cat lands or clings", () => {
+    const lvl = level(20, { ...curtain, h: 3.4 });
+    expect(play(lvl, cues(["leap", "wall"], ["leap", "wall"])).phases).toContain("twist");
+    expect(play(lvl, cues(["leap", "wall"], ["claw", "wall"], ["leap", "cling"])).phases).not.toContain("twist");
+  });
+  it("landing allows a kick again", () => {
+    const two = level(40, { x: 10, y: 0, w: 3, h: 2.2 }, { x: 25, y: 0, w: 3, h: 2.2 });
+    const run = play(two, [...cues(["leap", "wall"]), { x: 23.4, move: "leap" }, { x: 24, move: "leap", phase: "wall" }]);
+    expect(run.phases).not.toContain("twist");
+  });
+});
+
+it("a slip that would end right at a gap carries on through it", () => {
+  let tried = 0;
+  for (let x = 6; x < 9; x += 0.05) {
+    const s = wait(open, step(until(open, initialState(), (n) => n.x >= x), ["slip"], open), 60);
+    const front = s.x + 0.5;
+    if (front < 9.55 || front > 9.95) continue;
+    tried++;
+    expect(play(level(20, gap), [{ x, move: "slip" }]).phases).not.toContain("stumble");
+  }
+  expect(tried).toBeGreaterThan(3);
+});
+
+it.each([0.5, 0.51, 0.6, 1])("a block %f m after a low gap does not trap the cat", (space) => {
+  play(level(30, gap, { x: 12 + space, y: 0, w: 1, h: 0.4 }));
+});
+
 it("random moves never trap the cat or put it inside a solid", () => {
   const all: Move[] = ["leap", "slip", "pounce", "claw"];
   const lvl = level(60, low, { ...curtain, x: 18 }, { ...gap, x: 26 }, { x: 34, y: 0, w: 6, h: 1 },
@@ -167,4 +259,10 @@ it("random moves never trap the cat or put it inside a solid", () => {
     const cues = Array.from({ length: 40 }, () => ({ x: random() * 58, move: all[Math.floor(random() * 4)]! }));
     play(lvl, cues.sort((a, b) => a.x - b.x));
   }
+});
+
+it("a leap from an edge uses up the grace, so there is no double jump", () => {
+  const ledge = level(100, { x: 0, y: 0, w: 8, h: 2 });
+  const first = step(until(ledge, { ...initialState(), y: 2 }, inPhase("air")), ["leap"], ledge);
+  expect(step(first, ["leap"], ledge).vy).toBeLessThan(first.vy);
 });

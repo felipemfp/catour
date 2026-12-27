@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { initialState, step } from "../src/game/sim";
+import type { Move } from "../src/game/types";
 import { graybox } from "../src/levels/graybox";
 import { play, type Cue } from "./helpers";
 
@@ -52,4 +54,25 @@ it("a run using all four moves takes about 30 seconds and never stumbles", () =>
 it("is at least 20% faster than a run with no input, which also finishes", () => {
   const idle = play(graybox).end.tick;
   expect(play(graybox, goodRun).end.tick).toBeLessThan(idle * 0.8);
+});
+
+it("mashing keys without looking is at least 15% slower than a good run", () => {
+  const good = play(graybox, goodRun).end.tick;
+  const patterns: Move[][] = [["leap"], ["pounce"], ["leap", "pounce"], ["leap", "slip"], ["leap", "pounce", "slip"], ["leap", "slip", "pounce", "claw"]];
+  for (const pattern of patterns) {
+    for (const every of [8, 10, 13, 17, 24, 36]) {
+      let state = initialState();
+      for (let i = 0; state.phase !== "finished"; i++) {
+        state = step(state, i % every === 0 ? [pattern[(i / every) % pattern.length]!] : [], graybox);
+      }
+      expect(state.tick, `${pattern} every ${every} steps`).toBeGreaterThan(good * 1.15);
+    }
+  }
+});
+
+it("the curtain rewards using Claw", () => {
+  const kicksOnly = goodRun
+    .filter((c) => c.phase !== "cling")
+    .map((c): Cue => (c.move === "claw" ? { ...c, move: "leap" } : c));
+  expect(play(graybox, kicksOnly).end.tick).toBeGreaterThan(play(graybox, goodRun).end.tick + 60);
 });
