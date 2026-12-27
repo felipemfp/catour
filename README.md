@@ -2,7 +2,7 @@
 
 Cat + Parkour. A cat chases a laser dot through an apartment at 3 a.m.
 
-Right now a cat chases a laser dot through one apartment at 3 a.m. The run is scored on time and catches. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, or `?level=graybox` for the old test level. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+Right now a cat chases a laser dot through one apartment at 3 a.m. The run is scored on time and catches, and the best 5 runs go on a leaderboard. The leaderboard is not online yet; it works locally. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, or `?level=graybox` for the old test level. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 
@@ -23,11 +23,19 @@ Needs Node 22.19 or newer.
 npm ci
 ```
 
+The leaderboard needs a local database. Create it once:
+
+```bash
+npm run db:local
+```
+
 ```bash
 npm run dev
 ```
 
-`npm run check` runs the type check, the build and the tests. The tests also run before every commit.
+Without it the game still runs, and says that the leaderboard is unavailable.
+
+`npm run check` runs the type check, the build and all tests. The game's tests also run before every commit; the leaderboard server's tests are `npm run test:worker`.
 
 ## Deploy
 

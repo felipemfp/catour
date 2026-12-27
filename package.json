@@ -9,13 +9,16 @@
     "dev": "vite --host",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "check": "npm run build && npm test",
+    "test:worker": "vitest run --config vitest.worker.config.ts",
+    "db:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "check": "npm run build && npm test && npm run test:worker",
     "prepare": "git config core.hooksPath .githooks",
     "deploy": "npm run check && cf deploy --prebuilt",
     "preview": "cf previews deploy"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "cf": "1.4.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",

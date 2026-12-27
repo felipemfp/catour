@@ -422,13 +422,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Add the Worker code that handles `/api/*`, plus the Worker test lane. An unknown level returns 404; a known level returns an empty list for now.
 
 **Acceptance criteria:**
-- [ ] `GET` for a known level returns `200 { "scores": [] }`, and for an unknown level `404` with an `error`
-- [ ] The game still loads from the same address, and `/api/` paths never return the game's HTML
-- [ ] `npm run check` includes `npm run test:worker`
+- [x] `GET` for a known level returns `200 { "scores": [] }`, and for an unknown level `404` with an `error`
+- [x] The game still loads from the same address, and `/api/` paths never return the game's HTML
+- [x] `npm run check` includes `npm run test:worker`
 
 **Verification:**
-- [ ] `npm run test:worker` passes, with the API tests written first
-- [ ] Request both paths from the local dev server
+- [x] `npm run test:worker` passes, with the API tests written first
+- [x] Request both paths from the local dev server
 
 **Dependencies:** Task 13
 
@@ -437,7 +437,7 @@ Every task ends with a working game, passing checks and its own pull request.
 - `cloudflare.config.ts`
 - `vitest.worker.config.ts`
 - `package.json`
-- `tests/worker/api.test.ts`
+- `tests/worker/scores.test.ts`
 
 **Estimated scope:** Medium
 
@@ -446,13 +446,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Add the database table and the submit request, using the SQL and validation rules in the plan.
 
 **Acceptance criteria:**
-- [ ] A sixth run removes the lowest; a tie keeps the earlier run; repeating a `runId` changes nothing
-- [ ] 20 simultaneous submissions leave exactly the best 5, and levels do not affect each other
-- [ ] Every validation rule in the plan has a test that gets a `400`, and a score sent by the browser is ignored
+- [x] A sixth run removes the lowest; a tie keeps the earlier run; repeating a `runId` changes nothing
+- [x] 20 simultaneous submissions leave exactly the best 5, and levels do not affect each other
+- [x] Every validation rule in the plan has a test that gets a `400`, and a score sent by the browser is ignored
 
 **Verification:**
-- [ ] `npm run test:worker` passes, with these tests written first
-- [ ] Submit a run to the local dev server and read it back
+- [x] `npm run test:worker` passes, with these tests written first
+- [x] Submit a run to the local dev server and read it back
 
 **Dependencies:** Task 18
 
@@ -470,20 +470,20 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** The finish screen loads the level's top 5. A run that does not make it shows the points still needed.
 
 **Acceptance criteria:**
-- [ ] The list shows rank, initials and score, and handles 0 to 5 entries
-- [ ] Points needed is the fifth score minus the player's score, plus 1, because a tie does not get in
-- [ ] With no connection, the finish screen still works, says the leaderboard is unavailable and allows a restart
+- [x] The list shows rank, initials and score, and handles 0 to 5 entries
+- [x] Points needed is the fifth score minus the player's score, plus 1, because a tie does not get in
+- [x] With no connection, the finish screen still works, says the leaderboard is unavailable and allows a restart
 
 **Verification:**
-- [ ] `npm test` passes for the points-needed and connection cases, written first
-- [ ] Finish a run with the network turned off
+- [x] `npm test` passes for the points-needed and connection cases, written first
+- [x] Finish a run with the network turned off
 
 **Dependencies:** Task 17, Task 19
 
 **Files likely touched:**
 - `src/net/leaderboard.ts`
 - `src/ui/finish.ts`
-- `src/main.ts`
+- `src/ui/results.ts`
 - `tests/leaderboard.test.ts`
 
 **Estimated scope:** Medium
@@ -493,12 +493,12 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** When a run makes the top 5, ask for three initials and submit them. Letters are chosen on screen, so a phone keyboard never covers the game; a PC can also type them.
 
 **Acceptance criteria:**
-- [ ] Initials can be entered with touch only and with keyboard only, and moves and restarts are off meanwhile
-- [ ] If another player takes the place first, the player sees the updated list and a clear message
-- [ ] A failed submission can be retried with the same `runId`, and appears only once
+- [x] Initials can be entered with touch only and with keyboard only, and moves and restarts are off meanwhile
+- [x] If another player takes the place first, the player sees the updated list and a clear message
+- [x] A failed submission can be retried with the same `runId`, and appears only once
 
 **Verification:**
-- [ ] `npm test` passes for the retry and lost-place cases, written first
+- [x] `npm test` passes for the retry and lost-place cases, written first
 - [ ] Submit a run from a phone and from a PC
 
 **Dependencies:** Task 20
