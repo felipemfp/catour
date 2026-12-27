@@ -30,12 +30,13 @@ export interface SimState {
   buffered: { move: Move; ticks: number } | null;
   /** Steps until the cat may pounce again. */
   pounceRest: number;
+  /** The last wall the cat hit in the air, and how many times in a row. */
+  wallX: number;
+  wallHits: number;
   /** Steps left in which a leap still counts after running off an edge. */
   edgeGrace: number;
   /** The cat has kicked off a wall and has not landed or clung since. */
   kicked: boolean;
-  /** The last pounce started on the ground, so leaving an edge allows a leap. */
-  fromGround: boolean;
 }
 
 export const TICKS_PER_SECOND = 120;

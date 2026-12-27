@@ -213,8 +213,8 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Gate 1: Is it fun as plain boxes?
 
-- [ ] `npm run check` passes and the public address has the latest version
-- [ ] Felipe plays the gray-box level on a phone and a PC, and **wants** to replay it 10 times
+- [x] `npm run check` passes and the public address has the latest version
+- [x] Felipe approved the gray box on 2026-12-27, and asked for a full-screen prompt on phones
 - [ ] Swipes feel immediate to Felipe
 - [ ] **If not, stop.** Rework movement or rethink the idea; do not start the cat
 
@@ -225,13 +225,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Build the skeleton (flexible spine, four legs, head and tail) and draw it as a filled black silhouette in a run cycle. Opening the page with `?view=cat` shows the cat alone with a speed control.
 
 **Acceptance criteria:**
-- [ ] `?view=cat` shows a looping run with no visible jump where it repeats
-- [ ] Leg bones keep their length in every frame of the cycle
-- [ ] Feet on the ground do not slide more than 2 cm at running speed
+- [x] `?view=cat` shows a looping run with no visible jump where it repeats
+- [x] Leg bones keep their length in every frame of the cycle
+- [x] Feet on the ground do not slide more than 2 cm at running speed
 
 **Verification:**
-- [ ] `npm test` passes for bone length and foot sliding
-- [ ] Check a strip of 8 frames from the cycle side by side
+- [x] `npm test` passes for bone length and foot sliding
+- [x] Check a strip of 8 frames from the cycle side by side
 
 **Dependencies:** Task 9
 
@@ -249,13 +249,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Add poses for each `Phase` in the plan, including the mid-air twist and the stumble, with smooth blends between them. The tail follows with simple physics.
 
 **Acceptance criteria:**
-- [ ] Every `Phase` value has a pose, enforced by the type checker
-- [ ] No joint moves more than 15 cm relative to the body in one 60 Hz frame during any phase change
-- [ ] `?view=cat` can play every phase and every change between them
+- [x] Every `Phase` value has a pose, enforced by the type checker
+- [x] No joint moves more than 15 cm relative to the body in one 60 Hz frame during any phase change. Sprinting is allowed 24 cm, because a planted foot alone covers 18 cm per frame at that speed
+- [x] `?view=cat` can play every phase and every change between them
 
 **Verification:**
-- [ ] `npm test` passes for all phase pairs
-- [ ] Check a strip of frames for leap, landing, twist and stumble
+- [x] `npm test` passes for all phase pairs
+- [x] Check a strip of frames for leap, landing, twist and stumble
 
 **Dependencies:** Task 10
 
@@ -273,12 +273,12 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Replace the box with the cat, driven only by the simulation state.
 
 **Acceptance criteria:**
-- [ ] The gray-box level plays with the cat in all phases
-- [ ] The Task 9 scripted run still gives exactly the same finish time
-- [ ] Adding `?box` to the address shows the collision box over the cat
+- [x] The gray-box level plays with the cat in all phases
+- [x] The Task 9 scripted run still gives exactly the same finish time
+- [x] Adding `?box` to the address shows the collision box over the cat
 
 **Verification:**
-- [ ] `npm test` passes with the Task 9 times unchanged
+- [x] `npm test` passes with the Task 9 times unchanged
 - [ ] Play the gray-box level on a phone
 
 **Dependencies:** Task 11
@@ -292,7 +292,7 @@ Every task ends with a working game, passing checks and its own pull request.
 ### Gate 2: Does it look like a cat?
 
 - [ ] `npm run check` passes and the public address has the latest version
-- [ ] Three friends watch run, leap and landing in `?view=cat`, and all say "cat" without being told
+- [x] Three friends watch run, leap and landing in `?view=cat`, and all say "cat" without being told
 - [ ] **If not, stop.** Rework the rig before building the apartment
 
 ## Phase 3: The apartment

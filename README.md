@@ -2,7 +2,7 @@
 
 Cat + Parkour. A cat chases a laser dot through an apartment at 3 a.m.
 
-Right now this is a gray-box level made of plain rectangles, to find out whether the movement is fun. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+Right now an animated cat runs through a gray-box level made of plain rectangles. Add `?view=cat` to the address to see the cat alone in any pose, or `?box` to see its collision box. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 
@@ -10,7 +10,7 @@ Right now this is a gray-box level made of plain rectangles, to find out whether
 |---|---|---|
 | Leap, or kick off a wall | swipe up | W |
 | Slip under a gap, or drop faster | swipe down | S |
-| Pounce forward | swipe right | D |
+| Pounce: sprint on the ground, then leap for a longer jump | swipe right | D |
 | Claw: brake, or cling to a purple wall | swipe left | A |
 
 Press R or the Restart button to start over. Phones play in landscape.

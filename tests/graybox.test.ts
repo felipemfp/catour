@@ -12,9 +12,9 @@ const goodRun: Cue[] = [
   { x: 29, move: "slip" },
   { x: 38.2, move: "leap" },
   { x: 43.8, move: "leap" },
-  { x: 50.8, move: "leap" },
-  { x: 59.5, move: "pounce" },
-  { x: 64.4, move: "leap" },
+  { x: 51, move: "leap" },
+  { x: 60.5, move: "pounce" },
+  { x: 63, move: "leap" },
   { x: 65, move: "leap", phase: "wall" },
   { x: 75, move: "slip" },
   { x: 79.4, move: "leap" },
@@ -24,8 +24,8 @@ const goodRun: Cue[] = [
   { x: 95, move: "leap", phase: "wall" },
   { x: 95, move: "claw", phase: "wall" },
   { x: 95, move: "leap", phase: "cling" },
+  { x: 101.5, move: "pounce" },
   { x: 103.4, move: "leap" },
-  { x: 105, move: "pounce" },
   { x: 119.4, move: "leap" },
   { x: 124.4, move: "leap" },
   { x: 129.4, move: "leap" },
@@ -34,8 +34,8 @@ const goodRun: Cue[] = [
   { x: 149.3, move: "leap" },
   { x: 153.4, move: "leap" },
   { x: 158.4, move: "leap" },
-  { x: 163.6, move: "leap" },
-  { x: 165, move: "pounce" },
+  { x: 162.2, move: "pounce" },
+  { x: 163.4, move: "leap" },
   { x: 181, move: "slip" },
   { x: 187.4, move: "leap" },
 ];
@@ -58,12 +58,19 @@ it("is at least 20% faster than a run with no input, which also finishes", () =>
 
 it("mashing keys without looking is at least 15% slower than a good run", () => {
   const good = play(graybox, goodRun).end.tick;
-  const patterns: Move[][] = [["leap"], ["pounce"], ["leap", "pounce"], ["leap", "slip"], ["leap", "pounce", "slip"], ["leap", "slip", "pounce", "claw"]];
+  const patterns: Move[][] = [["leap"], ["pounce"], ["leap", "pounce"], ["leap", "slip"], ["leap", "pounce", "slip"], ["leap", "slip", "pounce", "claw"], ["claw"], ["leap", "claw"], ["leap", "leap", "slip"]];
+  // Nobody presses keys at perfectly even times.
+  let seed = 5;
+  const uneven = () => 0.7 + 0.6 * ((seed = (seed * 48271) % 2147483647) / 2147483647);
   for (const pattern of patterns) {
-    for (const every of [8, 10, 13, 17, 24, 36]) {
+    for (const every of [6, 8, 10, 13, 17, 24, 36]) {
       let state = initialState();
-      for (let i = 0; state.phase !== "finished"; i++) {
-        state = step(state, i % every === 0 ? [pattern[(i / every) % pattern.length]!] : [], graybox);
+      let presses = 0;
+      for (let next = 0; state.phase !== "finished"; ) {
+        if (state.tick > 200 * 120) expect.fail(`${pattern} every ${every} steps is stuck at x=${state.x}`);
+        const press = state.tick >= next;
+        if (press) next += every * uneven();
+        state = step(state, press ? [pattern[presses++ % pattern.length]!] : [], graybox);
       }
       expect(state.tick, `${pattern} every ${every} steps`).toBeGreaterThan(good * 1.15);
     }

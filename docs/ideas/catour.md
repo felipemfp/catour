@@ -19,7 +19,7 @@ The cat runs automatically. Four moves work the same way on both devices:
 |---|---|---|---|
 | Leap | swipe up | W | Jumps, or kicks off a wall if touching one |
 | Slip | swipe down | S | Slides under furniture, or drops faster in the air |
-| Pounce | swipe right | D | Lunges forward: fast, but cannot be corrected |
+| Pounce | swipe right | D | Sprints on the ground; leaping out of it jumps farther |
 | Claw | swipe left | A | Digs in to brake, or clings to curtains and shelves |
 
 **Scoring:** a faster finish scores higher, and each dot caught adds a bonus. After a catch, a new dot appears further ahead, so one run can hold several catches.

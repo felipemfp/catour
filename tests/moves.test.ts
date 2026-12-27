@@ -86,15 +86,49 @@ describe("bad landing", () => {
 });
 
 describe("pounce", () => {
-  it("covers a set distance faster than running", () => {
+  const speeds = (lvl: Level, from: SimState, to: Phase) => {
+    const out: number[] = [];
+    until(lvl, from, (s) => (out.push(s.vx), s.phase === to));
+    return out;
+  };
+  /** How far the cat travels in the air when it leaps `after` steps into a pounce. */
+  const jump = (after: number) => {
+    const up = step(wait(open, step(running(), ["pounce"], open), after), ["leap"], open);
+    expect(up.phase).toBe("air");
+    return until(open, up, inPhase("run")).x - up.x;
+  };
+  const plainJump = () => {
+    const up = step(running(), ["leap"], open);
+    return until(open, up, inPhase("run")).x - up.x;
+  };
+
+  it("covers more ground than running, and its speed fades instead of vanishing", () => {
     const from = running();
     const pounced = until(open, step(from, ["pounce"], open), inPhase("run"));
     const ran = wait(open, from, pounced.tick - from.tick);
     expect(pounced.x - from.x).toBeGreaterThan((ran.x - from.x) * 1.5);
-    const lastStepOfRunning = 6 / 120;
-    expect(pounced.x - from.x).toBeCloseTo(3.3 + lastStepOfRunning, 5);
+    expect(pounced.vx).toBeGreaterThan(10);
+    expect(wait(open, pounced, 80).vx).toBe(6);
   });
-  it.each<Move>(["leap", "slip", "claw"])("blocks %s until it ends", (move) => {
+  it("does nothing in the air", () => {
+    const up = wait(open, step(running(), ["leap"], open), 25);
+    const s = step(up, ["pounce"], open);
+    expect(s.phase).toBe("air");
+    expect(s.vx).toBe(up.vx);
+    expect(until(open, s, inPhase("run")).tick).toBe(until(open, up, inPhase("run")).tick);
+  });
+  it("starts on touchdown when made just before landing", () => {
+    const land = until(open, step(running(), ["leap"], open), inPhase("run")).tick;
+    const nearly = until(open, step(running(), ["leap"], open), (s) => s.tick === land - 6);
+    expect(until(open, step(nearly, ["pounce"], open), inPhase("pounce")).tick).toBeLessThan(land + 3);
+  });
+  it("makes the next leap longer, and more so with a run-up", () => {
+    expect(jump(2)).toBeGreaterThan(plainJump());
+    expect(jump(6)).toBeGreaterThan(jump(2) + 0.5);
+    expect(jump(12)).toBeGreaterThan(jump(6) + 0.5);
+    expect(jump(12)).toBeGreaterThan(plainJump() * 1.6);
+  });
+  it.each<Move>(["slip", "claw"])("blocks %s until it ends", (move) => {
     const s = step(step(running(), ["pounce"], open), [move], open);
     expect(s.phase).toBe("pounce");
     expect(wait(open, s, 5).phase).toBe("pounce");
@@ -104,11 +138,98 @@ describe("pounce", () => {
     expect(wait(open, step(once, ["pounce"], open), 20).phase).toBe("run");
     expect(step(wait(open, once, 95), ["pounce"], open).phase).toBe("pounce");
   });
-  it("carries the cat straight across in the air", () => {
-    const up = wait(open, step(running(), ["leap"], open), 25);
-    const s = wait(open, step(up, ["pounce"], open), 20);
-    expect(s.y).toBeCloseTo(up.y, 5);
+  it("falls when it carries the cat off an edge", () => {
+    const ledge = level(100, { x: 0, y: 0, w: 8, h: 2 });
+    const start = until(ledge, { ...initialState(), y: 2 }, (s) => s.x >= 7);
+    const off = until(ledge, step(start, ["pounce"], ledge), inPhase("air"));
+    expect(wait(ledge, off, 20).y).toBeLessThan(1.8);
   });
+  it("hopping cannot keep the extra speed", () => {
+    let s = wait(open, step(running(), ["pounce"], open), 15);
+    const takeOffs: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      s = step(s, ["leap"], open);
+      takeOffs.push(s.vx);
+      s = until(open, s, inPhase("run"));
+    }
+    expect(takeOffs[1]).toBeLessThan(9);
+    expect(takeOffs[4]).toBeLessThan(6.5);
+  });
+  it("never speeds the cat up in the air, whatever is pressed", () => {
+    for (const start of ["pounce", "claw", "slip"] as Move[]) {
+      for (const pressed of ["leap", "slip", "pounce", "claw"] as Move[]) {
+        let s = step(wait(open, step(running(), [start], open), 70), ["leap"], open);
+        expect(s.phase).toBe("air");
+        while (s.phase === "air") {
+          const next = step(s, [pressed], open);
+          if (next.phase === "air") expect(next.vx).toBeLessThanOrEqual(s.vx);
+          s = next;
+        }
+      }
+    }
+    expect(speeds(open, step(running(), ["leap"], open), "run").every((v) => v === 6)).toBe(true);
+  });
+});
+
+describe("speed stays earned", () => {
+  it("no pounce-and-leap rhythm holds a sprint", () => {
+    for (let every = 100; every <= 180; every += 8) {
+      for (let leapAfter = 6; leapAfter <= 42; leapAfter += 6) {
+        let s = running();
+        const from = s;
+        for (let i = 0; i < 2400; i++) {
+          const at = i % every;
+          s = step(s, at === 0 ? ["pounce"] : at === leapAfter ? ["leap"] : [], open);
+        }
+        const average = (s.x - from.x) / 20;
+        expect(average, `pounce every ${every}, leap after ${leapAfter}`).toBeLessThan(8.5);
+      }
+    }
+  });
+  it("a landing keeps half of the speed above running", () => {
+    const falling: SimState = { ...initialState(), phase: "air", y: 0.01, vx: 10, vy: -5 };
+    const landed = until(open, falling, inPhase("run"));
+    expect(landed.vx).toBeCloseTo(8, 0);
+  });
+  it("a wall kick recovers to running speed and no more", () => {
+    const kick: SimState = { ...initialState(), phase: "air", y: 30, vx: -3, vy: 8, kicked: true };
+    expect(wait(open, kick, 100).vx).toBe(6);
+  });
+  it("a slide sheds sprint speed", () => {
+    const s = step({ ...running(), vx: 10 }, ["slip"], open);
+    expect(wait(open, s, 55).vx).toBeLessThanOrEqual(6);
+  });
+  it("a leap from a standstill pushes off, but slower than a run", () => {
+    expect(step({ ...running(), vx: 0 }, ["leap"], open).vx).toBe(3);
+  });
+  it("a late leap off an edge adds no speed", () => {
+    const off: SimState = { ...initialState(), phase: "air", y: 5, vx: 2, edgeGrace: 5 };
+    const s = step(off, ["leap"], open);
+    expect(s.vy).toBeGreaterThan(5);
+    expect(s.vx).toBe(2);
+  });
+});
+
+it("mashing leap and slip at a wall always gets past it in the end", () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const patterns: Move[][] = [["leap", "leap", "slip"], ["leap", "slip"], ["leap"], ["leap", "slip", "slip"]];
+  for (const h of [0.4, 0.9, 2.2, 3]) {
+    const lvl = level(20, { x: 10, y: 0, w: 3, h });
+    for (const pattern of patterns) {
+      for (const every of [6, 8, 10, 14, 18]) {
+        for (const unevenness of [0, 0.6]) {
+          let s = initialState();
+          for (let next = 0, n = 0; s.phase !== "finished"; ) {
+            if (s.tick > 40 * 120) expect.fail(`${pattern} every ${every} is stuck at x=${s.x}, wall ${h} m`);
+            const press = s.tick >= next;
+            if (press) next += every * (1 + (random() - 0.5) * unevenness);
+            s = step(s, press ? [pattern[n++ % pattern.length]!] : [], lvl);
+          }
+        }
+      }
+    }
+  }
 });
 
 describe("claw", () => {
@@ -204,13 +325,6 @@ describe("the numbers in the plan", () => {
 it("leaping again in the air does nothing", () => {
   const up = wait(open, step(running(), ["leap"], open), 3);
   expect(step(up, ["leap"], open).vy).toBeLessThan(up.vy);
-});
-
-it("a pounce started in the air does not allow another leap", () => {
-  const high = { ...initialState(), y: 30 };
-  const up = wait(open, step(high, ["leap"], open), 10);
-  const after = until(open, step(up, ["pounce"], open), inPhase("air"));
-  expect(step(after, ["leap"], open).vy).toBeLessThan(0);
 });
 
 it("cannot pounce off a wall or out of a cling", () => {

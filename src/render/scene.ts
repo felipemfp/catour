@@ -1,3 +1,7 @@
+import { CatAnimator } from "../cat/animator";
+import { drawCat } from "../cat/draw";
+import { solve } from "../cat/rig";
+import { Tail } from "../cat/tail";
 import { CAT_WIDTH, height } from "../game/collide";
 import type { Level, SimState } from "../game/types";
 
@@ -9,13 +13,17 @@ const HEADROOM = 2.4; // the camera rises once the cat is higher than this
 export class Scene {
   private ctx: CanvasRenderingContext2D;
   private cameraY = 0;
+  private cat = new CatAnimator();
+  private tail = new Tail();
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private showBox = false) {
     this.ctx = canvas.getContext("2d")!;
   }
 
   reset(): void {
     this.cameraY = 0;
+    this.cat = new CatAnimator();
+    this.tail.reset();
   }
 
   /** `between` runs from 0 (previous step) to 1 (current step). */
@@ -49,8 +57,17 @@ export class Scene {
     }
     ctx.fillStyle = "#4f8a5b";
     box(level.length, 0, 0.15, 10);
-    ctx.fillStyle = "#d8344f";
-    box(catX, catY, CAT_WIDTH, height(state.phase));
+
+    const pose = this.cat.advance({ ...state, x: catX, y: catY }, seconds);
+    const skeleton = solve(pose);
+    const tail = this.tail.advance(skeleton, pose.tailCurl, catX, catY, seconds);
+    drawCat(ctx, skeleton, tail, pose.earsBack, px(catX + CAT_WIDTH / 2), py(catY), scale);
+    if (this.showBox) {
+      const tall = height(state.phase);
+      ctx.strokeStyle = "#d8344f";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px(catX), py(catY + tall), CAT_WIDTH * scale, tall * scale);
+    }
   }
 
   private fit() {
