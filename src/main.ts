@@ -1,70 +1,66 @@
-import { CAT_WIDTH, height } from "./game/collide";
 import { RunClock } from "./game/clock";
 import { initialState, step } from "./game/sim";
-import type { Level, Move } from "./game/types";
+import type { Move } from "./game/types";
 import { listenToKeyboard } from "./input/keyboard";
+import { listenToSwipes } from "./input/swipe";
+import { graybox } from "./levels/graybox";
+import { Scene } from "./render/scene";
+import { Hud } from "./ui/hud";
 
-const VIEW_HEIGHT = 6; // metres visible from top to bottom
+const level = graybox;
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
-const ctx = canvas.getContext("2d")!;
+const scene = new Scene(canvas);
+/** Matches the media query in index.html that shows the "rotate your phone" screen. */
+const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
 
-const level: Level = {
-  id: "obstacles",
-  length: 60,
-  solids: [
-    { x: 14, y: 0, w: 1, h: 0.4 },
-    { x: 26, y: 0, w: 1.5, h: 1.6, clingable: true },
-    { x: 38, y: 0.2, w: 3, h: 1 },
-  ],
-  dotRoute: [],
-};
-const clock = new RunClock();
+let clock = new RunClock();
 let previous = initialState();
 let state = previous;
 let pending: Move[] = [];
-listenToKeyboard((move) => pending.push(move));
+let run = 0;
+let lastFrame = 0;
 
-document.addEventListener("visibilitychange", () => clock.pause());
+const paused = () => document.hidden || heldUpright.matches;
+
+function restart(): void {
+  if (paused()) return;
+  clock = new RunClock();
+  previous = state = initialState();
+  pending = [];
+  scene.reset();
+  hud.showRun(++run);
+}
+
+function onMove(move: Move): void {
+  if (!paused()) pending.push(move);
+}
 
 function frame(now: number): void {
+  requestAnimationFrame(frame);
+  if (paused()) {
+    clock.pause();
+    pending = [];
+    return;
+  }
   const target = clock.frame(now);
-  while (state.tick < target) {
+  while (state.tick < target && state.phase !== "finished") {
     previous = state;
     state = step(state, pending, level);
     pending = [];
+    if (state.phase === "finished") {
+      previous = state;
+      hud.showFinish(state.tick, run);
+    }
   }
-  draw(clock.exactTick - target);
-  requestAnimationFrame(frame);
+  scene.draw(level, previous, state, clock.exactTick - target, Math.min(0.1, (now - lastFrame) / 1000));
+  lastFrame = now;
+  hud.showTime(state.tick);
 }
 
-function draw(between: number): void {
-  const dpr = window.devicePixelRatio || 1;
-  const width = Math.round(canvas.clientWidth * dpr);
-  const pixels = Math.round(canvas.clientHeight * dpr);
-  if (canvas.width !== width || canvas.height !== pixels) {
-    canvas.width = width;
-    canvas.height = pixels;
-  }
-  const scale = pixels / VIEW_HEIGHT;
-  const floor = pixels - scale;
-  const flat = height(state.phase);
-  const catY = previous.y + (state.y - previous.y) * between;
-  const catX = previous.x + (state.x - previous.x) * between;
-  const left = catX - (width / scale) * 0.25;
-
-  ctx.fillStyle = "#c9d2e8";
-  ctx.fillRect(0, 0, width, pixels);
-  ctx.fillStyle = "#b3bfdb";
-  for (let x = Math.floor(left / 4) * 4; x < left + width / scale; x += 4) {
-    ctx.fillRect((x - left) * scale, floor - 3 * scale, scale, 3 * scale);
-  }
-  ctx.fillStyle = "#11131c";
-  ctx.fillRect(0, floor, width, pixels - floor);
-  for (const o of level.solids) {
-    ctx.fillRect((o.x - left) * scale, floor - (o.y + o.h) * scale, o.w * scale, o.h * scale);
-  }
-  ctx.fillStyle = "#d8344f";
-  ctx.fillRect((catX - left) * scale, floor - (catY + flat) * scale, CAT_WIDTH * scale, flat * scale);
-}
-
+const hud = new Hud(restart);
+hud.showRun(++run);
+listenToKeyboard(onMove);
+listenToSwipes(canvas, onMove);
+// The browser stops drawing a hidden page, so the time away must be dropped here.
+document.addEventListener("visibilitychange", () => clock.pause());
 requestAnimationFrame(frame);
