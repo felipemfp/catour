@@ -1,0 +1,48 @@
+import type { Phase, SimState } from "../game/types";
+import { POSES } from "./poses";
+import { addScaled, difference, type Pose } from "./rig";
+
+/** How long a change between poses takes. */
+const BLEND_SECONDS = 0.18;
+
+/**
+ * Follows the simulation and returns the pose to draw. On a phase change it keeps the
+ * difference between what was shown and the new pose, then lets that difference fade, so
+ * the cat never jumps even when both poses are moving.
+ */
+export class CatAnimator {
+  private phase: Phase | null = null;
+  private tick = 0;
+  private phaseTicks = 0;
+  private shown: Pose | null = null;
+  private offset: Pose | null = null;
+  private progress = 1;
+
+  advance(state: SimState, seconds: number): Pose {
+    if (state.tick < this.tick) this.phase = this.shown = this.offset = null;
+    const target = POSES[state.phase](state);
+    // A late jump off an edge enters "air" again without leaving it.
+    if (state.phase !== this.phase || state.phaseTicks < this.phaseTicks) {
+      this.offset = this.shown && difference(this.shown, target);
+      this.progress = 0;
+    }
+    this.phase = state.phase;
+    this.tick = state.tick;
+    this.phaseTicks = state.phaseTicks;
+    this.progress = Math.min(1, this.progress + seconds / BLEND_SECONDS);
+    // Halfway between steady and fully eased: a full ease moves too fast in the middle.
+    const t = this.progress;
+    const eased = (t + t * t * (3 - 2 * t)) / 2;
+    this.shown = target;
+    if (this.offset) {
+      this.shown = addScaled(target, this.offset, 1 - eased);
+      // Turning is the largest movement, so it gets a steady rate.
+      this.shown.turn = target.turn + this.offset.turn * (1 - t);
+      // Getting up, the body rises first. Otherwise the legs fold through themselves.
+      const rise = Math.max(0, 1 - eased * 2);
+      if (this.offset.hipY < 0) this.shown.hipY = target.hipY + this.offset.hipY * rise;
+      if (this.offset.chestY < 0) this.shown.chestY = target.chestY + this.offset.chestY * rise;
+    }
+    return this.shown;
+  }
+}
