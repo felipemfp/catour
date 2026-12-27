@@ -1,7 +1,8 @@
 import { CAT_WIDTH, height } from "./game/collide";
 import { RunClock } from "./game/clock";
 import { initialState, step } from "./game/sim";
-import type { Level } from "./game/types";
+import type { Level, Move } from "./game/types";
+import { listenToKeyboard } from "./input/keyboard";
 
 const VIEW_HEIGHT = 6; // metres visible from top to bottom
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -20,6 +21,8 @@ const level: Level = {
 const clock = new RunClock();
 let previous = initialState();
 let state = previous;
+let pending: Move[] = [];
+listenToKeyboard((move) => pending.push(move));
 
 document.addEventListener("visibilitychange", () => clock.pause());
 
@@ -27,7 +30,8 @@ function frame(now: number): void {
   const target = clock.frame(now);
   while (state.tick < target) {
     previous = state;
-    state = step(state, [], level);
+    state = step(state, pending, level);
+    pending = [];
   }
   draw(clock.exactTick - target);
   requestAnimationFrame(frame);

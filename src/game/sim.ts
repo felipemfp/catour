@@ -1,5 +1,5 @@
-import { CAT_HEIGHT, FLAT_HEIGHT, height, overlapsSolid, supported, sweepX, sweepY } from "./collide";
-import { TICKS_PER_SECOND, type Level, type Move, type Phase, type SimState } from "./types";
+import { CAT_HEIGHT, CAT_WIDTH, FLAT_HEIGHT, height, overlapsSolid, supported, sweepX, sweepY } from "./collide";
+import { TICKS_PER_SECOND, type Level, type Move, type Phase, type SimState, type Solid } from "./types";
 
 const DT = 1 / TICKS_PER_SECOND;
 
@@ -9,6 +9,14 @@ const GROUND_ACCEL = 12;
 const AIR_ACCEL = 20;
 const GRAVITY = 28;
 const MAX_FALL = 20;
+const LEAP_SPEED = 8.5;
+const KICK_BACK_SPEED = 3;
+const DROP_SPEED = 12;
+const POUNCE_SPEED = 11;
+const SLIP_SPEED = 5;
+const SLIP_DRAG = 2;
+const BRAKE_SPEED = 2;
+const BRAKE_DRAG = 20;
 const STUMBLE_SPEED = 1.5;
 const CLIMB_SPEED = 2.5;
 const CLIMB_OUT_SPEED = 2;
@@ -16,12 +24,27 @@ const SQUEEZE_SPEED = 1.2;
 
 // Durations in steps.
 const STUMBLE = 48;
+const SLIP = 60;
+const POUNCE = 36;
+const POUNCE_REST = 90;
+const BRAKE = 42;
+const WALL = 18;
+const CLING = 120;
+const BUFFER = 12;
+const EDGE_GRACE = 10;
 
 /** How far ahead to look when checking whether something is touching the cat's front. */
 const REACH = 0.02;
+/** A jump that misses a ledge by less than this many metres still makes it. */
+const LEDGE_HELP = 0.15;
+/** Below this speed, touching a wall in the air does not count as hitting it. */
+const IMPACT_SPEED = 1;
 
 export function initialState(): SimState {
-  return { tick: 0, x: 0, y: 0, vx: 0, vy: 0, phase: "run", phaseTicks: 0, facing: 1 };
+  return {
+    tick: 0, x: 0, y: 0, vx: 0, vy: 0, phase: "run", phaseTicks: 0, facing: 1,
+    buffered: null, pounceRest: 0, edgeGrace: 0,
+  };
 }
 
 function enter(s: SimState, phase: Phase): void {
@@ -34,47 +57,177 @@ function towards(value: number, target: number, change: number): number {
 }
 
 /** Advances the run by one step. Pure: the same inputs always give the same result. */
-export function step(state: SimState, _moves: Move[], level: Level): SimState {
+export function step(state: SimState, moves: Move[], level: Level): SimState {
   if (state.phase === "finished") return state;
-  const s = { ...state, tick: state.tick + 1, phaseTicks: state.phaseTicks + 1 };
+  const s = {
+    ...state,
+    tick: state.tick + 1,
+    phaseTicks: state.phaseTicks + 1,
+    pounceRest: Math.max(0, state.pounceRest - 1),
+    edgeGrace: Math.max(0, state.edgeGrace - 1),
+  };
+  act(s, moves, level);
   if (s.phase === "scramble") scramble(s, level);
+  else if (s.phase === "wall" || s.phase === "cling") hold(s);
   else travel(s, level);
+  if (s.vx >= 0) s.facing = 1;
   if (s.x >= level.length) enter(s, "finished");
   return s;
+}
+
+function act(s: SimState, moves: Move[], level: Level): void {
+  if (s.buffered) {
+    const { move, ticks } = s.buffered;
+    if (ticks >= BUFFER || tryMove(s, move, level)) s.buffered = null;
+    else s.buffered = { move, ticks: ticks + 1 };
+  }
+  for (const move of moves) s.buffered = tryMove(s, move, level) ? null : { move, ticks: 0 };
+}
+
+/** Starts `move` and returns true, or returns false if it is blocked right now. */
+function tryMove(s: SimState, move: Move, level: Level): boolean {
+  const onWall = s.phase === "wall" || s.phase === "cling";
+  const inAir = s.phase === "air";
+  const onGround =
+    s.phase === "run" || s.phase === "brake" ||
+    (s.phase === "slip" && !overlapsSolid(s.x, s.y, CAT_HEIGHT, level.solids));
+  if (!onWall && !inAir && !onGround) return false;
+
+  switch (move) {
+    case "leap":
+      if (inAir && s.edgeGrace === 0) return false;
+      s.vy = LEAP_SPEED;
+      s.edgeGrace = 0;
+      if (onWall) {
+        s.vx = -KICK_BACK_SPEED;
+        s.facing = -1;
+      }
+      enter(s, "air");
+      return true;
+    case "slip":
+      if (s.phase === "slip") return false;
+      if (onGround) {
+        enter(s, "slip");
+        return true;
+      }
+      s.vy = -DROP_SPEED;
+      s.edgeGrace = 0;
+      enter(s, "air");
+      return true;
+    case "pounce":
+      if (onWall || s.pounceRest > 0) return false;
+      s.vx = POUNCE_SPEED;
+      s.vy = 0;
+      s.pounceRest = POUNCE + POUNCE_REST;
+      enter(s, "pounce");
+      return true;
+    case "claw":
+      if (s.phase === "wall" && touchingClingable(s, level)) enter(s, "cling");
+      else if (onGround && s.phase !== "brake") enter(s, "brake");
+      else return false;
+      return true;
+  }
+}
+
+function touchingClingable(s: SimState, level: Level): boolean {
+  return level.solids.some((o) => o.clingable && overlapsSolid(s.x + REACH, s.y, CAT_HEIGHT, [o]));
+}
+
+function hold(s: SimState): void {
+  s.vx = 0;
+  s.vy = 0;
+  if (s.phaseTicks >= (s.phase === "wall" ? WALL : CLING)) enter(s, "twist");
 }
 
 function travel(s: SimState, level: Level): void {
   const { solids } = level;
   const grounded = supported(s.x, s.y, solids) && s.vy <= 0;
+  const room = !overlapsSolid(s.x, s.y, CAT_HEIGHT, solids);
 
-  if (grounded && s.phase === "air") enter(s, "run");
-  if (!grounded && s.phase === "run") enter(s, "air");
-  if (s.phase === "stumble" && s.phaseTicks > STUMBLE) recover(s, level);
-  if (s.phase === "scramble") return;
-  if (s.phase === "squeeze" && !overlapsSolid(s.x, s.y, CAT_HEIGHT, solids) && !blockedAhead(s, level)) {
-    enter(s, "run");
+  switch (s.phase) {
+    case "air":
+      if (grounded) enter(s, "run");
+      break;
+    case "run":
+    case "brake":
+      if (!grounded) {
+        enter(s, "air");
+        s.edgeGrace = EDGE_GRACE;
+      } else if (s.phase === "brake" && s.phaseTicks >= BRAKE) enter(s, "run");
+      break;
+    case "slip":
+      if (room && !grounded) enter(s, "air");
+      else if (room && s.phaseTicks >= SLIP && !gapAhead(s, level)) enter(s, "run");
+      break;
+    case "pounce":
+      if (s.phaseTicks >= POUNCE) {
+        enter(s, grounded ? "run" : "air");
+        s.vx = RUN_SPEED;
+      }
+      break;
+    case "twist":
+      if (grounded) enter(s, "stumble");
+      break;
+    case "stumble":
+      if (s.phaseTicks >= STUMBLE) recover(s, level);
+      if ((s.phase as Phase) === "scramble") return;
+      break;
+    case "squeeze":
+      if (room && !blockedAhead(s, level)) enter(s, "run");
+      break;
   }
 
   s.vx = nextSpeed(s, grounded);
-  s.vy = grounded ? 0 : Math.max(-MAX_FALL, s.vy - GRAVITY * DT);
+  if (grounded || s.phase === "pounce") s.vy = 0;
+  else s.vy = Math.max(-MAX_FALL, s.vy - GRAVITY * DT);
 
   const across = sweepX(s.x, s.y, height(s.phase), s.vx * DT, solids);
   s.x = across.to;
-  if (across.hit) {
-    s.vx = 0;
-    if (s.phase === "run") enter(s, "stumble");
-  }
+  if (across.hit) hitSide(s, across.hit, grounded, room, level);
+  if (s.phase === "wall") return;
+
   const down = sweepY(s.x, s.y, height(s.phase), s.vy * DT, solids);
   s.y = down.to;
   if (down.hit) s.vy = 0;
 }
 
+function hitSide(s: SimState, solid: Solid, grounded: boolean, room: boolean, level: Level): void {
+  const impact = s.vx;
+  s.vx = 0;
+  if (s.phase === "twist" || s.phase === "stumble" || s.phase === "squeeze") return;
+  if (grounded) {
+    enter(s, room ? "stumble" : "squeeze");
+    return;
+  }
+  const top = solid.y + solid.h;
+  if (impact > 0 && top - s.y <= LEDGE_HELP && !overlapsSolid(s.x + REACH, top, CAT_HEIGHT, level.solids)) {
+    s.x += REACH;
+    s.y = top;
+    s.vx = impact;
+    s.vy = 0;
+    enter(s, "run");
+  } else if (impact > IMPACT_SPEED) {
+    s.vy = 0;
+    enter(s, "wall");
+  }
+}
+
 function nextSpeed(s: SimState, grounded: boolean): number {
   switch (s.phase) {
+    case "pounce": return POUNCE_SPEED;
+    case "twist": return 0;
+    case "slip": return towards(s.vx, SLIP_SPEED, SLIP_DRAG * DT);
+    case "brake": return towards(s.vx, BRAKE_SPEED, BRAKE_DRAG * DT);
     case "stumble": return towards(s.vx, STUMBLE_SPEED, GROUND_ACCEL * DT);
     case "squeeze": return SQUEEZE_SPEED;
     default: return towards(s.vx, RUN_SPEED, (grounded ? GROUND_ACCEL : AIR_ACCEL) * DT);
   }
+}
+
+/** A gap close enough that standing up now would mean bumping into it. */
+function gapAhead(s: SimState, level: Level): boolean {
+  return overlapsSolid(s.x + CAT_WIDTH, s.y, CAT_HEIGHT, level.solids)
+    && !overlapsSolid(s.x + CAT_WIDTH, s.y, FLAT_HEIGHT, level.solids);
 }
 
 function blockedAhead(s: SimState, level: Level): boolean {

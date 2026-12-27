@@ -26,6 +26,12 @@ export interface SimState {
   phaseTicks: number;
   /** -1 only during a wall-kick. */
   facing: 1 | -1;
+  /** A blocked move, waiting to become allowed. */
+  buffered: { move: Move; ticks: number } | null;
+  /** Steps until the cat may pounce again. */
+  pounceRest: number;
+  /** Steps left in which a leap still counts after running off an edge. */
+  edgeGrace: number;
 }
 
 export const TICKS_PER_SECOND = 120;

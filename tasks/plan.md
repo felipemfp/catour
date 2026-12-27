@@ -67,6 +67,8 @@ export interface SimState {
   phaseTicks: number;    // steps spent in the current phase
   facing: 1 | -1;        // -1 only during a wall-kick
   buffered: { move: Move; ticks: number } | null;  // a blocked move, waiting
+  pounceRest: number;    // steps until the cat may pounce again
+  edgeGrace: number;     // steps left in which a leap counts after an edge
   dot: { lead: number; catches: number };  // added in Task 14
 }
 
@@ -84,10 +86,12 @@ The page works out how many steps to run from the total running time, not by add
 |---|---|---|
 | Leap | Jump | Kick off a wall during the `wall` phase, otherwise blocked |
 | Slip | Slide under low gaps | Drop faster |
-| Pounce | Lunge forward; other moves are blocked until it ends | Same |
-| Claw | Brake briefly | Cling to a `clingable` surface for up to 1 second; any other move ends it and happens at once |
+| Pounce | Lunge 3.3 metres forward; other moves are blocked until it ends, and the next Pounce is blocked for 750 ms after that | Same, without falling; blocked on a wall |
+| Claw | Brake briefly | Cling to a `clingable` surface for up to 1 second; Leap kicks off and Slip lets go |
 
 A **blocked** move waits in `buffered` for up to 12 steps (100 ms). It runs as soon as it is allowed, or is dropped. A newer blocked move replaces it.
+
+A Leap still counts up to 83 ms after running off an edge.
 
 Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
 
@@ -96,8 +100,9 @@ Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
 | What happens | Result |
 |---|---|
 | Hits a wall while on the ground | `stumble`, then `scramble` over it |
-| Hits a wall in the air | `wall` for up to 18 steps (150 ms): the cat holds still, and Leap kicks off or Claw clings if the wall is `clingable` |
-| The `wall` phase or a cling runs out with no move made | **Bad landing:** `twist` for up to 36 steps (300 ms) while falling, then `stumble` on landing, then `scramble` if the wall still blocks the way |
+| Hits a wall in the air | `wall` for up to 18 steps (150 ms): the cat holds still, and Leap kicks off, Slip drops down, or Claw clings if the wall is `clingable` |
+| Misses a ledge by up to 0.15 metres | The cat makes it and keeps running |
+| The `wall` phase or a cling runs out with no move made | **Bad landing:** `twist` until it lands, then `stumble`, then `scramble` if the wall still blocks the way |
 | Runs into a gap that is too low | `stumble`, then `squeeze` through slowly |
 
 A wall-kick sends the cat up and backwards. It then turns forward again in the air, so it can land on something higher.
