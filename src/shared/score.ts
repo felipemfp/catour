@@ -1,4 +1,4 @@
-/** Points for touching the laser dot. Provisional: worth 2 seconds; settled at Gate 3. */
+/** Points for touching the laser dot. Worth 2 seconds. */
 export const CATCH_BONUS = 200;
 
 /** One second is worth 100 points. Time stops counting after 120 seconds. */

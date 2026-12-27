@@ -125,7 +125,7 @@ When building a level, leave at least 0.5 metres of open floor after a low gap, 
 - **Miss:** the lead reaches 0 without a catch. The dot escapes and the lead returns to 12, so a miss costs about 6 seconds of chasing.
 - Once the dot would be past the end of the level, it disappears and cannot be caught.
 
-These numbers are starting values. Gate 3 settles them.
+Felipe settled these numbers at Gate 3.
 
 At running speed the dot comes within reach about every 5.7 seconds, or every 40 to 50 metres. The high routes of `apartment-1` sit where that usually happens. Moving them can make every catch free, so check the balance tests after any change to the layout.
 
@@ -134,7 +134,7 @@ At running speed the dot comes within reach about every 5.7 seconds, or every 40
 ### Score (`src/shared/score.ts`)
 
 ```ts
-export const CATCH_BONUS = 200; // provisional: worth 2 seconds; settled at Gate 3
+export const CATCH_BONUS = 200; // worth 2 seconds
 export function score(timeMs: number, catches: number): number {
   return Math.max(0, Math.floor((120_000 - timeMs) / 10)) + catches * CATCH_BONUS;
 }
@@ -269,4 +269,4 @@ Checkboxes live in [todo.md](todo.md), so progress is tracked in one place.
 
 ## Open Questions
 
-- **How much is a catch worth?** It starts at 2 seconds. Gate 3 settles it, before any real scores are stored.
+None. Gate 3 settled the last one: a catch is worth 200 points, or 2 seconds.

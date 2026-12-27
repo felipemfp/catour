@@ -412,7 +412,7 @@ Every task ends with a working game, passing checks and its own pull request.
 - [ ] `npm run check` passes and the public address has the latest version
 - [ ] At least two friends try to catch the dot without being told to
 - [ ] Felipe plays for speed and then for catches, and neither always scores higher
-- [ ] Felipe settles `CATCH_BONUS`; update it in the code, the tests and `plan.md`
+- [x] Felipe settles `CATCH_BONUS`: it stays at 200
 - [ ] **If not, stop.** Rework the dot before continuing
 
 ## Phase 4: The leaderboard
