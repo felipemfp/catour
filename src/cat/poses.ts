@@ -73,7 +73,7 @@ export function gallop(cycle: number, stride = STRIDE): Pose {
     hipX: -half - 0.012, hipY, chestX: half, chestY,
     arch: 0.022 - 0.038 * stretch,
     // The head stays level while the body works underneath it.
-    headX: 0.1 + 0.012 * stretch, headY: 0.278 - chestY, headTilt: -0.05, earsBack: 0.35,
+    headX: 0.1 + 0.012 * stretch, headY: 0.278 - chestY, headTilt: -0.05, earsBack: 0,
     hindNearX: hindNear.x, hindNearY: hindNear.y, hindFarX: hindFar.x, hindFarY: hindFar.y,
     frontNearX: frontNear.x, frontNearY: frontNear.y, frontFarX: frontFar.x, frontFarY: frontFar.y,
     // The tail answers the hips a moment later.
@@ -96,27 +96,27 @@ const base: Pose = {
  */
 const LEAP: readonly (readonly [vy: number, pose: Pose])[] = [
   [-8.5, {
-    ...base, hipX: -0.13, chestX: 0.13, arch: 0.036, headX: 0.105, headY: 0.055, headTilt: 0.12, earsBack: 0.3,
+    ...base, hipX: -0.13, chestX: 0.13, arch: 0.036, headX: 0.105, headY: 0.055, headTilt: 0.2, earsBack: 0,
     hindNearX: -0.14, hindNearY: 0.115, hindFarX: -0.09, hindFarY: 0.1, frontNearX: 0.24, frontNearY: 0.03, frontFarX: 0.29, frontFarY: 0.055,
     tailAngle: 2.35, tailCurl: -0.9, turn: -0.3, moveY: 0.055,
   }],
   [-4.5, {
-    ...base, hipX: -0.15, chestX: 0.15, arch: 0.016, headX: 0.105, headY: 0.05, headTilt: 0.05, earsBack: 0.35,
+    ...base, hipX: -0.15, chestX: 0.15, arch: 0.016, headX: 0.105, headY: 0.05, headTilt: 0.13, earsBack: 0,
     hindNearX: -0.25, hindNearY: 0.085, hindFarX: -0.2, hindFarY: 0.075, frontNearX: 0.31, frontNearY: 0.045, frontFarX: 0.35, frontFarY: 0.075,
     tailAngle: 2.6, tailCurl: -0.6, turn: -0.2, moveY: 0.04,
   }],
   [0, {
-    ...base, hipX: -0.168, chestX: 0.162, arch: 0.002, headX: 0.105, headY: 0.045, headTilt: 0, earsBack: 0.4,
+    ...base, hipX: -0.168, chestX: 0.162, arch: 0.002, headX: 0.105, headY: 0.045, headTilt: 0, earsBack: 0,
     hindNearX: -0.34, hindNearY: 0.06, hindFarX: -0.295, hindFarY: 0.045, frontNearX: 0.355, frontNearY: 0.095, frontFarX: 0.385, frontFarY: 0.125,
     tailAngle: 2.75, tailCurl: -0.2, moveY: 0.03,
   }],
   [4.5, {
-    ...base, hipX: -0.168, chestX: 0.16, arch: -0.01, headX: 0.105, headY: 0.045, headTilt: -0.05, earsBack: 0.4,
+    ...base, hipX: -0.168, chestX: 0.16, arch: -0.01, headX: 0.105, headY: 0.045, headTilt: -0.17, earsBack: 0,
     hindNearX: -0.41, hindNearY: 0.03, hindFarX: -0.375, hindFarY: 0.005, frontNearX: 0.31, frontNearY: 0.15, frontFarX: 0.34, frontFarY: 0.175,
     tailAngle: 2.85, tailCurl: 0.1, turn: 0.27, moveY: 0.015,
   }],
   [8.5, {
-    ...base, hipX: -0.16, chestX: 0.155, arch: -0.008, headX: 0.1, headY: 0.055, headTilt: -0.1, earsBack: 0.4,
+    ...base, hipX: -0.16, chestX: 0.155, arch: -0.008, headX: 0.1, headY: 0.055, headTilt: -0.28, earsBack: 0,
     hindNearX: -0.365, hindNearY: 0.005, hindFarX: -0.33, hindFarY: -0.02, frontNearX: 0.2, frontNearY: 0.1, frontFarX: 0.235, frontFarY: 0.125,
     tailAngle: 2.9, tailCurl: 0.3, turn: 0.42,
   }],
@@ -141,7 +141,7 @@ function leapAt(vy: number): Pose {
 
 const flat: Pose = {
   ...base, hipX: -0.16, hipY: 0.078, chestX: 0.12, chestY: 0.075, arch: 0, headX: 0.105, headY: 0.012,
-  headTilt: 0, earsBack: 1, tailAngle: 3.05, tailCurl: -0.15,
+  headTilt: 0, earsBack: 0.35, tailAngle: 3.05, tailCurl: -0.15,
 };
 
 const sliding: Pose = {
@@ -151,26 +151,26 @@ const sliding: Pose = {
 
 const braking: Pose = {
   ...base, hipX: -0.12, hipY: 0.135, chestX: 0.1, chestY: 0.205, arch: 0.03, headX: 0.07, headY: 0.09,
-  headTilt: 0.05, earsBack: 0.6, hindNearX: 0.03, hindFarX: -0.02, frontNearX: 0.26, frontFarX: 0.22,
+  headTilt: 0.05, earsBack: 0.1, hindNearX: 0.03, hindFarX: -0.02, frontNearX: 0.26, frontFarX: 0.22,
   tailAngle: 2.2, tailCurl: -0.9, moveX: -0.02,
 };
 
 /** On a wall the whole cat is turned, so "down" in the pose points into the wall. */
 const landing: Pose = {
   ...base, hipX: -0.1, hipY: 0.15, chestX: 0.12, chestY: 0.17, arch: 0.045, headX: 0.075, headY: 0.075,
-  earsBack: 0.8, hindNearX: -0.04, hindNearY: -0.075, hindFarX: -0.1, hindFarY: -0.1,
+  earsBack: 0.15, hindNearX: -0.04, hindNearY: -0.075, hindFarX: -0.1, hindFarY: -0.1,
   frontNearX: 0.17, frontNearY: 0.003, frontFarX: 0.2, frontFarY: 0.012,
   tailAngle: 2.6, tailCurl: -0.4, turn: 1.2, moveX: -0.015,
 };
 
 const hanging: Pose = {
-  ...base, hipY: 0.17, chestY: 0.18, arch: 0.02, headX: 0.09, headY: 0.06, headTilt: 0.1, earsBack: 0.5,
+  ...base, hipY: 0.17, chestY: 0.18, arch: 0.02, headX: 0.09, headY: 0.06, headTilt: 0.1, earsBack: 0.1,
   hindNearX: -0.14, hindFarX: -0.07, frontNearX: 0.2, frontFarX: 0.14,
   tailAngle: 3.0, tailCurl: 0.9, turn: 1.55, moveX: 0.04, moveY: 0.04,
 };
 
 const tumbling: Pose = {
-  ...base, hipX: -0.11, chestX: 0.11, arch: 0.06, headX: 0.08, headY: 0.03, headTilt: -0.3, earsBack: 0.9,
+  ...base, hipX: -0.11, chestX: 0.11, arch: 0.06, headX: 0.08, headY: 0.03, headTilt: -0.3, earsBack: 0.4,
   hindNearX: -0.08, hindNearY: 0.08, hindFarX: -0.03, hindFarY: 0.1,
   frontNearX: 0.12, frontNearY: 0.08, frontFarX: 0.17, frontFarY: 0.1,
   tailAngle: 2.2, tailCurl: -1.2, moveX: -0.05,
@@ -178,7 +178,7 @@ const tumbling: Pose = {
 
 const crumpled: Pose = {
   ...base, hipX: -0.13, hipY: 0.2, chestX: 0.1, chestY: 0.115, arch: 0.045, headX: 0.095, headY: -0.015,
-  headTilt: -0.45, earsBack: 0.9, frontNearX: 0.27, frontFarX: 0.2, tailAngle: 2.5, tailCurl: 0.8,
+  headTilt: -0.45, earsBack: 0.5, frontNearX: 0.27, frontFarX: 0.2, tailAngle: 2.5, tailCurl: 0.8,
 };
 
 const sitting: Pose = {
@@ -231,7 +231,7 @@ export const POSES: Record<Phase, (s: SimState, cycle?: number) => Pose> = {
   // A sprint: the same gallop, lower and flatter.
   pounce: (s, cycle = s.x / STRIDE) => {
     const sprint = gallop(cycle, strideAt(s.vx));
-    return { ...sprint, hipY: sprint.hipY - 0.02, chestY: sprint.chestY - 0.03, headY: sprint.headY + 0.005, headX: 0.115, earsBack: 1, tailCurl: 0.1 };
+    return { ...sprint, hipY: sprint.hipY - 0.02, chestY: sprint.chestY - 0.03, headY: sprint.headY + 0.005, headX: 0.115, earsBack: 0.15, tailCurl: 0.1 };
   },
   // Skidding, with quick little steps.
   brake: (s) => step(braking, s.phaseTicks / 16, 0.025, 0.02),

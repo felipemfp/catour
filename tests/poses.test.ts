@@ -130,6 +130,19 @@ it("paws never sink into the floor when a move lands or ends", () => {
   }
 });
 
+it("keeps the ears up and the head level while running, leaping and landing", () => {
+  const states = [
+    ...Array.from({ length: 20 }, (_, i) => sampleState("run", i * 3, initialState())),
+    ...Array.from({ length: 20 }, (_, i) => sampleState("pounce", i * 2, initialState())),
+    ...Array.from({ length: 18 }, (_, i) => ({ ...sampleState("air", 0, initialState()), vy: 8.5 - i })),
+  ];
+  for (const state of states) {
+    const pose = POSES[state.phase](state);
+    expect(pose.earsBack, state.phase).toBeLessThanOrEqual(0.15);
+    expect(Math.abs(solve(pose).headAngle), `${state.phase} vy ${state.vy}`).toBeLessThan(0.18);
+  }
+});
+
 describe("the arc of a leap", () => {
   const at = (vy: number) => solve(POSES.air({ ...sampleState("air", 0, initialState()), vy }));
   const pitch = (vy: number) => Math.atan2(at(vy).chest.y - at(vy).hip.y, at(vy).chest.x - at(vy).hip.x);

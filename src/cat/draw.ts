@@ -56,8 +56,8 @@ function head(ctx: CanvasRenderingContext2D, cat: Skeleton, earsBack: number): v
   ctx.rotate(cat.headAngle);
   dot(ctx, { x: 0, y: 0 }, 0.05);
   chain(ctx, [{ x: 0.016, y: -0.006, r: 0.043 }, { x: 0.042, y: -0.018, r: 0.026 }]);
-  ear(ctx, -0.028, 0.034, 0.35 + earsBack * 0.9);
-  ear(ctx, 0.014, 0.04, 0.02 + earsBack * 0.8);
+  ear(ctx, -0.028, 0.034, 0.1 + earsBack * 0.9);
+  ear(ctx, 0.014, 0.04, -0.1 + earsBack * 0.8);
   ctx.fillStyle = EYE;
   ctx.beginPath();
   ctx.ellipse(0.03, 0.008, 0.0085, 0.0065, -0.2, 0, Math.PI * 2);
