@@ -31,8 +31,14 @@ npm run dev
 
 ## Deploy
 
-The game is a Cloudflare Worker that serves static files. Sign in once with `npx wrangler login`, then:
+The game runs at [catour.felipemfp.dev](https://catour.felipemfp.dev) as a Cloudflare Worker, described in `cloudflare.config.ts`. Sign in once with `npx cf auth login`, then:
 
 ```bash
 npm run deploy
+```
+
+To put the current branch at its own preview address without touching the live game:
+
+```bash
+npm run preview
 ```

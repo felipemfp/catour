@@ -11,12 +11,14 @@
     "test": "vitest run",
     "check": "npm run build && npm test",
     "prepare": "git config core.hooksPath .githooks",
-    "deploy": "npm run check && wrangler deploy"
+    "deploy": "npm run check && cf deploy --prebuilt",
+    "preview": "cf previews deploy"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
-    "vitest": "5.1.2",
-    "wrangler": "4.177.0"
+    "vitest": "5.1.2"
   }
 }

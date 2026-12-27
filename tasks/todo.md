@@ -78,7 +78,7 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Task 4: Put the page online
 
-**Description:** Deploy the static page as a Cloudflare Worker with static assets, on its free `workers.dev` address. **Felipe confirms the Cloudflare account and the first deploy.**
+**Description:** Deploy the static page as a Cloudflare Worker with static assets, at `catour.felipemfp.dev`. **Felipe confirms the Cloudflare account and the first deploy.**
 
 **Acceptance criteria:**
 - [ ] `npm run deploy` builds and publishes
@@ -91,7 +91,7 @@ Every task ends with a working game, passing checks and its own pull request.
 **Dependencies:** Task 2
 
 **Files likely touched:**
-- `wrangler.jsonc`
+- `cloudflare.config.ts`
 - `package.json`
 - `README.md`
 
@@ -434,7 +434,7 @@ Every task ends with a working game, passing checks and its own pull request.
 
 **Files likely touched:**
 - `src/worker/index.ts`
-- `wrangler.jsonc`
+- `cloudflare.config.ts`
 - `vitest.worker.config.ts`
 - `package.json`
 - `tests/worker/api.test.ts`
@@ -459,7 +459,7 @@ Every task ends with a working game, passing checks and its own pull request.
 **Files likely touched:**
 - `migrations/0001_scores.sql`
 - `src/worker/index.ts`
-- `wrangler.jsonc`
+- `cloudflare.config.ts`
 - `vitest.worker.config.ts`
 - `tests/worker/scores.test.ts`
 
@@ -467,7 +467,7 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Task 20: Show the top 5 at the finish
 
-**Description:** The finish screen loads the level's top 5. Vite forwards `/api` to the local Worker in development. A run that does not make it shows the points still needed.
+**Description:** The finish screen loads the level's top 5. A run that does not make it shows the points still needed.
 
 **Acceptance criteria:**
 - [ ] The list shows rank, initials and score, and handles 0 to 5 entries
@@ -484,7 +484,6 @@ Every task ends with a working game, passing checks and its own pull request.
 - `src/net/leaderboard.ts`
 - `src/ui/finish.ts`
 - `src/main.ts`
-- `vite.config.ts`
 - `tests/leaderboard.test.ts`
 
 **Estimated scope:** Medium
@@ -514,7 +513,7 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Task 22: Put the leaderboard online
 
-**Description:** Create the production D1 database, run the migration and deploy. Set the final limits for `apartment-1` in the level rules. **Felipe confirms before the database is created and before the deploy.**
+**Description:** Create one D1 database for the live game and one for previews, run the migration on both and deploy. Set the final limits for `apartment-1` in the level rules. **Felipe confirms before the database is created and before the deploy.**
 
 **Acceptance criteria:**
 - [ ] The scripted fast run and catch run from Tasks 15 and 16 are both within the final limits
@@ -528,7 +527,7 @@ Every task ends with a working game, passing checks and its own pull request.
 **Dependencies:** Task 21
 
 **Files likely touched:**
-- `wrangler.jsonc`
+- `cloudflare.config.ts`
 - `src/shared/levels.ts`
 - `tests/apartment.test.ts`
 - `README.md`

@@ -10,8 +10,9 @@ The plan answers the riskiest question first: **is the movement fun with plain b
 
 ## Architecture Decisions
 
-- **One Cloudflare Worker serves everything.** It serves the static game and answers `/api/*`, with `run_worker_first: ["/api/*"]`. One deploy, no cross-origin setup.
-- **Plain Vite, without Cloudflare's Vite plugin.** Vite builds the game into `dist/`, and `wrangler.jsonc` serves that folder. In development, Vite forwards `/api` to `wrangler dev` on port 8787. The current plugin refuses to start with a `wrangler.jsonc`, and this project does not need it.
+- **One Cloudflare Worker serves everything.** It serves the static game and answers `/api/*`, with `runWorkerFirst: ["/api/*"]`. One deploy, no cross-origin setup.
+- **Cloudflare's `cf` CLI and Vite plugin, not Wrangler.** `cloudflare.config.ts` describes the Worker, and `npm run dev` runs the game and the API together. The live address is `catour.felipemfp.dev`.
+- **Every pull request gets its own preview address.** Cloudflare builds each branch and posts the link on the pull request. Previews must never use the live leaderboard: once D1 exists, the config picks a separate database when `isPreview` is true.
 - **Plain TypeScript and Canvas 2D, no game engine.** The game needs custom movement and a custom rig, and little else that an engine provides.
 - **The simulation is pure and runs at a fixed 120 steps per second.** It never reads the clock, the DOM or random numbers. The same moves give the same run on a 60 Hz phone and a 144 Hz monitor, and tests can replay a run without a browser.
 - **The simulation knows nothing about the cat's looks.** The renderer reads the state and draws a box, then later the cat. Art can change without changing how the game plays.
@@ -29,12 +30,13 @@ Checked on 2026-12-27 by installing these together and running the leaderboard S
 | vite | 8.4.6 |
 | typescript | 7.1.2 |
 | vitest | 5.1.2 |
-| wrangler | 4.177.0 |
+| cf | 1.4.0 |
+| @cloudflare/vite-plugin | 2.2.3 |
 | @cloudflare/vitest-plugin | 1.13.2 |
 
 Node must be 22.19 or newer. Do not use `@cloudflare/vitest-pool-workers`: it is the old name of the Vitest plugin and is no longer updated.
 
-The Worker needs the `nodejs_compat` flag in `wrangler.jsonc`; without it, Vitest 5 prints a warning in the Worker tests.
+The Worker needs the `nodejs_compat` flag in `compatibilityFlags`; without it, Vitest 5 prints a warning in the Worker tests. Those tests read `cloudflare.config.ts` through `cloudflareTest({ config: true })`.
 
 ## Contracts
 
@@ -261,4 +263,3 @@ Checkboxes live in [todo.md](todo.md), so progress is tracked in one place.
 ## Open Questions
 
 - **How much is a catch worth?** It starts at 2 seconds. Gate 3 settles it, before any real scores are stored.
-- **What address should the game use?** The plan uses the free `workers.dev` address. A custom domain can be added later.
