@@ -10,8 +10,9 @@ The plan answers the riskiest question first: **is the movement fun with plain b
 
 ## Architecture Decisions
 
-- **One Cloudflare Worker serves everything.** It serves the static game and answers `/api/*`, with `run_worker_first: ["/api/*"]`. One deploy, no cross-origin setup.
-- **Plain Vite, without Cloudflare's Vite plugin.** Vite builds the game into `dist/`, and `wrangler.jsonc` serves that folder. In development, Vite forwards `/api` to `wrangler dev` on port 8787. The current plugin refuses to start with a `wrangler.jsonc`, and this project does not need it.
+- **One Cloudflare Worker serves everything.** It serves the static game and answers `/api/*`, with `runWorkerFirst: ["/api/*"]`. One deploy, no cross-origin setup.
+- **Cloudflare's `cf` CLI and Vite plugin, not Wrangler.** `cloudflare.config.ts` describes the Worker, and `npm run dev` runs the game and the API together. The live address is `catour.felipemfp.dev`.
+- **Every pull request gets its own preview address.** Cloudflare builds each branch and posts the link on the pull request. Previews must never use the live leaderboard: once D1 exists, the config picks a separate database when `isPreview` is true.
 - **Plain TypeScript and Canvas 2D, no game engine.** The game needs custom movement and a custom rig, and little else that an engine provides.
 - **The simulation is pure and runs at a fixed 120 steps per second.** It never reads the clock, the DOM or random numbers. The same moves give the same run on a 60 Hz phone and a 144 Hz monitor, and tests can replay a run without a browser.
 - **The simulation knows nothing about the cat's looks.** The renderer reads the state and draws a box, then later the cat. Art can change without changing how the game plays.
@@ -29,12 +30,13 @@ Checked on 2026-12-27 by installing these together and running the leaderboard S
 | vite | 8.4.6 |
 | typescript | 7.1.2 |
 | vitest | 5.1.2 |
-| wrangler | 4.177.0 |
+| cf | 1.4.0 |
+| @cloudflare/vite-plugin | 2.2.3 |
 | @cloudflare/vitest-plugin | 1.13.2 |
 
 Node must be 22.19 or newer. Do not use `@cloudflare/vitest-pool-workers`: it is the old name of the Vitest plugin and is no longer updated.
 
-The Worker needs the `nodejs_compat` flag in `wrangler.jsonc`; without it, Vitest 5 prints a warning in the Worker tests.
+The Worker needs the `nodejs_compat` flag in `compatibilityFlags`; without it, Vitest 5 prints a warning in the Worker tests. Those tests read `cloudflare.config.ts` through `cloudflareTest({ config: true })`.
 
 ## Contracts
 
@@ -67,6 +69,10 @@ export interface SimState {
   phaseTicks: number;    // steps spent in the current phase
   facing: 1 | -1;        // -1 only during a wall-kick
   buffered: { move: Move; ticks: number } | null;  // a blocked move, waiting
+  pounceRest: number;    // steps until the cat may pounce again
+  edgeGrace: number;     // steps left in which a leap counts after an edge
+  kicked: boolean;       // has kicked off a wall and not landed or clung since
+  fromGround: boolean;   // the last pounce started on the ground
   dot: { lead: number; catches: number };  // added in Task 14
 }
 
@@ -82,12 +88,14 @@ The page works out how many steps to run from the total running time, not by add
 
 | Move | On the ground | In the air |
 |---|---|---|
-| Leap | Jump | Kick off a wall during the `wall` phase, otherwise blocked |
+| Leap | Jump | Kick off a wall during the `wall` phase, once until the cat lands or clings; otherwise blocked |
 | Slip | Slide under low gaps | Drop faster |
-| Pounce | Lunge forward; other moves are blocked until it ends | Same |
-| Claw | Brake briefly | Cling to a `clingable` surface for up to 1 second; any other move ends it and happens at once |
+| Pounce | Lunge 3.3 metres forward; other moves are blocked until it ends, and the next Pounce is blocked for 750 ms after that | Same, without falling; blocked on a wall |
+| Claw | Brake briefly | Cling to a `clingable` surface for up to 1 second; Leap kicks off and Slip lets go |
 
 A **blocked** move waits in `buffered` for up to 12 steps (100 ms). It runs as soon as it is allowed, or is dropped. A newer blocked move replaces it.
+
+A Leap still counts up to 83 ms after leaving an edge.
 
 Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
 
@@ -96,11 +104,14 @@ Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
 | What happens | Result |
 |---|---|
 | Hits a wall while on the ground | `stumble`, then `scramble` over it |
-| Hits a wall in the air | `wall` for up to 18 steps (150 ms): the cat holds still, and Leap kicks off or Claw clings if the wall is `clingable` |
-| The `wall` phase or a cling runs out with no move made | **Bad landing:** `twist` for up to 36 steps (300 ms) while falling, then `stumble` on landing, then `scramble` if the wall still blocks the way |
+| Hits a wall in the air | `wall` for up to 18 steps (150 ms): the cat holds still, and Leap kicks off, Slip drops down, or Claw clings if the wall is `clingable` |
+| Misses a ledge by up to 0.15 metres | The cat makes it and keeps running |
+| The `wall` phase or a cling runs out with no move made | **Bad landing:** `twist` until it lands, then `stumble`, then `scramble` if the wall still blocks the way |
 | Runs into a gap that is too low | `stumble`, then `squeeze` through slowly |
 
-A wall-kick sends the cat up and backwards. It then turns forward again in the air, so it can land on something higher.
+A wall-kick sends the cat up and backwards. It then turns forward again in the air, so it can land on something higher. Taller walls need a cling in between, which is what Claw is for.
+
+When building a level, leave at least 0.5 metres of open floor after a low gap, so the cat has room to stand up. Make low gaps too tall to climb over, or leaping blindly beats slipping.
 
 ### Dot rules
 
@@ -252,4 +263,3 @@ Checkboxes live in [todo.md](todo.md), so progress is tracked in one place.
 ## Open Questions
 
 - **How much is a catch worth?** It starts at 2 seconds. Gate 3 settles it, before any real scores are stored.
-- **What address should the game use?** The plan uses the free `workers.dev` address. A custom domain can be added later.

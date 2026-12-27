@@ -1,0 +1,24 @@
+{
+  "name": "catour",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc && vite build",
+    "test": "vitest run",
+    "check": "npm run build && npm test",
+    "prepare": "git config core.hooksPath .githooks",
+    "deploy": "npm run check && cf deploy --prebuilt",
+    "preview": "cf previews deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

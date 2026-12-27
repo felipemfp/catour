@@ -1,0 +1,66 @@
+import { RunClock } from "./game/clock";
+import { initialState, step } from "./game/sim";
+import type { Move } from "./game/types";
+import { listenToKeyboard } from "./input/keyboard";
+import { listenToSwipes } from "./input/swipe";
+import { graybox } from "./levels/graybox";
+import { Scene } from "./render/scene";
+import { Hud } from "./ui/hud";
+
+const level = graybox;
+const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
+const scene = new Scene(canvas);
+/** Matches the media query in index.html that shows the "rotate your phone" screen. */
+const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
+
+let clock = new RunClock();
+let previous = initialState();
+let state = previous;
+let pending: Move[] = [];
+let run = 0;
+let lastFrame = 0;
+
+const paused = () => document.hidden || heldUpright.matches;
+
+function restart(): void {
+  if (paused()) return;
+  clock = new RunClock();
+  previous = state = initialState();
+  pending = [];
+  scene.reset();
+  hud.showRun(++run);
+}
+
+function onMove(move: Move): void {
+  if (!paused()) pending.push(move);
+}
+
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  if (paused()) {
+    clock.pause();
+    pending = [];
+    return;
+  }
+  const target = clock.frame(now);
+  while (state.tick < target && state.phase !== "finished") {
+    previous = state;
+    state = step(state, pending, level);
+    pending = [];
+    if (state.phase === "finished") {
+      previous = state;
+      hud.showFinish(state.tick, run);
+    }
+  }
+  scene.draw(level, previous, state, clock.exactTick - target, Math.min(0.1, (now - lastFrame) / 1000));
+  lastFrame = now;
+  hud.showTime(state.tick);
+}
+
+const hud = new Hud(restart);
+hud.showRun(++run);
+listenToKeyboard(onMove);
+listenToSwipes(canvas, onMove);
+// The browser stops drawing a hidden page, so the time away must be dropped here.
+document.addEventListener("visibilitychange", () => clock.pause());
+requestAnimationFrame(frame);
