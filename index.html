@@ -47,6 +47,20 @@
         font-size: 1.5rem;
         font-variant-numeric: tabular-nums;
       }
+      #catch-count {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 1.5rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .dot {
+        width: 0.7rem;
+        height: 0.7rem;
+        border-radius: 50%;
+        background: #ff2b3d;
+        box-shadow: 0 0 0.5rem #ff2b3d;
+      }
       #restart {
         margin-left: auto;
       }
@@ -81,7 +95,7 @@
         background: rgb(17 19 28 / 0.8);
         touch-action: manipulation;
       }
-      #finish-time {
+      #finish-score {
         font-size: 3rem;
         font-variant-numeric: tabular-nums;
       }
@@ -131,11 +145,13 @@
     <canvas id="game" aria-label="Catour game"></canvas>
     <div id="hud">
       <span id="timer">0.00</span>
+      <span id="catch-count"><span class="dot"></span><span id="catches" aria-label="Catches">0</span></span>
       <span id="run"></span>
       <button id="restart" type="button" aria-label="Restart the run">Restart</button>
     </div>
     <div id="finish" role="status" hidden>
-      <div id="finish-time"></div>
+      <div id="finish-score"></div>
+      <div><span id="finish-time"></span> · <span id="finish-catches"></span></div>
       <div id="finish-runs"></div>
       <div>Tap or press R to run again</div>
     </div>

@@ -5,6 +5,7 @@ import { listenToKeyboard } from "./input/keyboard";
 import { listenToSwipes } from "./input/swipe";
 import { graybox } from "./levels/graybox";
 import { Scene } from "./render/scene";
+import { FinishScreen } from "./ui/finish";
 import { Hud } from "./ui/hud";
 import { StartScreen } from "./ui/start";
 
@@ -31,6 +32,7 @@ function restart(): void {
   pending = [];
   scene.reset();
   hud.showRun(++run);
+  finish.hide();
 }
 
 function onMove(move: Move): void {
@@ -51,15 +53,16 @@ function frame(now: number): void {
     pending = [];
     if (state.phase === "finished") {
       previous = state;
-      hud.showFinish(state.tick, run);
+      finish.show(state, run);
     }
   }
   scene.draw(level, previous, state, clock.exactTick - target, Math.min(0.1, (now - lastFrame) / 1000));
   lastFrame = now;
-  hud.showTime(state.tick);
+  hud.update(state);
 }
 
 const hud = new Hud(restart);
+const finish = new FinishScreen(restart);
 hud.showRun(++run);
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);

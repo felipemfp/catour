@@ -37,6 +37,8 @@ export interface SimState {
   edgeGrace: number;
   /** The cat has kicked off a wall and has not landed or clung since. */
   kicked: boolean;
+  /** The laser dot: how far ahead of the cat it is, and how often the cat has caught it. */
+  dot: { lead: number; catches: number };
 }
 
 export const TICKS_PER_SECOND = 120;

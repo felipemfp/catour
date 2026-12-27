@@ -3,6 +3,7 @@ import { drawCat } from "../cat/draw";
 import { solve } from "../cat/rig";
 import { Tail } from "../cat/tail";
 import { CAT_WIDTH, height } from "../game/collide";
+import { LaserDot } from "./dot";
 import type { Level, SimState } from "../game/types";
 
 const VIEW_HEIGHT = 6; // metres visible from top to bottom
@@ -15,6 +16,7 @@ export class Scene {
   private cameraY = 0;
   private cat = new CatAnimator();
   private tail = new Tail();
+  private dot = new LaserDot();
 
   constructor(private canvas: HTMLCanvasElement, private showBox = false) {
     this.ctx = canvas.getContext("2d")!;
@@ -24,6 +26,7 @@ export class Scene {
     this.cameraY = 0;
     this.cat = new CatAnimator();
     this.tail.reset();
+    this.dot.reset();
   }
 
   /** `between` runs from 0 (previous step) to 1 (current step). */
@@ -62,6 +65,7 @@ export class Scene {
     const skeleton = solve(pose);
     const tail = this.tail.advance(skeleton, pose.tailCurl, catX, catY, seconds);
     drawCat(ctx, skeleton, tail, pose.earsBack, px(catX + CAT_WIDTH / 2), py(catY), scale);
+    this.dot.draw(ctx, level, state, catX, seconds, { px, py, right, scale });
     if (this.showBox) {
       const tall = height(state.phase);
       ctx.strokeStyle = "#d8344f";
