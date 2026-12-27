@@ -37,7 +37,9 @@ The game runs at [catour.felipemfp.dev](https://catour.felipemfp.dev) as a Cloud
 npm run deploy
 ```
 
-To put the current branch at its own preview address without touching the live game:
+Merging to `main` deploys the live game automatically. Every pull request gets its own preview, and Cloudflare posts the link as a comment.
+
+To make a preview by hand, without touching the live game:
 
 ```bash
 npm run preview
