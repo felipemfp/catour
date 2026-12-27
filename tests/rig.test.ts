@@ -53,4 +53,7 @@ it("gathers and stretches like a galloping cat", () => {
   const spans = cycle.map((s) => (s.legs[2]!.toe.x + s.legs[3]!.toe.x - s.legs[0]!.toe.x - s.legs[1]!.toe.x) / 2);
   expect(Math.max(...spans)).toBeGreaterThan(0.4);
   expect(Math.min(...spans)).toBeLessThan(0.05);
+  // How far the back rises above a straight line from hip to chest.
+  const arch = (i: number) => cycle[i]!.mid.y - (cycle[i]!.hip.y + cycle[i]!.chest.y) / 2;
+  expect(arch(spans.indexOf(Math.min(...spans)))).toBeGreaterThan(arch(spans.indexOf(Math.max(...spans))) + 0.03);
 });

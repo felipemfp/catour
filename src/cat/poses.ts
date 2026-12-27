@@ -82,8 +82,8 @@ const sliding: Pose = {
 const pouncing: Pose = {
   ...base, hipX: -0.17, hipY: 0.215, chestX: 0.16, chestY: 0.225, arch: -0.012,
   headX: 0.105, headY: 0.035, headTilt: 0, earsBack: 1,
-  hindNearX: -0.44, hindNearY: 0.17, hindFarX: -0.41, hindFarY: 0.13,
-  frontNearX: 0.41, frontNearY: 0.22, frontFarX: 0.38, frontFarY: 0.17,
+  hindNearX: -0.44, hindNearY: 0.08, hindFarX: -0.41, hindFarY: 0.05,
+  frontNearX: 0.41, frontNearY: 0.19, frontFarX: 0.38, frontFarY: 0.14,
   tailAngle: 3.1, tailCurl: 0.2, turn: 0.04,
 };
 
@@ -150,15 +150,24 @@ export const POSES: Record<Phase, (s: SimState) => Pose> = {
   pounce: () => pouncing,
   brake: () => braking,
   wall: (s) => ({ ...landing, arch: landing.arch - 0.02 * clamp(s.phaseTicks / 18) }),
-  cling: (s) => ({ ...hanging, headTilt: 0.1 + 0.12 * wave(s.phaseTicks / 90) }),
+  // Clinging hangs from stretched arms; climbing is bunched up and moves.
+  cling: (s) => ({ ...hanging, hipX: -0.18, chestX: 0.08, arch: 0, hindNearX: -0.23, hindFarX: -0.16, frontNearX: 0.25, frontFarX: 0.21, headTilt: 0.1 + 0.12 * wave(s.phaseTicks / 90) }),
   // The cat falls off backwards and rights itself, whatever the height.
   twist: (s) => ({ ...tumbling, turn: landing.turn + (TAU - landing.turn) * ease(clamp(s.phaseTicks / 36)) }),
   stumble: (s) => {
     const t = clamp(s.phaseTicks / 48);
     return blend({ ...crumpled, headTilt: -0.45 + 0.15 * wave(t * 3) }, base, t * t);
   },
-  scramble: (s) => step(hanging, s.y / 0.35, 0.05, 0.03),
-  squeeze: (s) =>
-    step({ ...flat, hindNearX: -0.425, hindFarX: -0.425, frontNearX: 0.365, frontFarX: 0.365 }, s.x / 0.3, 0.02, 0.02),
-  finished: () => sitting,
+  scramble: (s) => step(hanging, s.y / 0.35, 0.07, 0.04),
+  // Slip is one long slide; squeeze bunches up and stretches out like a caterpillar.
+  squeeze: (s) => {
+    const bunch = (1 + wave(s.x / 0.3)) / 2;
+    return {
+      ...sliding, hipX: -0.16 + 0.07 * bunch, chestX: 0.12 - 0.05 * bunch, arch: 0.04 * bunch,
+      hindNearX: -0.43 + 0.07 * bunch, hindFarX: -0.425 + 0.07 * bunch,
+      frontNearX: 0.35 - 0.05 * bunch, frontFarX: 0.345 - 0.05 * bunch, tailCurl: 0.35,
+    };
+  },
+  // A leap across the finish line stays a leap.
+  finished: (s) => (s.y > 0.02 ? POSES.air(s) : sitting),
 };

@@ -51,7 +51,10 @@ export function showCat(canvas: HTMLCanvasElement): void {
     const second = to.input.value as Phase;
     const loops = Math.floor(ticks / (HOLD * 2));
     const at = ticks % (HOLD * 2);
-    const start = { ...initialState(), tick: loops * HOLD * 2 };
+    // Each loop starts where the last one ended, so the tail and the stride carry on.
+    const pair = (s: SimState) => sampleState(second, HOLD, sampleState(first, HOLD, s));
+    const end = pair(initialState());
+    const start = { ...initialState(), tick: loops * HOLD * 2, x: end.x * loops, y: end.y * loops };
     return at < HOLD ? sampleState(first, at, start) : sampleState(second, at - HOLD, sampleState(first, HOLD, start));
   };
 
@@ -79,7 +82,7 @@ export function showCat(canvas: HTMLCanvasElement): void {
     const pose = cat.advance(shown, seconds);
     const skeleton = solve(pose);
     const points = tail.advance(skeleton, pose.tailCurl, shown.x, shown.y, seconds);
-    drawCat(ctx, skeleton, points, pose.earsBack, width / 2, floor - shown.y * scale, scale);
+    drawCat(ctx, skeleton, points, pose.earsBack, width / 2, floor - (from.input.value === DEMO ? shown.y * scale : 0), scale);
   };
   requestAnimationFrame(frame);
 }

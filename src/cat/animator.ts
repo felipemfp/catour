@@ -4,6 +4,8 @@ import { addScaled, difference, type Pose } from "./rig";
 
 /** How long a change between poses takes. */
 const BLEND_SECONDS = 0.18;
+/** Gravity never changes the speed this much in a frame; hitting a ceiling does. */
+const BUMP = 3;
 
 /**
  * Follows the simulation and returns the pose to draw. On a phase change it keeps the
@@ -13,7 +15,8 @@ const BLEND_SECONDS = 0.18;
 export class CatAnimator {
   private phase: Phase | null = null;
   private tick = 0;
-  private phaseTicks = 0;
+  private entered = 0;
+  private vy = 0;
   private shown: Pose | null = null;
   private offset: Pose | null = null;
   private progress = 1;
@@ -21,14 +24,16 @@ export class CatAnimator {
   advance(state: SimState, seconds: number): Pose {
     if (state.tick < this.tick) this.phase = this.shown = this.offset = null;
     const target = POSES[state.phase](state);
-    // A late jump off an edge enters "air" again without leaving it.
-    if (state.phase !== this.phase || state.phaseTicks < this.phaseTicks) {
+    // The step the phase began on. A late jump off an edge enters "air" again without leaving it.
+    const entered = state.tick - state.phaseTicks;
+    if (state.phase !== this.phase || entered !== this.entered || Math.abs(state.vy - this.vy) > BUMP) {
       this.offset = this.shown && difference(this.shown, target);
       this.progress = 0;
     }
     this.phase = state.phase;
     this.tick = state.tick;
-    this.phaseTicks = state.phaseTicks;
+    this.entered = entered;
+    this.vy = state.vy;
     this.progress = Math.min(1, this.progress + seconds / BLEND_SECONDS);
     // Halfway between steady and fully eased: a full ease moves too fast in the middle.
     const t = this.progress;

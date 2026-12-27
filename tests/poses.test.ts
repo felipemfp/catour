@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { CatAnimator } from "../src/cat/animator";
-import { POSES } from "../src/cat/poses";
+import { POSES, STRIDE } from "../src/cat/poses";
 import { sampleState } from "../src/cat/sample";
 import { solve } from "../src/cat/rig";
 import { Tail } from "../src/cat/tail";
@@ -11,9 +11,9 @@ import { joints } from "./rig.test";
 const phases = Object.keys(POSES) as Phase[];
 const FRAME = 1 / 60;
 
-function biggestStep(from: Phase, to: Phase, stay: number): number {
+function biggestStep(from: Phase, to: Phase, stay: number, x: number): number {
   const cat = new CatAnimator();
-  let base = initialState();
+  let base = { ...initialState(), x };
   let last = null as ReturnType<typeof joints> | null;
   let biggest = 0;
   for (const phase of [from, to]) {
@@ -31,8 +31,12 @@ function biggestStep(from: Phase, to: Phase, stay: number): number {
 
 it.each(phases)("changing from %s never jerks a joint more than 15 cm in a frame", (from) => {
   for (const to of phases) {
-    for (const stay of [6, 11, 17, 24, 31, 40, 48]) {
-      expect(biggestStep(from, to, stay), `${from} to ${to} after ${stay}`).toBeLessThan(0.15);
+    for (const stay of [6, 17, 24, 36, 48]) {
+      // The stride can be anywhere in its cycle when the phase changes.
+      for (let x = 0; x < STRIDE; x += STRIDE / 10) {
+        const step = biggestStep(from, to, stay, x);
+        if (step >= 0.15) expect.fail(`${from} to ${to} after ${stay} at ${x}: ${step}`);
+      }
     }
   }
 });
@@ -72,6 +76,56 @@ it("a late jump off an edge eases into the leap", () => {
   const before = joints(solve(cat.advance({ ...falling, phaseTicks: 60 }, FRAME)));
   const after = joints(solve(cat.advance({ ...falling, phaseTicks: 1, vy: 8.3 }, FRAME)));
   before.forEach((p, i) => expect(Math.hypot(p.x - after[i]!.x, p.y - after[i]!.y)).toBeLessThan(0.05));
+});
+
+it("a late jump is noticed even when no frame was drawn in between", () => {
+  const cat = new CatAnimator();
+  const air = { ...initialState(), phase: "air" as const, tick: 100, phaseTicks: 1, vy: -0.2 };
+  const before = joints(solve(cat.advance(air, FRAME)));
+  const after = joints(solve(cat.advance({ ...air, tick: 102, phaseTicks: 1, vy: 8.3 }, FRAME)));
+  const moved = before.map((p, i) => Math.hypot(p.x - after[i]!.x, p.y - after[i]!.y));
+  expect(Math.max(...moved)).toBeLessThan(0.08);
+});
+
+it("hitting a ceiling eases out of the leap", () => {
+  const cat = new CatAnimator();
+  const at = (tick: number, vy: number) =>
+    joints(solve(cat.advance({ ...initialState(), phase: "air", tick, phaseTicks: tick, vy }, FRAME)));
+  const before = at(2, 8);
+  const after = at(4, 0);
+  const moved = before.map((p, i) => Math.hypot(p.x - after[i]!.x, p.y - after[i]!.y));
+  expect(Math.max(...moved)).toBeLessThan(0.08);
+});
+
+it("leaps nose up and falls nose down", () => {
+  const air = sampleState("air", 0, initialState());
+  const up = solve(POSES.air({ ...air, vy: 8 }));
+  const down = solve(POSES.air({ ...air, vy: -8 }));
+  expect(up.chest.y - up.hip.y).toBeGreaterThan(0.05);
+  expect(down.hip.y - down.chest.y).toBeGreaterThan(0.03);
+});
+
+it("planted feet do not slide at the speed the game runs", () => {
+  const vx = 6;
+  let last = null as ReturnType<typeof solve> | null;
+  let planted = 0;
+  for (let t = 0; t < 120; t++) {
+    const x = (vx * t) / 120;
+    const now = solve(POSES.run({ ...initialState(), x, vx }));
+    now.legs.forEach((leg, i) => {
+      const was = last?.legs[i]!.toe;
+      if (!was || leg.toe.y > 0.001 || was.y > 0.001) return;
+      planted++;
+      expect(Math.abs(leg.toe.x + vx / 120 - was.x)).toBeLessThan(0.005);
+    });
+    last = now;
+  }
+  expect(planted).toBeGreaterThan(20);
+});
+
+it("does not sit down in mid-air when a leap crosses the finish", () => {
+  const leap = { ...sampleState("air", 6, initialState()), y: 1 };
+  expect(POSES.finished({ ...leap, phase: "finished" })).toEqual(POSES.air(leap));
 });
 
 it("a new run starts from a clean pose", () => {

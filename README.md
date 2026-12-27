@@ -2,7 +2,7 @@
 
 Cat + Parkour. A cat chases a laser dot through an apartment at 3 a.m.
 
-Right now this is a gray-box level made of plain rectangles, to find out whether the movement is fun. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+Right now an animated cat runs through a gray-box level made of plain rectangles. Add `?view=cat` to the address to see the cat alone in any pose, or `?box` to see its collision box. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 
