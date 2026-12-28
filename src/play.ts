@@ -192,7 +192,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();
 });
 // Both ways: a key can close the menu while the "rotate your phone" screen hides it.
-heldUpright.addEventListener("change", pause);
+heldUpright.addEventListener("change", () => {
+  pause();
+  menu.focus();
+});
 // Often an accidental gesture.
 document.addEventListener("fullscreenchange", () => document.fullscreenElement || pause());
 begin(false);

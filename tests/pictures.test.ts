@@ -40,6 +40,7 @@ it("the built page finds every file it points to: pictures, manifest and one fon
   for (const name of ["link-preview.png", "icon-180.png", "manifest.webmanifest"]) expect(wanted).toContain(name);
   const fonts = output.map((file) => `/${file.fileName}`).filter((name) => name.endsWith(".woff2"));
   expect(fonts).toHaveLength(1);
+  expect(html).toMatch(/font-display:\s*swap/); // text can be read before the font arrives
   // Preloaded, and the same file that the styles use.
   expect(html.split(fonts[0]!).length - 1).toBe(2);
 });

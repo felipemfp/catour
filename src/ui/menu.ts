@@ -127,7 +127,12 @@ export class Menu {
     find("menu-main").textContent = main;
     if (!this.expected) this.root.showModal();
     this.expected = true;
-    find("menu-main").focus();
+    this.focus();
+  }
+
+  /** Browsers take the focus away from a button when turning the phone hides it. */
+  focus(): void {
+    if (this.expected) find("menu-main").focus();
   }
 
   close(): void {

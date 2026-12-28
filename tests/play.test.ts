@@ -447,6 +447,9 @@ describe("the menu", () => {
   it("the timer starts again at 0.00 after a longer time", async () => {
     click($("menu-main"));
     await wait(12_000);
+    // Each in a cell of fixed width, because the digits of the font are not equally wide.
+    expect([...$("timer").children].map((cell) => cell.textContent).join("")).toBe(text("timer"));
+    expect([...$("timer").children].map((cell) => cell.className)).toEqual(["", "", "point", "", ""]);
     expect(text("timer")).toMatch(/^1[12]\.\d\d$/);
     press("r");
     await wait(30);
@@ -645,6 +648,14 @@ describe("on a phone", () => {
     turn(false);
     await wait(500);
     expect([menu(), text("timer")]).toEqual(["pause", before]);
+  });
+  it("the menu has the focus again after the phone was turned back", async () => {
+    click($("menu-main"));
+    await wait(100);
+    upright.dispatchEvent(new Event("change"));
+    (document.activeElement as HTMLElement).blur(); // a browser does this when the button is hidden
+    upright.dispatchEvent(new Event("change"));
+    expect(document.activeElement?.id).toBe("menu-main");
   });
   it("speaks of swipes and taps, not of keys", () => {
     expect($("menu-moves").textContent).toContain("Swipe up");
