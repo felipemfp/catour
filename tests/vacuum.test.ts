@@ -63,7 +63,7 @@ describe("a robot vacuum", () => {
   });
   it("does not lift a cat that comes back against it from a wall", () => {
     const level: Level = { ...flat({ x: 12.33, y: 0, w: 1, h: 3 }) };
-    let s: SimState = { ...initialState(), x: 11.6, y: 0.2, vx: -3, vy: -2, phase: "air", kicked: true };
+    let s: SimState = { ...initialState(), x: 11.45, y: 0.2, vx: -3, vy: 0, phase: "air", kicked: true };
     for (let i = 0; i < 12; i++) {
       s = step(s, [], level);
       expect(s.y).toBeLessThan(TOP);
