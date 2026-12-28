@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Strip test</title>
+    <!-- Temporary: finds out what a page can do about the grey strips in Chrome on iPhones. To be removed before merging. -->
+    <style>
+      html { background: #0a7d3c; }
+      html, body { margin: 0; height: 100%; }
+      body { color: #fff; font: 600 15px/1.35 system-ui, sans-serif; }
+      .locked, .locked body { overflow: hidden; }
+      #page { position: fixed; inset: 0; box-sizing: border-box; padding: 10px 24px; background: #1d2a5c; overflow: auto; }
+      .bleed { display: none; background: #ff2e93; }
+      .fixed #bleed-fixed { display: block; position: fixed; inset: -400px; }
+      .free #bleed-free { display: block; position: absolute; inset: -400px; }
+      .tall body { height: 250%; }
+      .tall #page { position: absolute; inset: 0 0 auto; height: 100vh; }
+      h1 { margin: 0 0 4px; font-size: 22px; }
+      pre { margin: 6px 0; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
+      button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: #fff; color: #111; font: inherit; }
+      #insets { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    </style>
+  </head>
+  <body>
+    <div id="bleed-fixed" class="bleed"></div>
+    <div id="bleed-free" class="bleed"></div>
+    <div id="page">
+      <h1></h1>
+      <div>Hold the phone sideways. What colour are the strips? Take a screenshot, then tap Next.</div>
+      <pre></pre>
+      <button type="button">Next</button>
+    </div>
+    <div id="insets"></div>
+    <script>
+      const tests = [
+        ["like the game now", "locked"],
+        ["paints outside, fixed", "locked fixed"],
+        ["paints outside, not locked", "fixed free"],
+        ["a page that scrolls", "tall"],
+        ["without viewport-fit", "locked fixed", "width=device-width, initial-scale=1"],
+      ];
+      const at = Math.min(tests.length, Math.max(1, Number(new URLSearchParams(location.search).get("n")) || 1));
+      const [name, classes, viewport] = tests[at - 1];
+      document.documentElement.className = classes;
+      if (viewport) document.querySelector("meta[name=viewport]").content = viewport;
+      document.querySelector("h1").textContent = `Test ${at} of ${tests.length}: ${name}`;
+      const next = document.querySelector("button");
+      if (at === tests.length) next.textContent = "Start again";
+      next.onclick = () => (location.search = `?n=${(at % tests.length) + 1}`);
+      let turns = 0;
+      const show = () => {
+        const v = visualViewport, i = getComputedStyle(document.getElementById("insets")), d = document.documentElement;
+        const browser = /(CriOS|Version)\/[\d.]+/.exec(navigator.userAgent)?.[0], os = /OS [\d_]+/.exec(navigator.userAgent)?.[0];
+        document.querySelector("pre").textContent = [
+          `inner ${innerWidth}x${innerHeight}  outer ${outerWidth}x${outerHeight}  screen ${screen.width}x${screen.height}`,
+          `visual ${v.width.toFixed()}x${v.height.toFixed()} at ${v.offsetLeft.toFixed()},${v.offsetTop.toFixed()}  page ${d.clientWidth}x${d.clientHeight}  scroll ${scrollX.toFixed()},${scrollY.toFixed()}`,
+          `margins ${i.paddingTop} ${i.paddingRight} ${i.paddingBottom} ${i.paddingLeft}  turned ${turns}x  ${browser} ${os}`,
+        ].join("\n");
+      };
+      addEventListener("orientationchange", () => { turns++; });
+      setInterval(show, 300);
+      show();
+    </script>
+  </body>
+</html>
