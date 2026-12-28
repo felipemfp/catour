@@ -8,14 +8,16 @@ import { apartment, ROOMS } from "./levels/apartment";
 import { graybox } from "./levels/graybox";
 import { Scene } from "./render/scene";
 import { FinishScreen } from "./ui/finish";
+import { FpsReadout } from "./ui/fps";
 import { Hud } from "./ui/hud";
 import { StartScreen } from "./ui/start";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
-/** `?level=graybox` plays the old test level; `?box` shows the collision box. */
+/** `?level=graybox` plays the old test level; `?box` shows the collision box; `?fps` measures the frames. */
 const level = query.get("level") === "graybox" ? graybox : apartment;
 const scene = new Scene(canvas, level === apartment ? ROOMS : [{ name: "living room", from: 0 }], query.has("box"));
+const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
 
@@ -36,6 +38,7 @@ function restart(): void {
   previous = state = initialState();
   pending = [];
   scene.reset();
+  fps?.restart();
   hud.showRun(++run);
   finish.hide();
 }
@@ -57,9 +60,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   if (paused()) {
     clock.pause();
+    fps?.pause();
     pending = [];
     return;
   }
+  const began = performance.now();
+  const running = state.phase !== "finished";
   sounds.keepMusicUp();
   const target = clock.frame(now);
   while (state.tick < target && state.phase !== "finished") {
@@ -75,6 +81,7 @@ function frame(now: number): void {
   scene.draw(level, previous, state, clock.exactTick - target, Math.min(0.1, (now - lastFrame) / 1000));
   lastFrame = now;
   hud.update(state);
+  if (running) fps?.frame(now, performance.now() - began, state.phase === "finished");
 }
 
 const hud = new Hud(restart, toggleMute, muteKey);
@@ -84,5 +91,8 @@ hud.showRun(++run);
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);
 // The browser stops drawing a hidden page, so the time away must be dropped here.
-document.addEventListener("visibilitychange", () => clock.pause());
+document.addEventListener("visibilitychange", () => {
+  clock.pause();
+  fps?.pause();
+});
 requestAnimationFrame(frame);

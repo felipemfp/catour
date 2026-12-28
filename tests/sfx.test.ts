@@ -67,7 +67,7 @@ class FakeContext {
   destination = {};
   started = 0;
   stops: number[] = [];
-  filters: { type: string; frequency: ReturnType<typeof param> }[] = [];
+  filters: { type: string; frequency: ReturnType<typeof param>; to: unknown }[] = [];
   gains: { gain: ReturnType<typeof param>; to: unknown }[] = [];
   constructor() { FakeContext.made.push(this); }
   async resume() {
@@ -77,7 +77,7 @@ class FakeContext {
   createGain() { const g = { gain: param(), to: null as unknown, connect: (to: unknown) => (g.to = to) }; this.gains.push(g); return g; }
   createOscillator() { return { ...this.source(), type: "", frequency: param() }; }
   createBufferSource() { return { ...this.source(), buffer: null }; }
-  createBiquadFilter() { const f = { type: "", frequency: param(), connect: (to: unknown) => to }; this.filters.push(f); return f; }
+  createBiquadFilter() { const f = { type: "", frequency: param(), to: null as unknown, connect: (to: unknown) => (f.to = to) }; this.filters.push(f); return f; }
   createBuffer(_: number, length: number) { return { getChannelData: () => new Float32Array(length) }; }
   private source() { return { connect: (to: unknown) => to, start: () => { this.started++; }, stop: (at: number) => void this.stops.push(at) }; }
 }
@@ -196,12 +196,15 @@ describe("playing them", () => {
       const before = context().gains.length;
       sounds.keepMusicUp();
       for (const { gain, to } of context().gains.slice(before)) {
-        expect(to).toBe(music);
+        const filter = context().filters.find((f) => f === to);
+        expect(filter ? filter.to : to).toBe(music);
         const [start, top] = gain.changes;
         expect(start!.at).toBeGreaterThanOrEqual(now);
         steps.set(start!.at, (steps.get(start!.at) ?? 0) + top!.value * music!.gain.value * master!.gain.value);
       }
     }
+    // A filter of its own for every note is too much work for a phone.
+    expect(context().filters.length).toBeLessThan(200);
     expect(steps.size).toBeGreaterThan(100); // steps, not everything at the start of a frame
     const loudest = Math.max(...steps.values());
     expect(loudest).toBeGreaterThan(0.2);

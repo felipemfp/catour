@@ -66,6 +66,23 @@ function noise(context: BaseAudioContext): AudioBuffer {
   return buffer;
 }
 
+const filters = new WeakMap<AudioNode, Map<string, BiquadFilterNode>>();
+/** All notes with the same fixed filter go through one: making one for every note is slow on phones. */
+function sharedFilter(context: BaseAudioContext, output: AudioNode, type: "lowpass" | "highpass", cutoff: number): AudioNode {
+  let known = filters.get(output);
+  if (!known) filters.set(output, (known = new Map()));
+  const key = `${type} ${cutoff}`;
+  let filter = known.get(key);
+  if (!filter) {
+    filter = context.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = cutoff;
+    filter.connect(output);
+    known.set(key, filter);
+  }
+  return filter;
+}
+
 export function synthesize(context: BaseAudioContext, output: AudioNode, sound: Sound): void {
   playVoices(context, output, VOICES[sound], context.currentTime);
 }
@@ -86,29 +103,28 @@ export function playVoices(context: BaseAudioContext, output: AudioNode, voices:
     envelope.gain.linearRampToValueAtTime(loud, start + ATTACK);
     if (hold) envelope.gain.setValueAtTime(loud, end - RELEASE);
     envelope.gain.exponentialRampToValueAtTime(SILENT, end);
-    envelope.connect(output);
 
     let source: AudioScheduledSourceNode;
     if (wave === "noise" || wave === "hiss") {
       const puff = context.createBufferSource();
       puff.buffer = noise(context);
-      const filter = context.createBiquadFilter();
-      filter.type = wave === "noise" ? "lowpass" : "highpass";
-      slide(filter.frequency);
-      puff.connect(filter).connect(envelope);
+      const type = wave === "noise" ? "lowpass" : "highpass";
+      if (from === to) envelope.connect(sharedFilter(context, output, type, from));
+      else {
+        const filter = context.createBiquadFilter();
+        filter.type = type;
+        slide(filter.frequency);
+        envelope.connect(filter).connect(output);
+      }
       source = puff;
     } else {
       const tone = context.createOscillator();
       tone.type = wave;
       slide(tone.frequency);
-      if (dull) {
-        const filter = context.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.value = dull;
-        tone.connect(filter).connect(envelope);
-      } else tone.connect(envelope);
+      envelope.connect(dull ? sharedFilter(context, output, "lowpass", dull) : output);
       source = tone;
     }
+    source.connect(envelope);
     source.start(start);
     source.stop(end);
   }
