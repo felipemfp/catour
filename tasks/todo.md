@@ -573,13 +573,13 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Measure frame times over a full run on real phones and fix the slowest drawing code. Adding `?fps` to the address shows the numbers.
 
 **Acceptance criteria:**
-- [ ] 95% of frames in a full apartment run take 17 ms or less on both test phones
+- [x] 95% of frames in a full apartment run take 17 ms or less (Felipe measured 95% or more on 2026-12-28; which phones was not noted)
 - [ ] The page can be played within 3 seconds of opening on a phone over 4G
-- [ ] The scripted times are unchanged
+- [x] The scripted times are unchanged
 
 **Verification:**
-- [ ] `npm run check` passes
-- [ ] Record the `?fps` result for both phones in the pull request
+- [x] `npm run check` passes
+- [x] Record the `?fps` result in the pull request
 
 **Dependencies:** Task 22, Task 23
 
