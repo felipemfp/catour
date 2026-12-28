@@ -1,6 +1,7 @@
 {
   "name": "Catour",
   "short_name": "Catour",
+  "id": "/",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "landscape",

@@ -305,8 +305,14 @@
           font-size: 1.25rem;
         }
       }
-      #menu-full {
+      /* Side by side; alone, each takes the whole row. */
+      #menu-full:has(+ [hidden]),
+      #menu[data-mode="pause"] #menu-full,
+      #menu-full[hidden] + #menu-install {
         grid-column: 1 / -1;
+      }
+      #menu[data-mode="pause"] :is(#menu-install, #menu-home) {
+        display: none;
       }
       #menu[data-mode="start"] {
         background: linear-gradient(rgb(17 19 28 / 0.68) 50%, rgb(17 19 28 / 0.3));
@@ -553,11 +559,12 @@
             <button id="menu-quit" type="button">Main menu</button>
             <button id="menu-mute" type="button">Sound: on</button>
             <button id="menu-full" type="button" hidden>Full screen: on</button>
+            <button id="menu-install" type="button" hidden>Install app</button>
           </div>
         </div>
         <div>
           <ul id="menu-moves" aria-label="Moves"></ul>
-          <p id="menu-home" hidden>For full screen, tap Share, then Add to Home Screen, and open Catour from there.</p>
+          <p id="menu-home" role="status" hidden>In your browser, tap Share, then Add to Home Screen. Opened from there, Catour fills the whole screen.</p>
         </div>
       </div>
       <div id="menu-upright">

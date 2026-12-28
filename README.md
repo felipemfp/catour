@@ -19,6 +19,8 @@ The first Play starts a short training, which can be skipped and is always in th
 
 P or Escape pauses, R or the Restart button starts over, and M or the speaker button mutes. Phones play in landscape.
 
+The menu has an "Install app" button in browsers that allow it. On iPhones and iPads it says "Add to home" and shows the steps, because Apple lets no page do it by itself.
+
 ## Develop
 
 Needs Node 22.19 or newer.
@@ -42,6 +44,8 @@ Without it the game still runs, and says that the leaderboard is unavailable.
 `npm run check` runs the type check, the build and all tests. The game's tests also run before every commit; the leaderboard server's tests are `npm run test:worker`.
 
 The icons and the picture for shared links are drawn by `art/pictures.ts` when building, with the game's own drawing code. To see them, open `/link-preview.png` on the dev server.
+
+Music and most sounds are made in code. The cat's cries are two short public domain recordings, the only binary files in the repository; [src/audio/cat/README.md](src/audio/cat/README.md) says where they come from.
 
 ## Deploy
 

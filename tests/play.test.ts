@@ -663,3 +663,38 @@ describe("on a phone", () => {
     expect(text("finish-hint")).toBe("Tap to run again");
   });
 });
+
+describe("installing", () => {
+  const offer = () => {
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: vi.fn(async () => ({ outcome: "dismissed" })) });
+    window.dispatchEvent(event);
+    return event;
+  };
+  beforeEach(() => visit("?level=graybox"));
+
+  it("the button appears once the browser allows it, and opens the browser's own question", () => {
+    expect($("menu-install").hidden).toBe(true);
+    const event = offer();
+    expect([event.defaultPrevented, $("menu-install").hidden, text("menu-install")]).toEqual([true, false, "Install app"]);
+    click($("menu-install"));
+    expect([event.prompt.mock.calls.length, menu()]).toEqual([1, "start"]);
+    // The browser answers each offer only once.
+    expect([$("menu-install").hidden, document.activeElement?.id]).toEqual([true, "menu-main"]);
+    offer();
+    expect($("menu-install").hidden).toBe(false);
+  });
+  it("the button goes away when the game was installed in another way", () => {
+    offer();
+    window.dispatchEvent(new Event("appinstalled"));
+    expect($("menu-install").hidden).toBe(true);
+  });
+  it("on an iPhone, the button shows and hides the steps", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
+    await visit("?level=graybox");
+    expect([text("menu-install"), $("menu-install").hidden, $("menu-home").hidden]).toEqual(["Add to home", false, true]);
+    click($("menu-install"));
+    expect([$("menu-home").hidden, $("menu-install").getAttribute("aria-expanded")]).toEqual([false, "true"]);
+    click($("menu-install"));
+    expect([$("menu-home").hidden, $("menu-install").getAttribute("aria-expanded")]).toEqual([true, "false"]);
+  });
+});

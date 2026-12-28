@@ -7,18 +7,23 @@ const find = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 interface Device {
   touch: boolean;
   canFullscreen: boolean;
-  iPhone: boolean;
+  /** An iPhone or iPad. */
+  apple: boolean;
   /** Opened from the home screen. */
   installed: boolean;
 }
 
 /** What the menu offers on this device. iPhones allow full screen only from the home screen. */
-export function screenOptions({ touch, canFullscreen, iPhone, installed }: Device) {
+export function screenOptions({ touch, canFullscreen, apple, installed }: Device) {
   return {
     fullscreen: touch && canFullscreen && !installed,
-    homeScreenHint: iPhone && !canFullscreen && !installed,
+    /** Apple lets no page open the install question, so the menu explains the steps. */
+    homeScreen: apple && !installed,
   };
 }
+
+/** Sent by Chrome, Edge and most Android browsers when the game can be installed. Not in TypeScript's types. */
+interface InstallOffer extends Event { prompt(): Promise<unknown> }
 
 const NO_FULLSCREEN = "catour.no-fullscreen";
 
@@ -58,7 +63,8 @@ export class Menu {
   private options = screenOptions({
     touch: usesTouch(),
     canFullscreen: document.fullscreenEnabled === true,
-    iPhone: /iPhone|iPod/.test(navigator.userAgent),
+    // iPads call themselves Macs, but no Mac has a touch screen.
+    apple: /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1),
     installed: matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches,
   });
   private wantsFullscreen = recall(NO_FULLSCREEN) === null;
@@ -88,7 +94,7 @@ export class Menu {
     const turn = find("menu-turn");
     turn.hidden = !this.options.fullscreen;
     turn.addEventListener("click", () => void requestFullscreen());
-    find("menu-home").hidden = !this.options.homeScreenHint;
+    this.offerInstall();
     for (const [move, { name, does }] of Object.entries(MOVES)) {
       const line = document.createElement("li");
       const what = document.createElement("span");
@@ -149,6 +155,37 @@ export class Menu {
 
   showMuted(muted: boolean): void {
     find("menu-mute").textContent = muted ? "Sound: off" : "Sound: on";
+  }
+
+  private offerInstall(): void {
+    const button = find("menu-install");
+    if (this.options.homeScreen) {
+      const steps = find("menu-home");
+      button.textContent = "Add to home";
+      button.hidden = false;
+      button.setAttribute("aria-controls", steps.id);
+      button.setAttribute("aria-expanded", "false");
+      button.addEventListener("click", () => {
+        steps.hidden = !steps.hidden;
+        button.setAttribute("aria-expanded", String(!steps.hidden));
+      });
+      return;
+    }
+    let offer: InstallOffer | null = null;
+    const show = (event: InstallOffer | null) => {
+      offer = event;
+      button.hidden = event === null;
+    };
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault(); // or some browsers show a banner over the game
+      show(event as InstallOffer);
+    });
+    window.addEventListener("appinstalled", () => show(null));
+    button.addEventListener("click", () => {
+      offer?.prompt().catch(() => {});
+      show(null); // each offer can be used once; the browser sends another if it was declined
+      this.focus();
+    });
   }
 
   private showFullscreen(): void {
