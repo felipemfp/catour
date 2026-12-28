@@ -12,6 +12,8 @@ const VIEW_HEIGHT = 6; // metres visible from top to bottom
 const FLOOR_DEPTH = 1; // metres of floor below the cat
 const CAT_AT = 0.25; // how far across the screen the cat stays
 const HEADROOM = 2.4; // the camera rises once the cat is higher than this
+/** Canvas pixels per CSS pixel. Phones have up to 3, but that is over twice the work of 2 and hard to tell apart. */
+const SHARPEST = 2;
 
 export class Scene {
   private ctx: CanvasRenderingContext2D;
@@ -21,7 +23,7 @@ export class Scene {
   private dot = new LaserDot();
 
   constructor(private canvas: HTMLCanvasElement, private rooms: readonly Room[], private showBox = false) {
-    this.ctx = canvas.getContext("2d")!;
+    this.ctx = canvas.getContext("2d", { alpha: false })!;
   }
 
   reset(): void {
@@ -69,7 +71,7 @@ export class Scene {
   }
 
   private fit() {
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = Math.min(SHARPEST, window.devicePixelRatio || 1);
     const width = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
     const pixels = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== width || this.canvas.height !== pixels) {

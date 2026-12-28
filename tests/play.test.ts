@@ -264,3 +264,57 @@ describe("sound", () => {
     expect([muted(), text("run")]).toEqual(["true", "Run 2"]);
   });
 });
+
+describe("?fps", () => {
+  const readout = () => document.getElementById("fps");
+
+  it("is not there unless asked for", () => expect(readout()).toBeNull());
+  it("measures each run by itself, and keeps the result on the finish screen", async () => {
+    history.replaceState(null, "", "?level=graybox&fps");
+    for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
+    vi.resetModules();
+    $("finish").hidden = true;
+    await import("../src/play");
+    await finishRun();
+    const frames = () => Number(/(\d+) frames/.exec(readout()!.textContent!)![1]);
+    const first = frames();
+    // Every frame of the run, to the last one: the test's screen shows one every 16 ms.
+    expect(Math.abs(first - (parseFloat(text("finish-time")!) * 1000) / 16)).toBeLessThan(5);
+    expect(readout()!.textContent).toContain("100% within 17 ms");
+    await wait(1000);
+    expect(frames()).toBe(first);
+    press("Escape");
+    await wait(500);
+    press("r");
+    await wait(1000);
+    expect(frames()).toBeLessThan(100);
+    $("start").hidden = false; // pauses the game
+    await wait(5000);
+    $("start").hidden = true;
+    await wait(1000);
+    expect(readout()!.textContent).toContain("slowest 16 ms");
+
+    // A hidden page gets no frames at all until it is shown again.
+    const real = window.requestAnimationFrame;
+    const held: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => held.push(frame));
+    await wait(20);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait(5000);
+    vi.stubGlobal("requestAnimationFrame", real);
+    held.forEach((frame) => real(frame));
+    await wait(1000);
+    expect(readout()!.textContent).toContain("slowest 16 ms");
+  });
+});
+
+it("the counter follows the catches, back to zero for a new run", async () => {
+  const { Hud } = await import("../src/ui/hud");
+  const { initialState } = await import("../src/game/sim");
+  const hud = new Hud(() => {}, () => {}, () => {});
+  const shown = (catches: number) => {
+    hud.update({ ...initialState(), dot: { lead: 5, catches } });
+    return text("catches");
+  };
+  expect([shown(1), shown(1), shown(2), shown(0)]).toEqual(["1", "1", "2", "0"]);
+});

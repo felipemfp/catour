@@ -2,7 +2,7 @@
 
 Cat + Parkour. A cat chases a laser dot through an apartment at 3 a.m.
 
-Right now a cat chases a laser dot through one apartment at 3 a.m. The run is scored on time and catches, and the best 5 runs go on a leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, or `?level=graybox` for the old test level. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+Right now a cat chases a laser dot through one apartment at 3 a.m. The run is scored on time and catches, and the best 5 runs go on a leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs, or `?level=graybox` for the old test level. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 

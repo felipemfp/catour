@@ -31,7 +31,8 @@ export class Hud {
 
   update({ tick, dot }: SimState): void {
     this.timer.textContent = formatTime(tick);
-    this.catches.textContent = String(dot.catches);
+    const catches = String(dot.catches);
+    if (this.catches.textContent !== catches) this.catches.textContent = catches;
   }
 
   showMuted(muted: boolean): void {
