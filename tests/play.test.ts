@@ -370,6 +370,17 @@ describe("the menu", () => {
     expect([menu(), text("run")]).toEqual([null, "Run 1"]);
     expect(Number(text("timer")) - Number(before)).toBeLessThan(0.12);
   });
+  it("pausing and starting over cut a cry short", async () => {
+    const { Sounds } = await import("../src/audio/sfx");
+    click($("menu-main"));
+    await wait(100);
+    const hush = vi.spyOn(Sounds.prototype, "hush");
+    press("p");
+    expect(hush).toHaveBeenCalledTimes(1);
+    press("p");
+    press("r");
+    expect(hush).toHaveBeenCalledTimes(2);
+  });
   it("a move pressed in the pause menu does not reach the cat", async () => {
     const { Sounds } = await import("../src/audio/sfx");
     const heard = vi.spyOn(Sounds.prototype, "play");
@@ -686,6 +697,27 @@ describe("installing", () => {
   it("the button goes away when the game was installed in another way", () => {
     offer();
     window.dispatchEvent(new Event("appinstalled"));
+    expect($("menu-install").hidden).toBe(true);
+  });
+  it("an offer that came before the game was loaded is not lost", async () => {
+    const early = Object.assign(new Event("beforeinstallprompt"), { prompt: vi.fn(async () => {}) });
+    Object.assign(window, { installOffer: early });
+    await visit("?level=graybox");
+    delete (window as { installOffer?: unknown }).installOffer;
+    click($("menu-install"));
+    expect(early.prompt).toHaveBeenCalledTimes(1);
+  });
+  it("installing it in another way does not lose the focus", () => {
+    offer();
+    $("menu-install").focus();
+    window.dispatchEvent(new Event("appinstalled"));
+    expect(document.activeElement?.id).toBe("menu-main");
+  });
+  it.each(["standalone", "fullscreen"])("the installed game (%s) on an iPhone shows no button", async (mode) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => (
+      Object.assign(new EventTarget(), { matches: query.includes(`(display-mode: ${mode})`) }) as unknown as MediaQueryList));
+    await visit("?level=graybox");
     expect($("menu-install").hidden).toBe(true);
   });
   it("on an iPhone, the button shows and hides the steps", async () => {

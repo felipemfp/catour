@@ -186,6 +186,25 @@ describe("playing them", () => {
       expect(level.gain.value * volume()).toBeLessThan(0.7);
     }
   });
+  it("a cry can be cut short, without a click and without stopping the next one", async () => {
+    const sounds = new Sounds(page);
+    sounds.hush(); // nothing to stop yet
+    await act("keydown");
+    await loaded();
+    context().currentTime = 5;
+    sounds.play("fall");
+    const level = context().gains.find((g) => g === context().clips[0]!.to)!.gain;
+    context().currentTime = 5.2;
+    sounds.hush();
+    expect(level.changes.at(-1)!.value).toBe(0);
+    expect(level.changes.at(-1)!.at).toBeCloseTo(5.21);
+    expect(context().stops.at(-1)).toBeCloseTo(5.21);
+    const stops = context().stops.length;
+    sounds.hush();
+    expect(context().stops).toHaveLength(stops);
+    sounds.play("stumble");
+    expect(context().clips).toHaveLength(2);
+  });
   it("the recordings are fetched once, only after the player did something", async () => {
     const fetched = vi.fn(async (address: string) => new Response(address));
     vi.stubGlobal("fetch", fetched);

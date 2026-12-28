@@ -21,6 +21,14 @@ it("the page tells every service what it needs", () => {
   for (const name of ["description", "og:title", "og:description", "og:image:alt", "og:type"]) expect(tag(name), name).toBeTruthy();
   expect([tag("og:url"), tag("twitter:card")]).toEqual([LIVE, "summary_large_image"]);
 });
+it("the page itself keeps an install offer that comes before the game is loaded", () => {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!;
+  const target = Object.assign(new EventTarget(), { installOffer: null });
+  new Function("window", script)(target);
+  const offer = new Event("beforeinstallprompt", { cancelable: true });
+  target.dispatchEvent(offer);
+  expect([target.installOffer, offer.defaultPrevented]).toEqual([offer, true]);
+});
 it("every icon that is linked exists in its stated size", () => {
   const linked = [
     ...JSON.parse(manifest).icons.map((icon: { src: string; sizes: string }) => [icon.src, icon.sizes]),

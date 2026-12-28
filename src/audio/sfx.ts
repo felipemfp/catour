@@ -40,6 +40,7 @@ export class Sounds {
   private audio: { context: AudioContext; volume: GainNode; music: GainNode } | null = null;
   private music = new Music();
   private cries = new Map<Sound, AudioBuffer>();
+  private crying: { source: AudioBufferSourceNode; level: GainNode } | null = null;
 
   constructor(page: EventTarget = window) {
     // Kept for good: a phone call or a locked screen can stop the sound at any time.
@@ -60,6 +61,18 @@ export class Sounds {
     source.buffer = cry;
     source.connect(level);
     source.start(context.currentTime);
+    this.crying = { source, level };
+  }
+
+  /** Cuts a cry short, for example when the run is paused. */
+  hush(): void {
+    if (!this.audio || !this.crying) return;
+    const { source, level } = this.crying;
+    const now = this.audio.context.currentTime;
+    level.gain.setValueAtTime(CRY_VOLUME, now);
+    level.gain.linearRampToValueAtTime(0, now + FADE);
+    source.stop(now + FADE);
+    this.crying = null;
   }
 
   /** Plays the next bit of the music. To be called every frame; it stops soon after the calls do. */
