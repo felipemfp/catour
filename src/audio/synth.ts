@@ -10,12 +10,16 @@ export interface Voice {
   at?: number;
   length: number;
   loud: number;
+  /** Stays loud until just before the end, like a blown or bowed note, instead of fading like a struck one. */
+  hold?: boolean;
+  /** For tones: softens everything above this pitch, in hertz. */
+  dull?: number;
 }
 
 const VOICES: Record<Sound, Voice[]> = {
   // A light upward swish.
   leap: [
-    { wave: "sine", from: 280, to: 620, length: 0.13, loud: 0.3 },
+    { wave: "sine", from: 280, to: 620, length: 0.15, loud: 0.42 },
     { wave: "noise", from: 900, to: 3000, length: 0.1, loud: 0.12 },
   ],
   // Soft paws: a low thud, but not so low that a phone's speaker leaves it out.
@@ -46,6 +50,8 @@ const VOICES: Record<Sound, Voice[]> = {
 /** A start or stop faster than this is heard as a click. */
 const ATTACK = 0.005;
 const SILENT = 0.0001;
+/** How long a held note takes to end, in seconds. */
+const RELEASE = 0.06;
 
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
 /** Half a second of noise, longer than any puff above. */
@@ -65,10 +71,12 @@ export function synthesize(context: BaseAudioContext, output: AudioNode, sound: 
 }
 
 export function playVoices(context: BaseAudioContext, output: AudioNode, voices: Voice[], when: number): void {
-  for (const { wave, from, to, at = 0, length, loud } of voices) {
+  for (const { wave, from, to, at = 0, length, loud, hold, dull } of voices) {
     const start = when + at;
     const end = start + length;
     const slide = (pitch: AudioParam) => {
+      // A slide is worked out anew for every sample, which is too much for a phone when nothing changes.
+      if (from === to) return void (pitch.value = from);
       pitch.setValueAtTime(from, start);
       pitch.exponentialRampToValueAtTime(to, end);
     };
@@ -76,6 +84,7 @@ export function playVoices(context: BaseAudioContext, output: AudioNode, voices:
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(0, start);
     envelope.gain.linearRampToValueAtTime(loud, start + ATTACK);
+    if (hold) envelope.gain.setValueAtTime(loud, end - RELEASE);
     envelope.gain.exponentialRampToValueAtTime(SILENT, end);
     envelope.connect(output);
 
@@ -92,7 +101,12 @@ export function playVoices(context: BaseAudioContext, output: AudioNode, voices:
       const tone = context.createOscillator();
       tone.type = wave;
       slide(tone.frequency);
-      tone.connect(envelope);
+      if (dull) {
+        const filter = context.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = dull;
+        tone.connect(filter).connect(envelope);
+      } else tone.connect(envelope);
       source = tone;
     }
     source.start(start);

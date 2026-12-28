@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sounds, soundsFor, type Sound } from "../src/audio/sfx";
+import { playVoices } from "../src/audio/synth";
 import type { Level, SimState } from "../src/game/types";
 import { apartment } from "../src/levels/apartment";
 import { level, play } from "./helpers";
@@ -187,7 +188,7 @@ describe("playing them", () => {
     expect(none).toHaveLength(0);
     expect([music!.to, master!.to]).toEqual([master, context().destination]);
     const steps = new Map<number, number>();
-    for (let now = 0; now < 35; now += 0.1) { // more than the whole song
+    for (let now = 0; now < 40; now += 0.1) { // more than the whole song
       context().currentTime = now;
       const before = context().gains.length;
       sounds.keepMusicUp();
@@ -201,9 +202,9 @@ describe("playing them", () => {
     expect(steps.size).toBeGreaterThan(100); // steps, not everything at the start of a frame
     const loudest = Math.max(...steps.values());
     expect(loudest).toBeGreaterThan(0.2);
-    expect(loudest).toBeLessThan(0.6);
+    expect(loudest).toBeLessThan(0.75); // if every wave peaked together, which they do not
     const beats = [...steps.keys()].slice(1).map((at, i) => at - [...steps.keys()][i]!);
-    expect(Math.min(...beats)).toBeGreaterThan(0.1);
+    for (const beat of beats) expect(beat).toBeCloseTo(beats[0]!, 6);
   });
   it("music starts with the first tap, and is silent while muted", async () => {
     const sounds = new Sounds(page);
@@ -239,4 +240,15 @@ describe("playing them", () => {
     sounds.toggleMute();
     expect(sounds.muted).toBe(true);
   });
+});
+
+it("a held note keeps its strength until just before its end; others fade from the start", async () => {
+  const shape = (hold: boolean) => {
+    const context = new FakeContext();
+    playVoices(context as unknown as AudioContext, {} as AudioNode, [{ wave: "sawtooth", from: 440, to: 440, length: 1, loud: 0.2, hold }], 3);
+    return context.gains[0]!.gain.changes;
+  };
+  expect(shape(true).filter((c) => c.value === 0.2 && c.at > 3.8 && c.at < 4)).toHaveLength(1);
+  expect(shape(false).filter((c) => c.value === 0.2 && c.at > 3.1)).toHaveLength(0);
+  for (const changes of [shape(true), shape(false)]) expect(changes.at(-1)).toEqual({ value: 0.0001, at: 4 });
 });

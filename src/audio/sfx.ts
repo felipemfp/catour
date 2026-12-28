@@ -1,6 +1,6 @@
 import type { SimState } from "../game/types";
 import { recall, remember } from "../storage";
-import { Music, voicesAt } from "./music";
+import { Music, SONG } from "./music";
 import { playVoices, synthesize } from "./synth";
 
 export type Sound = "leap" | "land" | "stumble" | "catch" | "finish";
@@ -21,7 +21,7 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
 const MUTED = "catour.muted";
 const VOLUME = 0.7;
 /** Quiet enough for the sounds of the run to stand out. */
-const MUSIC_VOLUME = 0.7;
+const MUSIC_VOLUME = 0.5;
 /** Seconds. Muting faster than this is heard as a click. */
 const FADE = 0.01;
 /** Browsers allow sound only from one of these; which one depends on the browser and on touch or mouse. */
@@ -47,7 +47,7 @@ export class Sounds {
   keepMusicUp(): void {
     if (this.muted || this.audio?.context.state !== "running") return;
     const { context, music } = this.audio;
-    this.music.keepUp(context.currentTime, (step, at) => playVoices(context, music, voicesAt(step), at));
+    this.music.keepUp(context.currentTime, (step, at) => playVoices(context, music, SONG[step]!, at));
   }
 
   toggleMute(): void {

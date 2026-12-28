@@ -1,9 +1,11 @@
 import type { Voice } from "./synth";
 
-// Three in the morning, on tiptoe: a walking bass, brushes, soft chords and a sparse tune.
+// A movie chase: racing strings over a pounding pulse, brass that calls out in the middle, and a
+// bass that climbs at the end until it falls back into the beginning.
 // A minor, so that the notes of a catch and of the finish fit over it.
-const BEAT = 60 / 126;
-const STEPS_PER_BAR = 8;
+const STEPS_PER_BAR = 16;
+/** Seconds: a sixteenth note at 160 beats per minute. */
+const STEP = 60 / 160 / 4;
 /** How far ahead notes are handed to the browser, in seconds. Longer than the slowest frame. */
 const AHEAD = 0.25;
 
@@ -16,57 +18,108 @@ export function pitch(note: string): number {
   return 440 * 2 ** ((semitone - 9) / 12 + Number(note.at(-1)) - 4);
 }
 
-/** Eight steps to a bar. A dot is a rest; notes joined by a plus sound together. */
-const part = (bars: string[]): number[][] =>
-  bars.flatMap((bar) => bar.split(" ").map((step) => (step === "." ? [] : step.split("+").map(pitch))));
+interface Chord {
+  bass: string;
+  /** What the strings race on, and the notes they jump up to. */
+  low: string;
+  high: [string, string, string];
+}
+const CHORDS = {
+  Am: { bass: "A2", low: "A3", high: ["E4", "A4", "C5"] },
+  F: { bass: "F2", low: "A3", high: ["F4", "A4", "C5"] },
+  C: { bass: "C3", low: "G3", high: ["E4", "G4", "C5"] },
+  G: { bass: "G2", low: "B3", high: ["D4", "G4", "B4"] },
+  Dm: { bass: "D3", low: "A3", high: ["F4", "A4", "D5"] },
+  Bb: { bass: "A#2", low: "A#3", high: ["D4", "F4", "A#4"] },
+  E: { bass: "E2", low: "G#3", high: ["E4", "G#4", "B4"] },
+  // The same A underneath while the chord on top rubs against it.
+  BbOverA: { bass: "A2", low: "A#3", high: ["D4", "F4", "A#4"] },
+  // Steps between the chords of the climb.
+  FSharp: { bass: "F#2", low: "A3", high: ["F#4", "A4", "C5"] },
+  GSharp: { bass: "G#2", low: "G#3", high: ["D4", "F4", "B4"] },
+} satisfies Record<string, Chord>;
 
-const REST = ". . . . . . . .";
-const walk = (...notes: string[]) => notes.map((note) => `${note} .`).join(" ");
-/** Chords fall on the first beat and just before the third, or answer late in the bar. */
-const comp = (chord: string) => `${chord} . . ${chord} . . . .`;
-const late = (chord: string) => `. . . . . ${chord} . .`;
+/** Sixteen steps, `x` where something sounds. */
+const LUNGE = "x..x..x..x..x.x."; // three, three, three, three, two, two
+const PULSE = "x.x.x.x.x.x.x.xx";
+const HEARTBEAT = "x.......x.......";
+const KICK = "x.....x.x..x....";
+const SNARE = "....x.......x...";
+const EIGHTHS = "x.x.x.x.x.x.x.x.";
 
-const AM = "C4+E4+G4", DM = "C4+F4+A4", F7 = "C4+D#4+A4", E7 = "B3+D4+G#4", BM = "B3+D4+F4+A4";
+interface Bar {
+  chord: keyof typeof CHORDS;
+  section: "hunt" | "chase" | "climb";
+  /** The brass tune: note, step it starts on, steps it lasts. */
+  tune?: [note: string, step: number, steps: number][];
+}
+const hunt = (...chords: Bar["chord"][]): Bar[] => chords.map((chord) => ({ chord, section: "hunt" }));
+const climb = (...chords: Bar["chord"][]): Bar[] => chords.map((chord) => ({ chord, section: "climb" }));
+const chase = (chord: Bar["chord"], ...tune: NonNullable<Bar["tune"]>): Bar => ({ chord, section: "chase", tune });
 
-export const SONG = {
-  bass: part([
-    walk("A2", "C3", "E3", "G3"), walk("A3", "G3", "E3", "C3"), walk("D3", "F3", "A3", "F3"), walk("A2", "C3", "E3", "D#3"),
-    walk("F2", "A2", "C3", "D#3"), walk("E2", "G#2", "B2", "D3"), walk("A2", "E3", "C3", "B2"), walk("E2", "F#2", "G#2", "B2"),
-    walk("D3", "A2", "D3", "F3"), walk("A3", "F3", "D3", "C3"), walk("A2", "B2", "C3", "E3"), walk("A3", "E3", "C3", "A2"),
-    walk("B2", "D3", "F3", "A3"), walk("E3", "D3", "B2", "G#2"), walk("A2", "C3", "E3", "C3"), walk("E3", "D3", "B2", "G#2"),
-  ]),
-  chords: part([
-    comp(AM), late(AM), comp(DM), late(AM), comp(F7), late(E7), comp(AM), late(E7),
-    comp(DM), late(DM), comp(AM), late(AM), comp(BM), late(E7), comp(AM), late(E7),
-  ]),
-  tune: part([
-    ". . A4 C5 . E5 . D#5", "E5 . . . . . . .", ". . D5 F5 . A5 . G#5", "A5 . . E5 . . . .",
-    ". . D#5 C5 . A4 . C5", "B4 . . G#4 . . . .", "A4 . . . . C5 B4 .", "G#4 . . . . . . .",
-    "F5 . D5 . . . A4 .", REST, "E5 . C5 . . . A4 .", REST,
-    "D5 . . F5 . . D5 .", "E5 . D5 . B4 . G#4 .", "A4 . . . . . . .", REST,
-  ]),
-};
-const STEPS = SONG.bass.length;
+const BARS: Bar[] = [
+  ...hunt("Am", "Am", "F", "G", "Am", "Am", "Dm", "E"),
+  chase("Am", ["E4", 0, 6], ["A4", 6, 6], ["B4", 12, 4]),
+  chase("F", ["C5", 0, 10], ["B4", 10, 2], ["A4", 12, 4]),
+  chase("C", ["G4", 0, 6], ["C5", 6, 6], ["D5", 12, 4]),
+  chase("G", ["D5", 0, 12], ["B4", 12, 4]),
+  chase("Dm", ["F5", 0, 6], ["E5", 6, 6], ["D5", 12, 4]),
+  chase("Am", ["E5", 0, 10], ["C5", 10, 2], ["A4", 12, 4]),
+  chase("Bb", ["A#4", 0, 6], ["D5", 6, 6], ["F5", 12, 4]),
+  chase("E", ["E5", 0, 8], ["G#4", 8, 4], ["B4", 12, 4]),
+  ...climb("Am", "BbOverA", "Am", "BbOverA", "F", "FSharp", "G", "GSharp"),
+];
 
-/** Everything that sounds at one step of the song. */
-export function voicesAt(step: number): Voice[] {
+function voicesFor(bar: Bar, index: number, step: number): Voice[] {
   const voices: Voice[] = [];
-  for (const hz of SONG.bass[step]!) {
-    voices.push({ wave: "triangle", from: hz, to: hz, length: 0.8, loud: 0.42 });
-    // An octave up, for speakers too small for the low note.
-    voices.push({ wave: "sine", from: hz * 2, to: hz * 2, length: 0.45, loud: 0.12 });
+  const on = (pattern: string) => pattern[step] === "x";
+  const { bass, low, high }: Chord = CHORDS[bar.chord];
+  const { section } = bar;
+  const last = index === BARS.length - 1;
+
+  if (on(PULSE)) {
+    const hz = pitch(bass);
+    voices.push({ wave: "sawtooth", from: hz, to: hz, length: 0.17, loud: 0.3, dull: 900 });
   }
-  for (const hz of SONG.chords[step]!) voices.push({ wave: "sine", from: hz, to: hz, length: 1.3, loud: 0.07 });
-  for (const hz of SONG.tune[step]!) {
-    voices.push({ wave: "sine", from: hz, to: hz, length: 1.3, loud: 0.16 });
-    // The short ring of a mallet on metal.
-    voices.push({ wave: "sine", from: hz * 4, to: hz * 4, length: 0.09, loud: 0.05 });
+  // Strings: short strokes, the jumps louder than the notes between them.
+  const jump = LUNGE.slice(0, step).split("x").length - 1;
+  const stroke = pitch(on(LUNGE) ? high[[0, 1, 2, 1, 2, 1][jump]!]! : low);
+  voices.push({ wave: "sawtooth", from: stroke, to: stroke, length: 0.14, loud: on(LUNGE) ? 0.27 : 0.13, dull: 2800 });
+
+  for (const [note, from, steps] of bar.tune ?? []) {
+    if (from !== step) continue;
+    const hz = pitch(note);
+    voices.push({ wave: "sawtooth", from: hz, to: hz, length: steps * STEP, loud: 0.1, hold: true, dull: 1800 });
+    voices.push({ wave: "sawtooth", from: hz / 2, to: hz / 2, length: steps * STEP, loud: 0.07, hold: true, dull: 1200 });
   }
-  const inBar = step % STEPS_PER_BAR;
-  if (inBar % 4 === 2) voices.push({ wave: "hiss", from: 5000, to: 5000, length: 0.12, loud: 0.1 });
-  else if (inBar % 4 === 3 || inBar % 4 === 0) voices.push({ wave: "hiss", from: 7000, to: 7000, length: 0.05, loud: 0.05 });
+  if (section === "climb" && on(LUNGE)) {
+    // Brass stabs and big drums on every lunge.
+    for (const note of high) voices.push({ wave: "sawtooth", from: pitch(note), to: pitch(note), length: 0.16, loud: 0.09, dull: 2000 });
+    voices.push({ wave: "sine", from: 210, to: 90, length: 0.2, loud: 0.3 });
+  }
+  if (on(section === "chase" ? KICK : HEARTBEAT)) {
+    voices.push({ wave: "sine", from: 170, to: 48, length: 0.18, loud: 0.45 });
+    voices.push({ wave: "noise", from: 2500, to: 300, length: 0.03, loud: 0.15 });
+  }
+  if (section !== "climb" && on(SNARE) && (section === "chase" || index >= 4)) voices.push(...snare(0.2));
+  // The roll into the next round, louder with every stroke.
+  if (last) voices.push(...snare(0.04 + 0.01 * step));
+  if (on(EIGHTHS)) voices.push({ wave: "hiss", from: 7000, to: 7000, length: 0.04, loud: step % 4 ? 0.07 : 0.04 });
+  if (step === 0 && (index === 0 || section !== BARS[index - 1]!.section)) {
+    voices.push({ wave: "hiss", from: 5000, to: 5000, length: 0.5, loud: 0.16 });
+  }
   return voices;
 }
+
+const snare = (loud: number): Voice[] => [
+  { wave: "hiss", from: 1800, to: 1800, length: 0.13, loud },
+  { wave: "triangle", from: 230, to: 150, length: 0.08, loud: loud * 0.8 },
+];
+
+/** Everything that sounds at each step. */
+export const SONG: Voice[][] = BARS.flatMap((bar, index) =>
+  Array.from({ length: STEPS_PER_BAR }, (_, step) => voicesFor(bar, index, step)),
+);
 
 /** Hands out the steps of the song just before they sound. Stops by itself when nobody asks. */
 export class Music {
@@ -79,9 +132,8 @@ export class Music {
     if (this.next < now) this.next = now;
     while (this.next < now + AHEAD) {
       start(this.step, this.next);
-      // Swing: the first half of a beat is twice as long as the second.
-      this.next += (BEAT * (this.step % 2 ? 1 : 2)) / 3;
-      this.step = (this.step + 1) % STEPS;
+      this.next += STEP;
+      this.step = (this.step + 1) % SONG.length;
     }
   }
 }

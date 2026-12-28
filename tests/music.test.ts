@@ -20,20 +20,24 @@ it("notes have their usual pitch", () => {
   expect(pitch("G#2")).toBeCloseTo(103.83, 2);
   expect(() => pitch("H4")).toThrow();
 });
-it("every part of the song is equally long, in whole bars", () => {
-  const lengths = Object.values(SONG).map((part) => part.length);
-  expect(new Set(lengths).size).toBe(1);
-  expect(lengths[0]! % 8).toBe(0);
+it("the song is whole bars, never silent for a beat, and no note is held into the next loop", () => {
+  expect(SONG.length % 16).toBe(0);
+  for (let beat = 0; beat < SONG.length; beat += 4) expect(SONG.slice(beat, beat + 4).flat().length).toBeGreaterThan(0);
+  const heard = listen(new Music(), every(16, 0, 1));
+  const step = heard[1]!.at - heard[0]!.at;
+  SONG.forEach((voices, i) => {
+    for (const { hold, length } of voices) if (hold) expect(length).toBeLessThanOrEqual((SONG.length - i) * step + 1e-9);
+  });
 });
 
 describe("keeping time", () => {
-  it("plays every step in order, in an even swing, and loops without a gap", () => {
-    const heard = listen(new Music(), every(16, 0, 70));
-    const steps = SONG.bass.length;
+  it("plays every step in order, evenly, and loops without a gap", () => {
+    const heard = listen(new Music(), every(16, 0, 80));
+    const steps = SONG.length;
     expect(heard.length).toBeGreaterThan(steps * 2);
     heard.forEach(({ step }, i) => expect(step).toBe(i % steps));
-    const beat = heard[2]!.at - heard[0]!.at;
-    gaps(heard).forEach((gap, i) => expect(gap).toBeCloseTo((beat * (i % 2 ? 1 : 2)) / 3, 6));
+    const step = heard[1]!.at - heard[0]!.at;
+    for (const gap of gaps(heard)) expect(gap).toBeCloseTo(step, 6);
   });
   it("sounds the same on a slow phone as on a fast screen", () => {
     const at = (ms: number) => listen(new Music(), every(ms, 0, 20)).slice(0, 60).map((h) => h.at);
@@ -48,7 +52,7 @@ describe("keeping time", () => {
     const after = listen(music, every(16, 60, 61));
     expect(after[0]!.step).toBe(before.at(-1)!.step + 1);
     expect(after[0]!.at).toBeGreaterThanOrEqual(60);
-    expect(after.length).toBeLessThan(8);
+    expect(after.length).toBeLessThan(15); // about ten a second
   });
   it("stops soon after the game stops asking", () => {
     expect(listen(new Music(), every(16, 0, 5)).at(-1)!.at).toBeLessThan(5.5);
