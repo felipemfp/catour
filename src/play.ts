@@ -1,4 +1,4 @@
-import { Sounds, soundsFor } from "./audio/sfx";
+import { type Kind, Sounds, soundsFor } from "./audio/sfx";
 import { RunClock } from "./game/clock";
 import { Coach } from "./game/coach";
 import { initialState, step } from "./game/sim";
@@ -10,6 +10,7 @@ import { graybox } from "./levels/graybox";
 import { training } from "./levels/training";
 import { Scene } from "./render/scene";
 import { recall, remember } from "./storage";
+import { paintPastEdges } from "./ui/edges";
 import { FinishScreen } from "./ui/finish";
 import { FpsReadout } from "./ui/fps";
 import { Hud } from "./ui/hud";
@@ -20,6 +21,7 @@ const TRAINED = "catour.trained";
 /** How long the cat sits at the end of the training before the menu comes. */
 const TRAINED_MS = 1500;
 
+paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
 /** `?level=graybox` plays the old test level; `?box` shows the collision box; `?fps` measures the frames. */
@@ -103,12 +105,17 @@ function pause(): void {
 
 function toggleMute(): void {
   sounds.toggleMute();
-  showMuted();
+  showSound();
 }
 
-function showMuted(): void {
+function toggleSound(kind: Kind): void {
+  sounds.toggle(kind);
+  showSound();
+}
+
+function showSound(): void {
   hud.showMuted(sounds.muted);
-  menu.showMuted(sounds.muted);
+  menu.showSound(sounds);
 }
 
 function onMove(move: Move): void {
@@ -147,6 +154,8 @@ function frame(now: number): void {
     clock.pause();
     fps?.pause();
     pending = [];
+    if (menu.isOpen && !document.hidden) sounds.keepMusicUp("calm");
+    else sounds.stopMusic();
     // The start menu shows the cat sitting and waiting; the pause menu a still picture.
     if (menu.isPause) scene.draw(level, state, state, 1, 0);
     else if (menu.isOpen) scene.draw(level, resting, resting, 1, seconds);
@@ -154,7 +163,7 @@ function frame(now: number): void {
   }
   const began = performance.now();
   const running = state.phase !== "finished";
-  sounds.keepMusicUp();
+  sounds.keepMusicUp("chase");
   const target = clock.frame(now);
   advance(target);
   if (coach) {
@@ -175,9 +184,9 @@ const hud = new Hud({
   onPause: () => (menu.isPause ? menu.close() : pause()),
   onSkip: skipTraining,
 });
-const menu = new Menu({ play, resume: () => {}, restart, train: () => begin(true), quit: openStart, mute: toggleMute });
+const menu = new Menu({ play, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound });
 const finish = new FinishScreen(main.id, restart, openStart);
-showMuted();
+showSound();
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);
 window.addEventListener("keydown", (event) => {
@@ -192,7 +201,9 @@ window.addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => {
   clock.pause();
   fps?.pause();
-  if (document.hidden) pause();
+  if (!document.hidden) return;
+  pause();
+  sounds.stopMusic();
 });
 // Both ways: a key can close the menu while the "rotate your phone" screen hides it.
 heldUpright.addEventListener("change", () => {

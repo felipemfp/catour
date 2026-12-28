@@ -214,11 +214,12 @@ describe("sound", () => {
     await finishRun();
     expect(heard.mock.calls.filter(([sound]) => sound === "finish")).toHaveLength(1);
   });
-  it("music plays through the finish screen and stops while the game is paused", async () => {
+  it("the chase plays through the finish screen, and the calm tune in the pause menu", async () => {
     const { Sounds } = await import("../src/audio/sfx");
     const music = vi.spyOn(Sounds.prototype, "keepMusicUp");
+    const played = () => [...new Set(music.mock.calls.flat())];
     await wait(100);
-    expect(music).toHaveBeenCalled();
+    expect(played()).toEqual(["chase"]);
     press("Escape");
     await wait(500);
     press("r");
@@ -226,10 +227,11 @@ describe("sound", () => {
     await wait(50);
     music.mockClear();
     await wait(200);
-    expect(music).not.toHaveBeenCalled();
+    expect(played()).toEqual(["calm"]);
     press("p");
+    music.mockClear();
     await wait(100);
-    expect(music).toHaveBeenCalled();
+    expect(played()).toEqual(["chase"]);
   });
   it("M mutes, except while it is a letter for the initials", async () => {
     press("m");
@@ -473,10 +475,13 @@ describe("the menu", () => {
     expect(document.activeElement?.id).toBe("menu-main");
   });
   it("sound can be switched from the menu, by button or M", () => {
-    click($("menu-mute"));
-    expect([text("menu-mute"), $("mute").getAttribute("aria-pressed")]).toEqual(["Sound: off", "true"]);
+    const shown = () => [text("menu-effects"), text("menu-music"), $("mute").getAttribute("aria-pressed")];
+    click($("menu-music"));
+    expect(shown()).toEqual(["Effects: on", "Music: off", "false"]);
+    click($("menu-effects"));
+    expect(shown()).toEqual(["Effects: off", "Music: off", "true"]);
     press("m");
-    expect(text("menu-mute")).toBe("Sound: on");
+    expect(shown()[2]).toBe("false");
   });
   it("opens from the finished run, but never while the initials are being typed", async () => {
     click($("menu-main"));
@@ -647,6 +652,28 @@ describe("on a phone", () => {
   it("a phone that never rotates can be turned with the button", () => {
     click($("menu-turn"));
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+  it("the menus play the calm tune; an upright phone without a menu and a hidden page play none", async () => {
+    const { Sounds } = await import("../src/audio/sfx");
+    const music = vi.spyOn(Sounds.prototype, "keepMusicUp");
+    const stop = vi.spyOn(Sounds.prototype, "stopMusic");
+    const heard = async () => {
+      music.mockClear();
+      stop.mockClear();
+      await wait(100);
+      return [[...new Set(music.mock.calls.flat())], stop.mock.calls.length > 0];
+    };
+    expect([menu(), await heard()]).toEqual(["start", [["calm"], false]]);
+    click($("menu-main"));
+    expect(await heard()).toEqual([["chase"], false]);
+    upright.matches = true; // no change event, so no pause menu
+    expect(await heard()).toEqual([[], true]);
+    upright.matches = false;
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    stop.mockClear();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(stop).toHaveBeenCalled();
+    expect(await heard()).toEqual([[], true]);
   });
   it.each(["p", "r", "back"])("nothing (%s) makes the run go on unseen while the phone is upright", async (how) => {
     const turn = (to: boolean) => { upright.matches = to; upright.dispatchEvent(new Event("change")); };

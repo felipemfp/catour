@@ -54,6 +54,22 @@
         color: #11131c;
         font: italic 700 1rem/1.4 "Chakra Petch", system-ui, sans-serif;
       }
+      :root {
+        /* The least room between the buttons and the sides. */
+        --side: 1rem;
+      }
+      /* Chrome on iPhones, see src/ui/edges.ts. */
+      :root[data-past-edges] {
+        --side: 2.25rem; /* its own buttons can cover the first 20 pixels */
+        &,
+        body {
+          overflow: visible;
+        }
+        body {
+          width: calc(100vw + 400px);
+          height: calc(100vh + 400px);
+        }
+      }
       @media (min-width: 1000px) and (min-height: 560px) {
         html {
           font-size: 125%;
@@ -75,8 +91,8 @@
         display: flex;
         align-items: center;
         gap: 1rem;
-        padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0
-          max(1rem, env(safe-area-inset-left));
+        padding: max(0.75rem, env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) 0
+          max(var(--side), env(safe-area-inset-left));
         color: #fff;
         text-shadow: 0 1px 3px #0e1226;
         pointer-events: none;
@@ -192,8 +208,8 @@
       @media (max-height: 500px) {
         #lesson {
           top: max(0.5rem, env(safe-area-inset-top));
-          left: calc(4.5rem + env(safe-area-inset-left));
-          right: calc(13.25rem + env(safe-area-inset-right));
+          left: calc(3.5rem + var(--side) + env(safe-area-inset-left));
+          right: calc(12.25rem + var(--side) + env(safe-area-inset-right));
           max-width: none;
           line-height: 1.2;
         }
@@ -257,7 +273,7 @@
         max-width: none;
         max-height: none;
         margin: 0;
-        padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
+        padding: 0.5rem max(var(--side), env(safe-area-inset-right)) 0.5rem max(var(--side), env(safe-area-inset-left));
         border: 0;
         overflow: auto;
         background: rgb(17 19 28 / 0.8);
@@ -306,20 +322,30 @@
           font-size: 0.95rem;
         }
         #menu-main {
-          grid-column: 1 / -1;
           border-color: #d8344f;
           background: #d8344f;
           font-size: 1.25rem;
         }
       }
       /* Side by side; alone, each takes the whole row. */
-      #menu-full:has(+ [hidden]),
-      #menu[data-mode="pause"] #menu-full,
+      #menu[data-mode="pause"] #menu-main,
+      #menu[data-mode="pause"] #menu-quit:has(+ [hidden]),
+      #menu:not([data-mode="pause"]) #menu-full:has(+ [hidden]),
       #menu-full[hidden] + #menu-install {
         grid-column: 1 / -1;
       }
       #menu[data-mode="pause"] :is(#menu-install, #menu-home) {
         display: none;
+      }
+      /* A phone's browser with its bars open. */
+      @media (max-height: 310px) {
+        #menu-actions {
+          gap: 0.35rem;
+          margin-top: 0.4rem;
+          button {
+            min-height: 42px;
+          }
+        }
       }
       #menu[data-mode="start"] {
         background: linear-gradient(rgb(17 19 28 / 0.68) 50%, rgb(17 19 28 / 0.3));
@@ -375,7 +401,7 @@
         justify-content: center;
         align-items: center;
         gap: clamp(1rem, 6vw, 4rem);
-        padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
+        padding: 0.5rem max(var(--side), env(safe-area-inset-right)) 0.5rem max(var(--side), env(safe-area-inset-left));
         background: rgb(17 19 28 / 0.85);
         touch-action: manipulation;
       }
@@ -563,8 +589,9 @@
             <button id="menu-main" type="button" autofocus>Play</button>
             <button id="menu-restart" type="button">Restart</button>
             <button id="menu-train" type="button">Training</button>
+            <button id="menu-effects" type="button">Effects: on</button>
+            <button id="menu-music" type="button">Music: on</button>
             <button id="menu-quit" type="button">Main menu</button>
-            <button id="menu-mute" type="button">Sound: on</button>
             <button id="menu-full" type="button" hidden>Full screen: on</button>
             <button id="menu-install" type="button" hidden>Install app</button>
           </div>

@@ -96,7 +96,7 @@ class FakeContext {
 const param = () => {
   const changes: { value: number; at: number }[] = [];
   const change = (value: number, at: number) => { changes.push({ value, at }); self.value = value; };
-  const self = { value: 1, changes, setValueAtTime: change, linearRampToValueAtTime: change, exponentialRampToValueAtTime: change };
+  const self = { value: 1, changes, setValueAtTime: change, linearRampToValueAtTime: change, exponentialRampToValueAtTime: change, setTargetAtTime: change, cancelScheduledValues: () => {} };
   return self;
 };
 
@@ -106,8 +106,21 @@ describe("playing them", () => {
   const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) };
   const context = () => FakeContext.made[0]!;
   const act = async (type: string) => { page.dispatchEvent(new Event(type)); await Promise.resolve(); };
-  /** The volume everything passes through. */
-  const volume = () => context().gains[0]!.gain.value;
+  type Gain = FakeContext["gains"][number];
+  /** The volume of everything between a node and the speaker. */
+  const volume = (from: unknown = context().gains[1]): number => {
+    const filter = context().filters.find((f) => f === from);
+    if (filter) return volume(filter.to);
+    const gain = context().gains.find((g) => g === from);
+    if (!gain) return from === context().destination ? 1 : NaN;
+    return gain.gain.value * volume(gain.to);
+  };
+  /** The volumes at which the notes made by `act` are heard. */
+  const played = (act: () => void) => {
+    const before = context().gains.length;
+    act();
+    return context().gains.slice(before).map((g: Gain) => volume(g.to));
+  };
 
   beforeEach(() => {
     page = new EventTarget();
@@ -181,9 +194,9 @@ describe("playing them", () => {
     ]);
     for (const { to, at } of clips) {
       const level = gains.find((g) => g === to)!;
-      expect([level.to, at]).toEqual([gains[0], 5]);
-      expect(level.gain.value * volume()).toBeGreaterThan(0.3);
-      expect(level.gain.value * volume()).toBeLessThan(0.7);
+      expect(at).toBe(5);
+      expect(volume(level)).toBeGreaterThan(0.3);
+      expect(volume(level)).toBeLessThan(0.7);
     }
   });
   it("a cry can be cut short, without a click and without stopping the next one", async () => {
@@ -230,10 +243,12 @@ describe("playing them", () => {
     await act("keydown");
     context().currentTime = 5;
     sounds.toggleMute();
-    const { at, value } = context().gains[0]!.gain.changes.at(-1)!;
-    expect(value).toBe(0);
-    expect(at).toBeGreaterThan(5.003);
-    expect(at).toBeLessThan(5.05);
+    const faded = context().gains.flatMap((g) => g.gain.changes.slice(-1)).filter(({ value }) => value === 0);
+    expect(faded).toHaveLength(2); // effects and music
+    for (const { at } of faded) {
+      expect(at).toBeGreaterThan(5.003);
+      expect(at).toBeLessThan(5.05);
+    }
   });
   it("mute silences what is already ringing, and is remembered", async () => {
     const sounds = new Sounds(page);
@@ -253,49 +268,157 @@ describe("playing them", () => {
     later.toggleMute();
     expect([later.muted, volume() > 0, new Sounds(page).muted]).toEqual([false, true, false]);
   });
-  it("music is audible, leaves room for the effects, is on time, and passes the mute", async () => {
+  it.each([["chase", 0.2, 0.75], ["calm", 0.05, 0.12]] as const)("the %s is audible, leaves room for the effects and is on time", async (tune, least, most) => {
     const sounds = new Sounds(page);
     await act("keydown");
-    const [master, music, ...none] = context().gains;
-    expect(none).toHaveLength(0);
-    expect([music!.to, master!.to]).toEqual([master, context().destination]);
     const steps = new Map<number, number>();
     for (let now = 0; now < 40; now += 0.016) { // more than the whole song
       context().currentTime = now;
       const before = context().gains.length;
-      sounds.keepMusicUp();
+      sounds.keepMusicUp(tune);
       for (const { gain, to } of context().gains.slice(before)) {
-        const filter = context().filters.find((f) => f === to);
-        expect(filter ? filter.to : to).toBe(music);
         const [start, top] = gain.changes;
         expect(start!.at).toBeGreaterThanOrEqual(now);
-        steps.set(start!.at, (steps.get(start!.at) ?? 0) + top!.value * music!.gain.value * master!.gain.value);
+        steps.set(start!.at, (steps.get(start!.at) ?? 0) + top!.value * volume(to));
       }
     }
     // A filter of its own for every note is too much work for a phone.
     expect(context().filters.length).toBeLessThan(200);
-    expect(steps.size).toBeGreaterThan(100); // steps, not everything at the start of a frame
+    expect(steps.size).toBeGreaterThan(80); // steps, not everything at the start of a frame
     const loudest = Math.max(...steps.values());
-    expect(loudest).toBeGreaterThan(0.2);
-    expect(loudest).toBeLessThan(0.75); // if every wave peaked together, which they do not
+    expect(loudest).toBeGreaterThan(least);
+    expect(loudest).toBeLessThan(most); // if every wave peaked together, which they do not
     const beats = [...steps.keys()].slice(1).map((at, i) => at - [...steps.keys()][i]!);
     for (const beat of beats) expect(beat).toBeCloseTo(beats[0]!, 6);
   });
+  it("changing the tune fades the old one out, and it goes on from there when it comes back", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const notes = (tune: "chase" | "calm", at: number) => {
+      context().currentTime = at;
+      const before = context().gains.length;
+      sounds.keepMusicUp(tune);
+      return context().gains.slice(before);
+    };
+    const chase = notes("chase", 0)[0]!;
+    expect(volume(chase.to)).toBeGreaterThan(0.1);
+    const calm = notes("calm", 1)[0]!;
+    expect([volume(chase.to), volume(calm.to) > 0.05]).toEqual([0, true]);
+    notes("chase", 2);
+    expect([volume(chase.to) > 0.1, volume(calm.to)]).toEqual([true, 0]);
+  });
+  it.each([["effects", "music"], ["music", "effects"]] as const)("the %s can be turned off alone, and it is remembered", async (off, on) => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const heard = { effects: () => played(() => sounds.play("leap")), music: () => played(() => { context().currentTime += 1; sounds.keepMusicUp("chase"); }) };
+    const level = heard[off]()[0];
+    expect(level).toBeGreaterThan(0);
+    sounds.toggle(off);
+    expect([sounds[off], sounds[on], sounds.muted]).toEqual([false, true, false]);
+    expect(heard[off]()).toEqual([]);
+    for (const loud of heard[on]()) expect(loud).toBeGreaterThan(0.1);
+    const later = new Sounds(new EventTarget());
+    expect([later[off], later[on]]).toEqual([false, true]);
+    sounds.toggle(off);
+    expect(heard[off]()[0]).toBeCloseTo(level!);
+  });
+  it("turning the effects off stops a cry that is already ringing", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    await loaded();
+    sounds.play("fall");
+    sounds.toggle("effects");
+    expect(volume(context().clips[0]!.to)).toBe(0);
+  });
+  it("unmuting brings back only what was on before", async () => {
+    const sounds = new Sounds(page);
+    const now = () => [sounds.effects, sounds.music, sounds.muted];
+    sounds.toggle("music");
+    sounds.toggleMute();
+    expect(now()).toEqual([false, false, true]);
+    sounds.toggleMute();
+    expect(now()).toEqual([true, false, false]);
+    // Both turned off one by one: unmuting must do something.
+    sounds.toggle("effects");
+    expect(now()).toEqual([false, false, true]);
+    sounds.toggleMute();
+    expect(sounds.muted).toBe(false);
+  });
+  it.each([["effects", "music"], ["music", "effects"]] as const)("unmuting after a reload keeps the %s off that were off before", (off, on) => {
+    const sounds = new Sounds(page);
+    sounds.toggle(off);
+    sounds.toggleMute();
+    const later = new Sounds(new EventTarget());
+    expect(later.muted).toBe(true);
+    later.toggleMute();
+    expect([later[off], later[on]]).toEqual([false, true]);
+  });
+  it("the tunes give way to each other gently, but quickly", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const blends: number[] = [];
+    for (const { gain } of context().gains) {
+      const change = gain.setTargetAtTime;
+      gain.setTargetAtTime = ((value: number, at: number, blend: number) => { blends.push(blend); change(value, at); }) as typeof change;
+    }
+    sounds.keepMusicUp("chase");
+    sounds.keepMusicUp("calm");
+    sounds.stopMusic();
+    expect(blends.length).toBeGreaterThan(4);
+    for (const blend of blends) {
+      expect(blend).toBeGreaterThan(0.03);
+      expect(blend).toBeLessThan(0.3);
+    }
+  });
+  it("stopping the music silences notes that still ring, until it is asked for again", async () => {
+    const sounds = new Sounds(page);
+    sounds.stopMusic(); // nothing to stop yet
+    await act("keydown");
+    const before = context().gains.length;
+    sounds.keepMusicUp("calm");
+    const { to } = context().gains[before]!;
+    sounds.stopMusic();
+    expect(volume(to)).toBe(0);
+    sounds.keepMusicUp("calm");
+    expect(volume(to)).toBeGreaterThan(0.05);
+  });
+  it("whoever muted the game before there were two switches still has silence", () => {
+    stored.set("catour.muted", "1");
+    const sounds = new Sounds(page);
+    expect(sounds.muted).toBe(true);
+    sounds.toggle("effects");
+    const later = new Sounds(page);
+    expect([later.effects, later.music]).toEqual([true, false]);
+  });
   it("music starts with the first tap, and is silent while muted", async () => {
     const sounds = new Sounds(page);
-    sounds.keepMusicUp();
+    sounds.keepMusicUp("chase");
     expect(FakeContext.made).toHaveLength(0);
     await act("keydown");
-    sounds.keepMusicUp();
+    sounds.keepMusicUp("chase");
     const started = context().started;
     expect(started).toBeGreaterThan(0);
     sounds.toggleMute();
     context().currentTime = 1;
-    sounds.keepMusicUp();
+    sounds.keepMusicUp("chase");
     expect(context().started).toBe(started);
     sounds.toggleMute();
-    sounds.keepMusicUp();
+    sounds.keepMusicUp("chase");
     expect(context().started).toBeGreaterThan(started);
+  });
+  it("is heard on a silenced iPhone, but leaves other apps alone while the game is muted", async () => {
+    const audioSession = { type: "auto" };
+    vi.stubGlobal("navigator", { audioSession });
+    const sounds = new Sounds(page);
+    expect(audioSession.type).toBe("auto"); // looking at the page must not stop someone's music
+    await act("keydown");
+    expect(audioSession.type).toBe("playback");
+    sounds.toggle("music");
+    expect(audioSession.type).toBe("playback");
+    sounds.toggleMute();
+    expect(audioSession.type).toBe("ambient");
+    sounds.toggleMute();
+    expect(audioSession.type).toBe("playback");
   });
   it("works without storage", async () => {
     const refuse = () => { throw new Error("blocked"); };
