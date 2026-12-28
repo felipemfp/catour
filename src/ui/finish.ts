@@ -64,6 +64,11 @@ export class FinishScreen {
     return this.results.busy || (!this.root.hidden && this.tooSoon());
   }
 
+  /** While true, letter keys belong to the initials. */
+  get typing(): boolean {
+    return !this.root.hidden && this.results.view.phase === "entering";
+  }
+
   show(state: SimState, run: number): void {
     const { points, time, catches, runs } = summary(state, run);
     find("finish-score").textContent = points;

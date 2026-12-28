@@ -45,9 +45,8 @@ function toggleMute(): void {
   hud.showMuted(sounds.muted);
 }
 
-/** While the finish screen is busy, M is a letter for the initials. */
 function muteKey(): void {
-  if (!finish.busy) toggleMute();
+  if (!finish.typing) toggleMute(); // M can be one of the initials
 }
 
 function onMove(move: Move): void {

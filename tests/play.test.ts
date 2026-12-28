@@ -231,6 +231,16 @@ describe("sound", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", code: "KeyM", repeat: true }));
     expect(muted()).toBe("false");
   });
+  it("M mutes on the finish screen whenever it is not a letter", async () => {
+    let fail = () => {};
+    save = () => new Promise((_, reject) => (fail = () => reject(new TypeError("offline"))));
+    press("c", "a", "t", "Enter", "m");
+    expect([phase(), muted()]).toEqual(["saving", "true"]);
+    fail();
+    await wait(0);
+    press("m");
+    expect([phase(), muted(), slots()]).toEqual(["failed", "false", "CAT"]);
+  });
   it("the button works on the finish screen, and Enter still saves afterwards", async () => {
     press("c", "a", "t");
     click($("mute"));

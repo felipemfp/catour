@@ -545,7 +545,7 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Task 23: Add sound
 
-**Description:** Generate short sounds in code for leaping, landing, stumbling, catching the dot and finishing. Add a mute button.
+**Description:** Generate short sounds in code for leaping, landing, stumbling, catching the dot and finishing. Add background music and a mute button for both.
 
 **Acceptance criteria:**
 - [x] Each of the five events plays its sound once
@@ -561,6 +561,7 @@ Every task ends with a working game, passing checks and its own pull request.
 **Files likely touched:**
 - `src/audio/sfx.ts`
 - `src/audio/synth.ts`
+- `src/audio/music.ts`
 - `src/ui/hud.ts`
 - `src/main.ts`
 - `tests/sfx.test.ts`

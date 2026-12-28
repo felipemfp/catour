@@ -65,13 +65,13 @@ class FakeContext {
   sampleRate = 8000;
   destination = {};
   started = 0;
-  gains: { gain: ReturnType<typeof param> }[] = [];
+  gains: { gain: ReturnType<typeof param>; to: unknown }[] = [];
   constructor() { FakeContext.made.push(this); }
   async resume() {
     if (!FakeContext.allowed) throw new Error("not allowed");
     this.state = "running";
   }
-  createGain() { const g = { gain: param(), connect: (to: unknown) => to }; this.gains.push(g); return g; }
+  createGain() { const g = { gain: param(), to: null as unknown, connect: (to: unknown) => (g.to = to) }; this.gains.push(g); return g; }
   createOscillator() { return { ...this.source(), type: "", frequency: param() }; }
   createBufferSource() { return { ...this.source(), buffer: null }; }
   createBiquadFilter() { return { type: "", frequency: param(), connect: (to: unknown) => to }; }
@@ -179,6 +179,31 @@ describe("playing them", () => {
     expect(volume()).toBe(0);
     later.toggleMute();
     expect([later.muted, volume() > 0, new Sounds(page).muted]).toEqual([false, true, false]);
+  });
+  it("music is audible, leaves room for the effects, is on time, and passes the mute", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const [master, music, ...none] = context().gains;
+    expect(none).toHaveLength(0);
+    expect([music!.to, master!.to]).toEqual([master, context().destination]);
+    const steps = new Map<number, number>();
+    for (let now = 0; now < 35; now += 0.1) { // more than the whole song
+      context().currentTime = now;
+      const before = context().gains.length;
+      sounds.keepMusicUp();
+      for (const { gain, to } of context().gains.slice(before)) {
+        expect(to).toBe(music);
+        const [start, top] = gain.changes;
+        expect(start!.at).toBeGreaterThanOrEqual(now);
+        steps.set(start!.at, (steps.get(start!.at) ?? 0) + top!.value * music!.gain.value * master!.gain.value);
+      }
+    }
+    expect(steps.size).toBeGreaterThan(100); // steps, not everything at the start of a frame
+    const loudest = Math.max(...steps.values());
+    expect(loudest).toBeGreaterThan(0.2);
+    expect(loudest).toBeLessThan(0.6);
+    const beats = [...steps.keys()].slice(1).map((at, i) => at - [...steps.keys()][i]!);
+    expect(Math.min(...beats)).toBeGreaterThan(0.1);
   });
   it("music starts with the first tap, and is silent while muted", async () => {
     const sounds = new Sounds(page);
