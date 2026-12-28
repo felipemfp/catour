@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import page from "../index.html?raw";
 import type { Entry } from "../src/shared/leaderboard";
 
-vi.mock("../src/render/scene", () => ({ Scene: class { draw() {} reset() {} } }));
+/** The levels drawn, by the rooms their scene was made for. */
+const scenes: number[] = [];
+vi.mock("../src/render/scene", () => ({
+  Scene: class {
+    constructor(_: unknown, rooms: unknown[]) { scenes.push(rooms.length); }
+    draw() {}
+    reset() {}
+  },
+}));
 
 const $ = (id: string) => document.getElementById(id) as HTMLButtonElement;
 const text = (id: string) => $(id).textContent;
@@ -509,6 +517,19 @@ describe("the training", () => {
     click($("menu-main"));
     expect(playing()).toBe("run");
   });
+  it("shows tips on the way, in its own room, and lets the cat sit down before the menu comes", async () => {
+    scenes.length = 0;
+    click($("menu-main"));
+    await wait(100);
+    expect([lesson(), text("lesson-how"), scenes]).toEqual(["The cat runs by itself. You choose the moves.", "", [1]]);
+    const { Sounds } = await import("../src/audio/sfx");
+    let finished = 0;
+    vi.spyOn(Sounds.prototype, "play").mockImplementation((sound) => { if (sound === "finish") finished = performance.now(); });
+    await follow();
+    expect(performance.now() - finished).toBeGreaterThan(1000);
+    click($("menu-main"));
+    expect(scenes).toEqual([1, 5]);
+  });
   it("can be skipped for good, and chosen again from the menu", async () => {
     click($("menu-main"));
     await wait(1000);
@@ -522,5 +543,112 @@ describe("the training", () => {
     await visit("/");
     click($("menu-main"));
     expect(playing()).toBe("run");
+  });
+});
+
+describe("a browser that blocks storage", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new DOMException("blocked", "SecurityError"); });
+    return visit("/");
+  });
+  it("still gets from the training to the real run, and stays there", () => {
+    click($("menu-main"));
+    expect(playing()).toBe("training");
+    click($("skip"));
+    expect([playing(), text("run")]).toEqual(["run", "Run 1"]);
+    press("p");
+    click($("menu-quit"));
+    click($("menu-main"));
+    expect([playing(), text("run")]).toEqual(["run", "Run 2"]);
+  });
+});
+
+describe("keys in the menu", () => {
+  beforeEach(() => visit("?level=graybox"));
+  const hold = (key: string, extra: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, ...extra });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  it("holding Enter presses only one button, although the focus moves on to another", () => {
+    expect([hold("Enter"), hold("Enter", { repeat: true })]).toEqual([false, true]);
+  });
+  it("leaves browser shortcuts alone", () => {
+    expect([hold("ArrowLeft", { altKey: true }), hold("ArrowLeft")]).toEqual([false, true]);
+  });
+  it("has a name for screen readers", () => {
+    expect(text($("menu").getAttribute("aria-labelledby")!)).toBe("Catour");
+  });
+});
+
+describe("on a phone", () => {
+  let full: Element | null;
+  let upright: EventTarget & { matches: boolean };
+  const asked = vi.fn(async () => { full = document.documentElement; });
+  beforeEach(async () => {
+    full = null;
+    asked.mockClear();
+    upright = Object.assign(new EventTarget(), { matches: false });
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => (
+      query.startsWith("(orientation: portrait)") ? upright : { matches: query === "(pointer: coarse)" }
+    ) as MediaQueryList);
+    Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+    Object.defineProperty(document, "fullscreenElement", { get: () => full, configurable: true });
+    document.documentElement.requestFullscreen = asked;
+    await visit("?level=graybox");
+  });
+  afterEach(() => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
+    Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+  });
+  const leaveFull = () => { full = null; document.dispatchEvent(new Event("fullscreenchange")); };
+
+  it("Play goes full screen, and so does going on after leaving it", () => {
+    click($("menu-main"));
+    expect(asked).toHaveBeenCalledTimes(1);
+    leaveFull();
+    expect(menu()).toBe("pause");
+    click($("menu-main"));
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+  it("a new run goes back to full screen if that was left on the finish screen", async () => {
+    click($("menu-main"));
+    await finishRun();
+    await wait(500);
+    leaveFull();
+    press("Escape");
+    await wait(500);
+    asked.mockClear();
+    click($("finish"));
+    expect([text("run"), asked.mock.calls.length]).toEqual(["Run 2", 1]);
+  });
+  it("full screen can be switched off, also for the next visit", async () => {
+    click($("menu-full"));
+    click($("menu-main"));
+    await visit("?level=graybox");
+    expect(text("menu-full")).toBe("Full screen: off");
+    click($("menu-main"));
+    expect(asked).not.toHaveBeenCalled();
+  });
+  it("a phone that never rotates can be turned with the button", () => {
+    click($("menu-turn"));
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+  it.each(["p", "r", "back"])("nothing (%s) makes the run go on unseen while the phone is upright", async (how) => {
+    const turn = (to: boolean) => { upright.matches = to; upright.dispatchEvent(new Event("change")); };
+    click($("menu-main"));
+    await wait(500);
+    turn(true);
+    if (how === "back") $("menu").dispatchEvent(new Event("cancel", { cancelable: true }));
+    else press(how);
+    const before = text("timer");
+    turn(false);
+    await wait(500);
+    expect([menu(), text("timer")]).toEqual(["pause", before]);
+  });
+  it("speaks of swipes and taps, not of keys", () => {
+    expect($("menu-moves").textContent).toContain("Swipe up");
+    expect($("menu-moves").textContent).not.toContain(" or ");
+    expect(text("finish-hint")).toBe("Tap to run again");
   });
 });

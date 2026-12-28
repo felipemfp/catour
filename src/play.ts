@@ -46,6 +46,13 @@ const sounds = new Sounds();
 const lesson = new LessonCard();
 const waiting = () => document.hidden || heldUpright.matches || menu.isOpen;
 
+/** Kept here as well, because a browser that blocks storage would start the training forever. */
+let trained = recall(TRAINED) !== null;
+function markTrained(): void {
+  trained = true;
+  remember(TRAINED, "1");
+}
+
 /** Puts the cat at the beginning of the training, or of a real run. */
 function begin(trains: boolean): void {
   const next = trains ? training : main;
@@ -63,7 +70,7 @@ function begin(trains: boolean): void {
 }
 
 function play(): void {
-  const trains = recall(TRAINED) === null && main === apartment;
+  const trains = !trained && main === apartment;
   begin(trains);
   if (!trains) hud.showRun(++run);
 }
@@ -71,12 +78,13 @@ function play(): void {
 function restart(): void {
   if (menu.isPause) menu.close();
   if (waiting() || finish.busy) return;
+  menu.goFullscreen();
   begin(coach !== null);
   if (!coach) hud.showRun(++run);
 }
 
 function skipTraining(): void {
-  remember(TRAINED, "1");
+  markTrained();
   play();
 }
 
@@ -122,7 +130,7 @@ function advance(target: number): void {
     if (state.phase === "finished") {
       previous = state;
       finishedAt = performance.now();
-      if (coach) remember(TRAINED, "1");
+      if (coach) markTrained();
       else finish.show(state, run);
     }
   }
@@ -183,7 +191,8 @@ document.addEventListener("visibilitychange", () => {
   fps?.pause();
   if (document.hidden) pause();
 });
-heldUpright.addEventListener("change", () => heldUpright.matches && pause());
+// Both ways: a key can close the menu while the "rotate your phone" screen hides it.
+heldUpright.addEventListener("change", pause);
 // Often an accidental gesture.
 document.addEventListener("fullscreenchange", () => document.fullscreenElement || pause());
 begin(false);

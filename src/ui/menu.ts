@@ -22,7 +22,7 @@ export function screenOptions({ touch, canFullscreen, iPhone, installed }: Devic
 
 const NO_FULLSCREEN = "catour.no-fullscreen";
 
-async function goFullscreen(): Promise<void> {
+async function requestFullscreen(): Promise<void> {
   try {
     await document.documentElement.requestFullscreen({ navigationUI: "hide" });
     // Not in TypeScript's types, and missing in Safari and Firefox.
@@ -66,7 +66,7 @@ export class Menu {
   constructor(actions: Actions) {
     const leave = (action: () => void) => () => {
       this.close();
-      if (this.options.fullscreen && this.wantsFullscreen && !document.fullscreenElement) void goFullscreen();
+      this.goFullscreen();
       action();
     };
     const main = leave(() => (this.mode === "pause" ? actions.resume() : actions.play()));
@@ -87,7 +87,7 @@ export class Menu {
     // For phones that are set to never rotate: full screen can turn the page by itself.
     const turn = find("menu-turn");
     turn.hidden = !this.options.fullscreen;
-    turn.addEventListener("click", () => void goFullscreen());
+    turn.addEventListener("click", () => void requestFullscreen());
     find("menu-home").hidden = !this.options.homeScreenHint;
     for (const [move, { name, does }] of Object.entries(MOVES)) {
       const line = document.createElement("li");
@@ -137,6 +137,11 @@ export class Menu {
     (document.activeElement as HTMLElement | null)?.blur();
   }
 
+  /** Only where it is offered and wanted. Browsers allow it only in answer to a tap or key. */
+  goFullscreen(): void {
+    if (this.options.fullscreen && this.wantsFullscreen && !document.fullscreenElement) void requestFullscreen();
+  }
+
   showMuted(muted: boolean): void {
     find("menu-mute").textContent = muted ? "Sound: off" : "Sound: on";
   }
@@ -148,11 +153,13 @@ export class Menu {
   /** The arrows walk through the buttons, as in any game menu. */
   private moveFocus(event: KeyboardEvent): void {
     // Holding Escape opens the menu; its repeats must not close it again.
-    if (event.key === "Escape" && event.repeat) event.preventDefault();
+    // Holding Enter must not press the button that gets the focus next.
+    if (event.repeat && ["Escape", "Enter"].includes(event.key)) event.preventDefault();
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (!by) return;
     event.preventDefault();
-    const buttons = [...this.root.querySelectorAll("button")].filter((b) => getComputedStyle(b).display !== "none");
+    const buttons = [...find("menu-actions").querySelectorAll("button")].filter((b) => getComputedStyle(b).display !== "none");
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     buttons[(at + by + buttons.length) % buttons.length]?.focus();
   }
