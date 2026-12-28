@@ -2,7 +2,7 @@ import type { SimState } from "../game/types";
 import { recall, remember } from "../storage";
 import bump from "./cat/bump.mp3?url";
 import fall from "./cat/fall.mp3?url";
-import { Music, SONG } from "./music";
+import { Music, TUNES } from "./music";
 import { playVoices, synthesize } from "./synth";
 
 /** A stumble is running into something; a fall is a missed jump. */
@@ -26,19 +26,33 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
   return sounds;
 }
 
+/** The game makes two kinds of sound, each with its own switch. */
+export type Kind = "effects" | "music";
+const KINDS: Kind[] = ["effects", "music"];
+/** Before there were two switches, one muted everything. */
 const MUTED = "catour.muted";
+const isOn = (kind: Kind) => (recall(`catour.${kind}`) ?? (recall(MUTED) === "1" ? "off" : "on")) === "on";
+
 const VOLUME = 0.6;
 /** Quiet enough for the sounds of the run to stand out. */
-const MUSIC_VOLUME = 0.5;
+const LEVELS: Record<Kind, number> = { effects: 1, music: 0.5 };
 /** Seconds. Muting faster than this is heard as a click. */
 const FADE = 0.01;
+/** The menus are quieter than the run. */
+const TUNE_LEVELS = { chase: 1, calm: 0.6 };
+/** How quickly one tune gives way to the other, in seconds. */
+const BLEND = 0.1;
 /** Browsers allow sound only from one of these; which one depends on the browser and on touch or mouse. */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
 
 export class Sounds {
-  muted = recall(MUTED) === "1";
-  private audio: { context: AudioContext; volume: GainNode; music: GainNode } | null = null;
-  private music = new Music();
+  effects = isOn("effects");
+  music = isOn("music");
+  /** What unmuting brings back. */
+  private before: Kind[] = KINDS;
+  private audio: ReturnType<Sounds["open"]> | null = null;
+  private players = { chase: new Music(TUNES.chase), calm: new Music(TUNES.calm) };
+  private tune: keyof typeof TUNES | null = null;
   private cries = new Map<Sound, AudioBuffer>();
   private crying: { source: AudioBufferSourceNode; level: GainNode } | null = null;
 
@@ -47,16 +61,20 @@ export class Sounds {
     for (const gesture of GESTURES) page.addEventListener(gesture, () => this.wake(), { capture: true, passive: true });
   }
 
+  get muted(): boolean {
+    return !this.effects && !this.music;
+  }
+
   /** Does nothing while the browser keeps the sound off: saved-up sounds would all burst out later. */
   play(sound: Sound): void {
-    if (this.muted || this.audio?.context.state !== "running") return;
-    const { context, volume } = this.audio;
-    synthesize(context, volume, sound);
+    if (!this.effects || this.audio?.context.state !== "running") return;
+    const { context, effects } = this.audio;
+    synthesize(context, effects, sound);
     const cry = this.cries.get(sound);
     if (!cry) return;
     const level = context.createGain();
     level.gain.value = CRY_VOLUME;
-    level.connect(volume);
+    level.connect(effects);
     const source = context.createBufferSource();
     source.buffer = cry;
     source.connect(level);
@@ -75,20 +93,48 @@ export class Sounds {
     this.crying = null;
   }
 
-  /** Plays the next bit of the music. To be called every frame; it stops soon after the calls do. */
-  keepMusicUp(): void {
-    if (this.muted || this.audio?.context.state !== "running") return;
-    const { context, music } = this.audio;
-    this.music.keepUp(context.currentTime, (step, at) => playVoices(context, music, SONG[step]!, at));
+  /** Plays the next bit of a tune. To be called every frame; it stops soon after the calls do. */
+  keepMusicUp(tune: keyof typeof TUNES): void {
+    if (!this.music || this.audio?.context.state !== "running") return;
+    const { context, tunes } = this.audio;
+    if (tune !== this.tune) {
+      this.tune = tune;
+      for (const name of ["chase", "calm"] as const) {
+        tunes[name].gain.setTargetAtTime(name === tune ? TUNE_LEVELS[name] : 0, context.currentTime, BLEND);
+      }
+    }
+    this.players[tune].keepUp(context.currentTime, (step, at) => playVoices(context, tunes[tune], TUNES[tune].song[step]!, at));
   }
 
+  toggle(kind: Kind): void {
+    this.set(kind, !this[kind]);
+  }
+
+  /** Everything off, or back to what was on. */
   toggleMute(): void {
-    this.muted = !this.muted;
-    remember(MUTED, this.muted ? "1" : "0");
+    if (this.muted) return this.before.forEach((kind) => this.set(kind, true));
+    this.before = KINDS.filter((kind) => this[kind]);
+    this.before.forEach((kind) => this.set(kind, false));
+  }
+
+  /**
+   * iPhones silence a page together with the ringer, unless it says that it plays media. That also
+   * pauses the music of other apps, so not while the game is muted. Not in TypeScript's types.
+   */
+  private claimSpeaker(): void {
+    const { audioSession } = navigator as { audioSession?: { type: string } };
+    if (audioSession) audioSession.type = this.muted ? "ambient" : "playback";
+  }
+
+  private set(kind: Kind, on: boolean): void {
+    this[kind] = on;
+    remember(`catour.${kind}`, on ? "on" : "off");
     if (!this.audio) return;
-    const { context, volume } = this.audio;
-    volume.gain.setValueAtTime(this.muted ? VOLUME : 0, context.currentTime);
-    volume.gain.linearRampToValueAtTime(this.muted ? 0 : VOLUME, context.currentTime + FADE);
+    this.claimSpeaker();
+    const { gain } = this.audio[kind];
+    const now = this.audio.context.currentTime;
+    gain.setValueAtTime(on ? 0 : LEVELS[kind], now);
+    gain.linearRampToValueAtTime(on ? LEVELS[kind] : 0, now + FADE);
   }
 
   private wake(): void {
@@ -103,15 +149,20 @@ export class Sounds {
   }
 
   private open() {
+    this.claimSpeaker();
     const context = new AudioContext();
-    const volume = context.createGain();
-    volume.gain.value = this.muted ? 0 : VOLUME;
-    volume.connect(context.destination);
-    const music = context.createGain();
-    music.gain.value = MUSIC_VOLUME;
-    music.connect(volume);
+    const through = (output: AudioNode, level: number) => {
+      const node = context.createGain();
+      node.gain.value = level;
+      node.connect(output);
+      return node;
+    };
+    const volume = through(context.destination, VOLUME);
+    const effects = through(volume, this.effects ? LEVELS.effects : 0);
+    const music = through(volume, this.music ? LEVELS.music : 0);
+    const tunes = { chase: through(music, 0), calm: through(music, 0) };
     for (const [sound, address] of Object.entries(CRIES)) void this.load(context, sound as Sound, address);
-    return { context, volume, music };
+    return { context, effects, music, tunes };
   }
 
   private async load(context: AudioContext, sound: Sound, address: string): Promise<void> {

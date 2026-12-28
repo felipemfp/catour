@@ -17,7 +17,7 @@ A cat chases a laser dot through one apartment at 3 a.m. The run is scored on ti
 
 The first Play starts a short training, which can be skipped and is always in the menu. It has no leaderboard.
 
-P or Escape pauses, R or the Restart button starts over, and M or the speaker button mutes. Phones play in landscape.
+P or Escape pauses, R or the Restart button starts over, and M or the speaker button mutes. The menu turns effects and music on and off separately. Phones play in landscape.
 
 The menu has an "Install app" button in browsers that allow it. On iPhones and iPads it says "Add to home" and shows the steps, because Apple lets no page do it by itself.
 

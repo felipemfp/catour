@@ -622,6 +622,16 @@ A friend who gets only the link understands the game, finishes the training and 
 **Acceptance criteria:**
 - [x] Bumping into something plays a soft mew, and a missed jump a scream; both are real recordings that Felipe picked
 - [x] The menu installs the game where the browser allows it, and explains the steps on iPhones and iPads
-- [ ] Installed on a real phone, the game opens in full screen
+- [x] Installed on a real phone, the game opens in full screen (Felipe, 2026-12-28)
 
 **Files:** `src/audio/sfx.ts`, `src/audio/cat/`, `src/ui/menu.ts`, `index.html`
+
+### Task 27: Sound controls and iPhone fixes
+
+**Acceptance criteria:**
+- [x] Effects and music have their own switches in the menu, and both are remembered
+- [x] The menus play a calm version of the chase tune
+- [ ] In Chrome on an iPhone the game fills the page, without grey strips
+- [ ] On a silenced iPhone the game is heard
+
+**Files:** `src/audio/`, `src/ui/menu.ts`, `src/play.ts`, `index.html`

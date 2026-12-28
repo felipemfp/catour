@@ -1,3 +1,4 @@
+import type { Kind } from "../audio/sfx";
 import type { Move } from "../game/types";
 import { recall, remember } from "../storage";
 import { control, MOVES, usesTouch } from "./moves";
@@ -55,7 +56,7 @@ interface Actions {
   restart(): void;
   train(): void;
   quit(): void;
-  mute(): void;
+  toggleSound(kind: Kind): void;
 }
 
 /** The start and pause menu. The game waits while it is open. */
@@ -83,7 +84,7 @@ export class Menu {
     find("menu-restart").addEventListener("click", leave(actions.restart));
     find("menu-train").addEventListener("click", leave(actions.train));
     find("menu-quit").addEventListener("click", actions.quit);
-    find("menu-mute").addEventListener("click", actions.mute);
+    for (const kind of ["effects", "music"] as const) find(`menu-${kind}`).addEventListener("click", () => actions.toggleSound(kind));
     const full = find("menu-full");
     full.hidden = !this.options.fullscreen;
     full.addEventListener("click", () => {
@@ -156,8 +157,9 @@ export class Menu {
     if (this.options.fullscreen && this.wantsFullscreen && !document.fullscreenElement) void requestFullscreen();
   }
 
-  showMuted(muted: boolean): void {
-    find("menu-mute").textContent = muted ? "Sound: off" : "Sound: on";
+  showSound({ effects, music }: Record<Kind, boolean>): void {
+    find("menu-effects").textContent = `Effects: ${effects ? "on" : "off"}`;
+    find("menu-music").textContent = `Music: ${music ? "on" : "off"}`;
   }
 
   private offerInstall(): void {

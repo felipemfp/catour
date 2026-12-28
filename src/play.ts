@@ -1,4 +1,4 @@
-import { Sounds, soundsFor } from "./audio/sfx";
+import { type Kind, Sounds, soundsFor } from "./audio/sfx";
 import { RunClock } from "./game/clock";
 import { Coach } from "./game/coach";
 import { initialState, step } from "./game/sim";
@@ -103,12 +103,17 @@ function pause(): void {
 
 function toggleMute(): void {
   sounds.toggleMute();
-  showMuted();
+  showSound();
 }
 
-function showMuted(): void {
+function toggleSound(kind: Kind): void {
+  sounds.toggle(kind);
+  showSound();
+}
+
+function showSound(): void {
   hud.showMuted(sounds.muted);
-  menu.showMuted(sounds.muted);
+  menu.showSound(sounds);
 }
 
 function onMove(move: Move): void {
@@ -147,6 +152,7 @@ function frame(now: number): void {
     clock.pause();
     fps?.pause();
     pending = [];
+    if (menu.isOpen) sounds.keepMusicUp("calm");
     // The start menu shows the cat sitting and waiting; the pause menu a still picture.
     if (menu.isPause) scene.draw(level, state, state, 1, 0);
     else if (menu.isOpen) scene.draw(level, resting, resting, 1, seconds);
@@ -154,7 +160,7 @@ function frame(now: number): void {
   }
   const began = performance.now();
   const running = state.phase !== "finished";
-  sounds.keepMusicUp();
+  sounds.keepMusicUp("chase");
   const target = clock.frame(now);
   advance(target);
   if (coach) {
@@ -175,9 +181,9 @@ const hud = new Hud({
   onPause: () => (menu.isPause ? menu.close() : pause()),
   onSkip: skipTraining,
 });
-const menu = new Menu({ play, resume: () => {}, restart, train: () => begin(true), quit: openStart, mute: toggleMute });
+const menu = new Menu({ play, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound });
 const finish = new FinishScreen(main.id, restart, openStart);
-showMuted();
+showSound();
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);
 window.addEventListener("keydown", (event) => {

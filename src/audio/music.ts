@@ -117,15 +117,43 @@ const snare = (loud: number): Voice[] => [
   { wave: "triangle", from: 230, to: 150, length: 0.08, loud: loud * 0.8 },
 ];
 
-/** Everything that sounds at each step. */
-export const SONG: Voice[][] = BARS.flatMap((bar, index) =>
+const CHASE: Voice[][] = BARS.flatMap((bar, index) =>
   Array.from({ length: STEPS_PER_BAR }, (_, step) => voicesFor(bar, index, step)),
 );
+
+/** Eighth notes, at 80 beats per minute. */
+const CALM_STEP = 60 / 80 / 2;
+/** The middle of the chase as a lullaby: its tune at a quarter of the speed over plucked chords. */
+const CALM: Voice[][] = BARS.filter((bar) => bar.tune).flatMap(({ chord, tune }) => {
+  const { bass, low, high }: Chord = CHORDS[chord];
+  const [a, b, c] = high;
+  return [low, a, b, c, b, a, b, a].map((plucked, step) => {
+    const voices: Voice[] = [{ wave: "triangle", from: pitch(plucked), to: pitch(plucked), length: 0.9, loud: step ? 0.13 : 0.18, dull: 1600 }];
+    if (step === 0) voices.push({ wave: "triangle", from: pitch(bass), to: pitch(bass), length: 7 * CALM_STEP, loud: 0.2, dull: 900 });
+    for (const [note, from, steps] of tune!) {
+      if (from === step * 2) voices.push({ wave: "sine", from: pitch(note), to: pitch(note), length: (steps / 2) * CALM_STEP, loud: 0.11, hold: true });
+    }
+    return voices;
+  });
+});
+
+export interface Tune {
+  /** Everything that sounds at each step. */
+  song: Voice[][];
+  /** Seconds. */
+  step: number;
+}
+export const TUNES = {
+  chase: { song: CHASE, step: STEP },
+  calm: { song: CALM, step: CALM_STEP },
+} satisfies Record<string, Tune>;
 
 /** Hands out the steps of the song just before they sound. Stops by itself when nobody asks. */
 export class Music {
   private step = 0;
   private next = 0;
+
+  constructor(private tune: Tune) {}
 
   /** To be called every frame. `now` and `at` are on the audio clock, in seconds. */
   keepUp(now: number, start: (step: number, at: number) => void): void {
@@ -133,8 +161,8 @@ export class Music {
     if (this.next < now) this.next = now;
     while (this.next < now + AHEAD) {
       start(this.step, this.next);
-      this.next += STEP;
-      this.step = (this.step + 1) % SONG.length;
+      this.next += this.tune.step;
+      this.step = (this.step + 1) % this.tune.song.length;
     }
   }
 }

@@ -21,10 +21,21 @@ it("the page tells every service what it needs", () => {
   for (const name of ["description", "og:title", "og:description", "og:image:alt", "og:type"]) expect(tag(name), name).toBeTruthy();
   expect([tag("og:url"), tag("twitter:card")]).toEqual([LIVE, "summary_large_image"]);
 });
+const headScript = (about: string) => [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((s) => s.includes(about))!;
+it.each([
+  ["Chrome on an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/145.0.0.0 Mobile/15E148 Safari/604.1", false],
+  ["Safari on an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1", true],
+  ["the installed game on an iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", true],
+  ["Chrome on Android", "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36", true],
+])("%s: does the page reach under the notch?", (_, userAgent, reaches) => {
+  const viewport = { content: tag("viewport")! };
+  new Function("navigator", "document", headScript("CriOS"))({ userAgent }, { querySelector: (what: string) => (what.includes("viewport") ? viewport : null) });
+  expect(viewport.content.includes("viewport-fit=cover")).toBe(reaches);
+  expect(viewport.content).toContain("width=device-width, initial-scale=1");
+});
 it("the page itself keeps an install offer that comes before the game is loaded", () => {
-  const script = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!;
   const target = Object.assign(new EventTarget(), { installOffer: null });
-  new Function("window", script)(target);
+  new Function("window", headScript("beforeinstallprompt"))(target);
   const offer = new Event("beforeinstallprompt", { cancelable: true });
   target.dispatchEvent(offer);
   expect([target.installOffer, offer.defaultPrevented]).toEqual([offer, true]);
