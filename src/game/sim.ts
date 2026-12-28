@@ -34,6 +34,8 @@ const POUNCE = 36;
 const POUNCE_REST = 90;
 const BRAKE = 42;
 const WALL = 18;
+/** Claws catch in fabric, so there is time to see it and press Claw, even for somebody new. */
+const FABRIC_WALL = 72;
 const CLING = 120;
 const BUFFER = 12;
 const EDGE_GRACE = 10;
@@ -79,7 +81,7 @@ export function step(state: SimState, moves: Move[], level: Level): SimState {
   act(s, moves, level);
   s.edgeGrace = Math.max(0, s.edgeGrace - 1);
   if (s.phase === "scramble") scramble(s, level);
-  else if (s.phase === "wall" || s.phase === "cling") hold(s);
+  else if (s.phase === "wall" || s.phase === "cling") hold(s, level);
   else travel(s, level);
   if (s.vx >= 0) s.facing = 1;
   s.dot = advanceDot(s.dot, s.x + CAT_WIDTH / 2, s.y + height(s.phase) / 2, s.vx, level);
@@ -147,10 +149,11 @@ function touchingClingable(s: SimState, level: Level): boolean {
   return level.solids.some((o) => o.clingable && overlapsSolid(s.x + REACH, s.y, CAT_HEIGHT, [o]));
 }
 
-function hold(s: SimState): void {
+function hold(s: SimState, level: Level): void {
   s.vx = 0;
   s.vy = 0;
-  if (s.phaseTicks >= (s.phase === "wall" ? WALL : CLING)) enter(s, "twist");
+  const longest = s.phase === "cling" ? CLING : touchingClingable(s, level) ? FABRIC_WALL : WALL;
+  if (s.phaseTicks >= longest) enter(s, "twist");
 }
 
 function travel(s: SimState, level: Level): void {

@@ -37,7 +37,7 @@ export type MenuMode = "start" | "pause" | "trained";
 const WORDS: Record<MenuMode, { title: string; text: string; main: string }> = {
   start: { title: "Catour", text: "Three in the morning. One cat. One red dot.", main: "Play" },
   pause: { title: "Paused", text: "", main: "Resume" },
-  trained: { title: "Well done!", text: "That is all a cat needs to know.", main: "Play" },
+  trained: { title: "Well done!", text: "In a run, every dot you catch is worth 200 points.", main: "Play" },
 };
 
 interface Actions {

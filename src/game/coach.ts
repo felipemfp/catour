@@ -8,6 +8,8 @@ export interface Lesson {
   at: number;
   phase: Phase;
   after?: number;
+  /** Waits until the dot is this many metres ahead. */
+  dotAt?: number;
 }
 
 /** Said while the game runs on. */
@@ -25,13 +27,15 @@ export class Coach {
   /** The cat is still busy with the move of the last lesson. */
   private busy = false;
 
-  constructor(private lessons: readonly Lesson[], private chaseFrom = Infinity) {}
+  constructor(private lessons: readonly Lesson[]) {}
 
   /** The lesson that time stands still for, if any. */
   waiting(s: SimState): Lesson | null {
     const lesson = this.lessons[this.next];
     if (!lesson || s.x < lesson.at || s.phase !== lesson.phase || s.phaseTicks < (lesson.after ?? 0)) return null;
-    return lesson;
+    if (lesson.dotAt === undefined) return lesson;
+    // Too near is too late to leap: the dot gets away, and comes back.
+    return s.dot.lead <= lesson.dotAt && s.dot.lead > lesson.dotAt - 0.1 ? lesson : null;
   }
 
   /** The moves that count now, or null if time stands still and the right one is missing. */
@@ -47,8 +51,6 @@ export class Coach {
     if (this.busy) return [];
     const ahead = this.lessons[this.next];
     if (ahead && s.x > ahead.at - CALM) return [];
-    // Leaping or braking would let the dot get away, just when its lesson needs a catch.
-    if (s.x > this.chaseFrom) return moves.filter((move) => move === "pounce");
     return moves;
   }
 }

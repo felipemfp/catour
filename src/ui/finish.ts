@@ -4,6 +4,7 @@ import { score } from "../shared/score";
 import { recall, remember } from "../storage";
 import { formatTime, timeMs } from "./hud";
 import { Initials } from "./initials";
+import { usesTouch } from "./moves";
 import { Results } from "./results";
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -36,6 +37,7 @@ export class FinishScreen {
       { fetch: () => fetchScores(levelId), submit: (run) => submitRun(levelId, run) },
       () => this.render(),
     );
+    if (usesTouch()) find("finish-hint").textContent = "Tap to run again";
     this.root.addEventListener("click", onRestart);
     find("finish-menu").addEventListener("click", onMenu);
 

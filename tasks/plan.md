@@ -108,7 +108,7 @@ Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
 | What happens | Result |
 |---|---|
 | Hits a wall while on the ground | `stumble`, then `scramble` over it |
-| Hits a wall in the air | `wall` for up to 18 steps (150 ms): the cat holds still, and Leap kicks off, Slip drops down, or Claw clings if the wall is `clingable` |
+| Hits a wall in the air | `wall` for up to 18 steps (150 ms), or 72 steps (600 ms) if it is `clingable`: the cat holds still, and Leap kicks off, Slip drops down, or Claw clings if the wall is `clingable` |
 | Misses a ledge by up to 0.15 metres | The cat makes it and keeps running |
 | The `wall` phase or a cling runs out with no move made | **Bad landing:** `twist` until it lands, then `stumble`, then `scramble` if the wall still blocks the way |
 | Runs into a gap that is too low | `stumble`, then `squeeze` through slowly |
@@ -255,6 +255,7 @@ Checkboxes live in [todo.md](todo.md), so progress is tracked in one place.
 Decisions:
 - The training runs the same simulation. `Coach` only stops the clock and filters moves, so the training cannot behave differently from the game.
 - It teaches "claw, then leap" at anything purple. Leaping twice is as fast, but gets over the curtain only from 1.4 to 2.1 metres away; holding on first works from 0.2 to 3.5 metres.
+- Something purple holds the cat for 0.6 seconds instead of 0.15. Testing showed that nobody could press Claw in time by reacting to the touch. Quick players gain nothing, and scores stay comparable.
 - The menu is a modal `<dialog>`, which gives focus handling, Escape and the Android back gesture for free.
 - Pictures are drawn at build time, so no image files are kept in the repository.
 

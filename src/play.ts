@@ -51,7 +51,7 @@ function begin(trains: boolean): void {
   const next = trains ? training : main;
   if (next !== level) scene = newScene(next);
   level = next;
-  coach = trains ? new Coach(training.lessons, training.chaseFrom) : null;
+  coach = trains ? new Coach(training.lessons) : null;
   document.body.dataset.playing = trains ? "training" : "run";
   clock = new RunClock();
   previous = state = initialState();

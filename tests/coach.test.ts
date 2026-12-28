@@ -9,7 +9,7 @@ const MOVES: Move[] = ["leap", "slip", "pounce", "claw"];
 
 /** Plays the training. `player` is asked at every step; while time stands still it is told which move is wanted. */
 function train(player: (wanted: Move | null, tick: number, s: SimState) => Move[]) {
-  const coach = new Coach(training.lessons, training.chaseFrom);
+  const coach = new Coach(training.lessons);
   let s = initialState();
   const states: SimState[] = [s];
   const done: string[] = [];
@@ -60,20 +60,22 @@ describe("the training", () => {
         if (wanted) return [wanted];
         if (Math.abs(s.x - curtain) > 6) return [];
         if (!leapt && s.x + 0.6 > curtain - distance) return (leapt = true), ["leap"];
-        // Reacts after 0.1 seconds.
-        if (leapt && s.phase === "wall" && s.phaseTicks === 12) return ["claw"];
-        return s.phase === "cling" && s.phaseTicks === 12 ? ["leap"] : [];
+        // Somebody new, who takes 0.5 seconds to see it and press.
+        if (leapt && s.phase === "wall" && s.phaseTicks === 60) return ["claw"];
+        return s.phase === "cling" && s.phaseTicks === 60 ? ["leap"] : [];
       });
       const fell = states.some((s) => s.phase === "stumble" && Math.abs(s.x - curtain) < 6);
       expect(fell, `leaping ${distance.toFixed(1)} m before it`).toBe(false);
     }
   });
-  it("ends with at least one catch of the dot", () => {
-    expect(obedient.end.dot.catches).toBeGreaterThan(0);
+  it("the dot is caught by the leap that its lesson asks for", () => {
+    const caught = obedient.states.find((s) => s.dot.catches === 1)!;
+    expect(caught.phase).toBe("air");
+    expect(obedient.end.dot.catches).toBe(1);
   });
-  it("takes about half a minute of running", () => {
+  it("takes well under a minute", () => {
     expect(obedient.end.tick / 120).toBeGreaterThan(20);
-    expect(obedient.end.tick / 120).toBeLessThan(45);
+    expect(obedient.end.tick / 120).toBeLessThan(50);
   });
   it("a wrong move changes nothing and does not pass the lesson", () => {
     const stubborn = train((wanted, tick) => (wanted ? [tick % 50 ? MOVES.find((m) => m !== wanted)! : wanted] : []));
@@ -81,7 +83,7 @@ describe("the training", () => {
     expect(stubborn.end).toEqual(obedient.end);
   });
   it("whatever is pressed, every lesson comes, works and is not skipped", () => {
-    for (let seed = 1; seed <= 150; seed++) {
+    for (let seed = 1; seed <= 300; seed++) {
       const roll = dice(seed * 7919);
       const often = 0.002 + 0.1 * roll();
       const wild = train(() => (roll() < often ? [MOVES[Math.floor(roll() * 4)]!] : []));

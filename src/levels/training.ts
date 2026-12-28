@@ -7,8 +7,8 @@ const on = (look: Furniture["look"], x: number, w: number, h: number): Furniture
 const COATS = 76;
 const CURTAIN = 96;
 const BENCH = 124;
-const DOT_FROM = BENCH + 14;
-const LENGTH = DOT_FROM + 52;
+const DOT_FROM = BENCH + 18;
+const LENGTH = DOT_FROM + 50;
 
 /** Teaches every move once, then the dot. It has no leaderboard. */
 export const training: Level & {
@@ -17,7 +17,6 @@ export const training: Level & {
   tips: Tip[];
   /** Where something stands that the player gets past without help. */
   practice: number[];
-  chaseFrom: number;
 } = {
   id: "training",
   length: LENGTH,
@@ -34,8 +33,7 @@ export const training: Level & {
     on("dresser", CURTAIN + 0.5, 4, 1.7),
     on("bench", BENCH, 3.6, 0.45),
   ],
-  dotRoute: [{ x: DOT_FROM, y: 0.15 }, { x: LENGTH, y: 0.15 }],
-  chaseFrom: DOT_FROM - 12,
+  dotRoute: [{ x: DOT_FROM, y: 1.3 }, { x: LENGTH, y: 1.3 }],
   practice: [28, CURTAIN],
   lessons: [
     { move: "leap", title: "Leap", at: 14.2, phase: "run" },
@@ -50,12 +48,14 @@ export const training: Level & {
     { move: "leap", title: "And leap over the top", at: COATS - 1.7, phase: "cling", after: 20 },
     { move: "pounce", title: "Sprint", at: BENCH - 4, phase: "run" },
     { move: "leap", title: "Leap while sprinting: it goes further", at: BENCH - 3, phase: "pounce", after: 14 },
+    // The leap takes about as long as the dot needs to come within reach.
+    { move: "leap", title: "Leap to catch the dot", at: DOT_FROM, phase: "run", dotAt: 0.75 },
   ],
   tips: [
     { from: 0, to: 12, text: "The cat runs by itself. You choose the moves." },
     { from: 18, to: 29, text: "Your turn: leap over the basket." },
     { from: 63, to: 72, text: "The cat can climb anything purple." },
     { from: 78, to: CURTAIN, text: "Your turn, the curtain. Each time you touch purple: claw, then leap." },
-    { from: BENCH + 5, to: LENGTH, text: "Run fast and the red dot comes closer. Each catch is worth 200 points." },
+    { from: BENCH + 5, to: DOT_FROM + 40, text: "The red dot runs ahead. Keep running and it comes closer." },
   ],
 };
