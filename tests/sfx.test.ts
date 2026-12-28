@@ -344,6 +344,44 @@ describe("playing them", () => {
     sounds.toggleMute();
     expect(sounds.muted).toBe(false);
   });
+  it.each([["effects", "music"], ["music", "effects"]] as const)("unmuting after a reload keeps the %s off that were off before", (off, on) => {
+    const sounds = new Sounds(page);
+    sounds.toggle(off);
+    sounds.toggleMute();
+    const later = new Sounds(new EventTarget());
+    expect(later.muted).toBe(true);
+    later.toggleMute();
+    expect([later[off], later[on]]).toEqual([false, true]);
+  });
+  it("the tunes give way to each other gently, but quickly", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const blends: number[] = [];
+    for (const { gain } of context().gains) {
+      const change = gain.setTargetAtTime;
+      gain.setTargetAtTime = ((value: number, at: number, blend: number) => { blends.push(blend); change(value, at); }) as typeof change;
+    }
+    sounds.keepMusicUp("chase");
+    sounds.keepMusicUp("calm");
+    sounds.stopMusic();
+    expect(blends.length).toBeGreaterThan(4);
+    for (const blend of blends) {
+      expect(blend).toBeGreaterThan(0.03);
+      expect(blend).toBeLessThan(0.3);
+    }
+  });
+  it("stopping the music silences notes that still ring, until it is asked for again", async () => {
+    const sounds = new Sounds(page);
+    sounds.stopMusic(); // nothing to stop yet
+    await act("keydown");
+    const before = context().gains.length;
+    sounds.keepMusicUp("calm");
+    const { to } = context().gains[before]!;
+    sounds.stopMusic();
+    expect(volume(to)).toBe(0);
+    sounds.keepMusicUp("calm");
+    expect(volume(to)).toBeGreaterThan(0.05);
+  });
   it("whoever muted the game before there were two switches still has silence", () => {
     stored.set("catour.muted", "1");
     const sounds = new Sounds(page);

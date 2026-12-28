@@ -653,6 +653,28 @@ describe("on a phone", () => {
     click($("menu-turn"));
     expect(asked).toHaveBeenCalledTimes(1);
   });
+  it("the menus play the calm tune; an upright phone without a menu and a hidden page play none", async () => {
+    const { Sounds } = await import("../src/audio/sfx");
+    const music = vi.spyOn(Sounds.prototype, "keepMusicUp");
+    const stop = vi.spyOn(Sounds.prototype, "stopMusic");
+    const heard = async () => {
+      music.mockClear();
+      stop.mockClear();
+      await wait(100);
+      return [[...new Set(music.mock.calls.flat())], stop.mock.calls.length > 0];
+    };
+    expect([menu(), await heard()]).toEqual(["start", [["calm"], false]]);
+    click($("menu-main"));
+    expect(await heard()).toEqual([["chase"], false]);
+    upright.matches = true; // no change event, so no pause menu
+    expect(await heard()).toEqual([[], true]);
+    upright.matches = false;
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    stop.mockClear();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(stop).toHaveBeenCalled();
+    expect(await heard()).toEqual([[], true]);
+  });
   it.each(["p", "r", "back"])("nothing (%s) makes the run go on unseen while the phone is upright", async (how) => {
     const turn = (to: boolean) => { upright.matches = to; upright.dispatchEvent(new Event("change")); };
     click($("menu-main"));

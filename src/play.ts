@@ -152,7 +152,8 @@ function frame(now: number): void {
     clock.pause();
     fps?.pause();
     pending = [];
-    if (menu.isOpen) sounds.keepMusicUp("calm");
+    if (menu.isOpen && !document.hidden) sounds.keepMusicUp("calm");
+    else sounds.stopMusic();
     // The start menu shows the cat sitting and waiting; the pause menu a still picture.
     if (menu.isPause) scene.draw(level, state, state, 1, 0);
     else if (menu.isOpen) scene.draw(level, resting, resting, 1, seconds);
@@ -198,7 +199,9 @@ window.addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => {
   clock.pause();
   fps?.pause();
-  if (document.hidden) pause();
+  if (!document.hidden) return;
+  pause();
+  sounds.stopMusic();
 });
 // Both ways: a key can close the menu while the "rotate your phone" screen hides it.
 heldUpright.addEventListener("change", () => {

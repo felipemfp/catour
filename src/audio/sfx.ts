@@ -31,6 +31,7 @@ export type Kind = "effects" | "music";
 const KINDS: Kind[] = ["effects", "music"];
 /** Before there were two switches, one muted everything. */
 const MUTED = "catour.muted";
+const BEFORE = "catour.before-mute";
 const isOn = (kind: Kind) => (recall(`catour.${kind}`) ?? (recall(MUTED) === "1" ? "off" : "on")) === "on";
 
 const VOLUME = 0.6;
@@ -45,11 +46,18 @@ const BLEND = 0.1;
 /** Browsers allow sound only from one of these; which one depends on the browser and on touch or mouse. */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
 
+/** What was on before everything was muted. */
+function lastOn(): Kind[] {
+  const known = recall(BEFORE)?.split(",") ?? [];
+  const kinds = KINDS.filter((kind) => known.includes(kind));
+  return kinds.length ? kinds : KINDS;
+}
+
 export class Sounds {
   effects = isOn("effects");
   music = isOn("music");
   /** What unmuting brings back. */
-  private before: Kind[] = KINDS;
+  private before = lastOn();
   private audio: ReturnType<Sounds["open"]> | null = null;
   private players = { chase: new Music(TUNES.chase), calm: new Music(TUNES.calm) };
   private tune: keyof typeof TUNES | null = null;
@@ -97,13 +105,22 @@ export class Sounds {
   keepMusicUp(tune: keyof typeof TUNES): void {
     if (!this.music || this.audio?.context.state !== "running") return;
     const { context, tunes } = this.audio;
-    if (tune !== this.tune) {
-      this.tune = tune;
-      for (const name of ["chase", "calm"] as const) {
-        tunes[name].gain.setTargetAtTime(name === tune ? TUNE_LEVELS[name] : 0, context.currentTime, BLEND);
-      }
-    }
+    this.blendTo(tune);
     this.players[tune].keepUp(context.currentTime, (step, at) => playVoices(context, tunes[tune], TUNES[tune].song[step]!, at));
+  }
+
+  /** Also ends the notes that still ring, which in the calm tune can be long. */
+  stopMusic(): void {
+    this.blendTo(null);
+  }
+
+  private blendTo(tune: keyof typeof TUNES | null): void {
+    if (!this.audio || tune === this.tune) return;
+    this.tune = tune;
+    const { context, tunes } = this.audio;
+    for (const name of ["chase", "calm"] as const) {
+      tunes[name].gain.setTargetAtTime(name === tune ? TUNE_LEVELS[name] : 0, context.currentTime, BLEND);
+    }
   }
 
   toggle(kind: Kind): void {
@@ -114,6 +131,7 @@ export class Sounds {
   toggleMute(): void {
     if (this.muted) return this.before.forEach((kind) => this.set(kind, true));
     this.before = KINDS.filter((kind) => this[kind]);
+    remember(BEFORE, this.before.join());
     this.before.forEach((kind) => this.set(kind, false));
   }
 
