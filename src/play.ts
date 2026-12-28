@@ -65,6 +65,7 @@ function begin(trains: boolean): void {
   pending = [];
   scene.reset();
   fps?.restart();
+  sounds.hush();
   lesson.show(null);
   finish.hide();
 }
@@ -95,7 +96,9 @@ function openStart(): void {
 }
 
 function pause(): void {
-  if (!menu.isOpen && !finish.isOpen && state.phase !== "finished") menu.open("pause");
+  if (menu.isOpen || finish.isOpen || state.phase === "finished") return;
+  sounds.hush();
+  menu.open("pause");
 }
 
 function toggleMute(): void {

@@ -609,10 +609,19 @@ A friend who gets only the link understands the game, finishes the training and 
 - [x] The training teaches all four moves, the wall kick, climbing purple things and the dot, and is never scored
 - [x] Arrows work like WASD
 - [x] Shared links have a title, a text and a picture
-- [ ] The preview picture shows up in a real chat after the deploy
+- [x] The preview picture shows up in a real chat after the deploy (WhatsApp, 2026-12-28)
 
 **Verification:**
 - [x] `npm run check` passes
 - [ ] A friend who has never played finishes the training and the apartment without help
 
 **Files:** `src/ui/menu.ts`, `src/ui/lesson.ts`, `src/game/coach.ts`, `src/levels/training.ts`, `art/pictures.ts`, `index.html`
+
+### Task 26: Real cat noises and an install button
+
+**Acceptance criteria:**
+- [x] Bumping into something plays a soft mew, and a missed jump a scream; both are real recordings that Felipe picked
+- [x] The menu installs the game where the browser allows it, and explains the steps on iPhones and iPads
+- [ ] Installed on a real phone, the game opens in full screen
+
+**Files:** `src/audio/sfx.ts`, `src/audio/cat/`, `src/ui/menu.ts`, `index.html`

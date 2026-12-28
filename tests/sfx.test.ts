@@ -41,9 +41,11 @@ describe("which sounds a run makes", () => {
     expect(sounds.filter((s) => s === "stumble")).toHaveLength(1);
     expect(sounds).not.toContain("leap");
   });
-  it("falling off a wall ends in a stumble instead of a landing", () => {
+  it("falling off a wall ends in a fall, not in a bump or a landing", () => {
     const { states } = play(level(30, box(12, 3, 2.2)), [{ x: 9.8, move: "leap" }]);
-    expect(heard(states).slice(0, 2)).toEqual(["leap", "stumble"]);
+    const sounds = heard(states);
+    expect(sounds.slice(0, 2)).toEqual(["leap", "fall"]);
+    expect(sounds).not.toContain("stumble");
   });
   it("leaping over the finish line does not land", () => {
     expect(heard(play(level(6), [{ x: 4, move: "leap" }]).states)).toEqual(["leap", "finish"]);
@@ -53,7 +55,7 @@ describe("which sounds a run makes", () => {
     const sounds = heard(states);
     const count = (sound: Sound) => sounds.filter((s) => s === sound).length;
     expect(end.dot.catches).toBeGreaterThan(5);
-    expect([count("catch"), count("stumble"), count("finish")]).toEqual([end.dot.catches, stumbles, 1]);
+    expect([count("catch"), count("stumble") + count("fall"), count("finish")]).toEqual([end.dot.catches, stumbles, 1]);
   });
 });
 
@@ -67,6 +69,9 @@ class FakeContext {
   destination = {};
   started = 0;
   stops: number[] = [];
+  buffers: unknown[] = [];
+  clips: { buffer: unknown; to: unknown; at: number | undefined }[] = [];
+  async decodeAudioData(data: ArrayBuffer) { return { clip: new TextDecoder().decode(data) }; }
   filters: { type: string; frequency: ReturnType<typeof param>; to: unknown }[] = [];
   gains: { gain: ReturnType<typeof param>; to: unknown }[] = [];
   constructor() { FakeContext.made.push(this); }
@@ -76,7 +81,13 @@ class FakeContext {
   }
   createGain() { const g = { gain: param(), to: null as unknown, connect: (to: unknown) => (g.to = to) }; this.gains.push(g); return g; }
   createOscillator() { return { ...this.source(), type: "", frequency: param() }; }
-  createBufferSource() { return { ...this.source(), buffer: null }; }
+  createBufferSource() {
+    const node = { ...this.source(), buffer: null as unknown, connect: (to: unknown) => (node.to = to), to: null as unknown, start: (at?: number) => {
+      this.started++;
+      if ((node.buffer as { clip?: string } | null)?.clip) this.clips.push({ buffer: node.buffer, to: node.to, at });
+    } };
+    return node;
+  }
   createBiquadFilter() { const f = { type: "", frequency: param(), to: null as unknown, connect: (to: unknown) => (f.to = to) }; this.filters.push(f); return f; }
   createBuffer(_: number, length: number) { return { getChannelData: () => new Float32Array(length) }; }
   private source() { return { connect: (to: unknown) => to, start: () => { this.started++; }, stop: (at: number) => void this.stops.push(at) }; }
@@ -105,6 +116,7 @@ describe("playing them", () => {
     FakeContext.allowed = true;
     vi.stubGlobal("AudioContext", FakeContext);
     vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("fetch", async (address: string) => new Response(address));
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -138,7 +150,7 @@ describe("playing them", () => {
     await act("pointerup");
     expect(context().started).toBe(0);
   });
-  it.each<Sound>(["leap", "land", "stumble", "catch", "finish"])("%s starts at once, without clicks or distortion", async (sound) => {
+  it.each<Sound>(["leap", "land", "stumble", "fall", "catch", "finish"])("%s starts at once, without clicks or distortion", async (sound) => {
     const sounds = new Sounds(page);
     await act("keydown");
     const before = context().gains.length;
@@ -155,6 +167,63 @@ describe("playing them", () => {
     expect(loudest).toBeGreaterThan(0.3); // well above any note of the music
     expect(context().stops).toEqual(voices.map((v) => v.at(-1)!.at)); // neither cut short nor left running
     expect(loudest).toBeLessThan(1);
+  });
+  const loaded = () => new Promise((resolve) => setTimeout(resolve, 5));
+  it("a bump and a fall each play their own recording of a cat, at once and through the mute", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    await loaded();
+    context().currentTime = 5;
+    for (const sound of ["leap", "land", "stumble", "fall"] as const) sounds.play(sound);
+    const { clips, gains } = context();
+    expect(clips.map(({ buffer }) => (buffer as { clip: string }).clip)).toEqual([
+      expect.stringContaining("bump"), expect.stringContaining("fall"),
+    ]);
+    for (const { to, at } of clips) {
+      const level = gains.find((g) => g === to)!;
+      expect([level.to, at]).toEqual([gains[0], 5]);
+      expect(level.gain.value * volume()).toBeGreaterThan(0.3);
+      expect(level.gain.value * volume()).toBeLessThan(0.7);
+    }
+  });
+  it("a cry can be cut short, without a click and without stopping the next one", async () => {
+    const sounds = new Sounds(page);
+    sounds.hush(); // nothing to stop yet
+    await act("keydown");
+    await loaded();
+    context().currentTime = 5;
+    sounds.play("fall");
+    const level = context().gains.find((g) => g === context().clips[0]!.to)!.gain;
+    context().currentTime = 5.2;
+    sounds.hush();
+    expect(level.changes.at(-1)!.value).toBe(0);
+    expect(level.changes.at(-1)!.at).toBeCloseTo(5.21);
+    expect(context().stops.at(-1)).toBeCloseTo(5.21);
+    const stops = context().stops.length;
+    sounds.hush();
+    expect(context().stops).toHaveLength(stops);
+    sounds.play("stumble");
+    expect(context().clips).toHaveLength(2);
+  });
+  it("the recordings are fetched once, only after the player did something", async () => {
+    const fetched = vi.fn(async (address: string) => new Response(address));
+    vi.stubGlobal("fetch", fetched);
+    new Sounds(page);
+    expect(fetched).not.toHaveBeenCalled();
+    await act("pointerdown");
+    await act("pointerup");
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+  it.each([
+    ["the network fails", async () => { throw new TypeError("offline"); }],
+    ["the file is missing", async () => new Response("bump, not found", { status: 404 })],
+  ])("when %s, the bump is still heard", async (_, answer) => {
+    vi.stubGlobal("fetch", answer);
+    const sounds = new Sounds(page);
+    await act("keydown");
+    await loaded();
+    sounds.play("stumble");
+    expect([context().clips.length, context().started > 0]).toEqual([0, true]);
   });
   it("muting fades within a moment instead of cutting off with a click", async () => {
     const sounds = new Sounds(page);

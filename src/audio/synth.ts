@@ -27,12 +27,9 @@ const VOICES: Record<Sound, Voice[]> = {
     { wave: "sine", from: 360, to: 130, length: 0.11, loud: 0.45 },
     { wave: "noise", from: 2200, to: 400, length: 0.08, loud: 0.45 },
   ],
-  // A bump, then an offended "mrow".
-  stumble: [
-    { wave: "noise", from: 1400, to: 150, length: 0.16, loud: 0.6 },
-    { wave: "triangle", from: 420, to: 640, at: 0.05, length: 0.12, loud: 0.3 },
-    { wave: "triangle", from: 620, to: 250, at: 0.13, length: 0.26, loud: 0.35 },
-  ],
+  // Only the bump. The cat's cry is a recording, see sfx.ts.
+  stumble: [{ wave: "noise", from: 1400, to: 150, length: 0.16, loud: 0.6 }],
+  fall: [{ wave: "noise", from: 1000, to: 120, length: 0.2, loud: 0.7 }],
   // Two bright notes, high above everything else.
   catch: [
     { wave: "triangle", from: 1319, to: 1319, length: 0.12, loud: 0.3 },

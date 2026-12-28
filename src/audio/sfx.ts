@@ -1,9 +1,17 @@
 import type { SimState } from "../game/types";
 import { recall, remember } from "../storage";
+import bump from "./cat/bump.mp3?url";
+import fall from "./cat/fall.mp3?url";
 import { Music, SONG } from "./music";
 import { playVoices, synthesize } from "./synth";
 
-export type Sound = "leap" | "land" | "stumble" | "catch" | "finish";
+/** A stumble is running into something; a fall is a missed jump. */
+export type Sound = "leap" | "land" | "stumble" | "fall" | "catch" | "finish";
+
+/** Recordings of real cats. Where they come from is in cat/README.md. */
+const CRIES: Partial<Record<Sound, string>> = { stumble: bump, fall };
+/** Loud enough to stand out from the music. */
+const CRY_VOLUME = 0.8;
 
 /** The sounds of one step of the run. */
 export function soundsFor(before: SimState, after: SimState): Sound[] {
@@ -12,7 +20,7 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
   // In the air only a leap turns the cat upwards, also one just past an edge.
   if (after.phase === "air" && after.vy > 0 && before.vy <= 0) sounds.push("leap");
   if (before.phase === "air" && after.phase === "run") sounds.push("land");
-  if (entered && after.phase === "stumble") sounds.push("stumble");
+  if (entered && after.phase === "stumble") sounds.push(before.phase === "twist" ? "fall" : "stumble");
   if (after.dot.catches > before.dot.catches) sounds.push("catch");
   if (entered && after.phase === "finished") sounds.push("finish");
   return sounds;
@@ -31,6 +39,8 @@ export class Sounds {
   muted = recall(MUTED) === "1";
   private audio: { context: AudioContext; volume: GainNode; music: GainNode } | null = null;
   private music = new Music();
+  private cries = new Map<Sound, AudioBuffer>();
+  private crying: { source: AudioBufferSourceNode; level: GainNode } | null = null;
 
   constructor(page: EventTarget = window) {
     // Kept for good: a phone call or a locked screen can stop the sound at any time.
@@ -40,7 +50,29 @@ export class Sounds {
   /** Does nothing while the browser keeps the sound off: saved-up sounds would all burst out later. */
   play(sound: Sound): void {
     if (this.muted || this.audio?.context.state !== "running") return;
-    synthesize(this.audio.context, this.audio.volume, sound);
+    const { context, volume } = this.audio;
+    synthesize(context, volume, sound);
+    const cry = this.cries.get(sound);
+    if (!cry) return;
+    const level = context.createGain();
+    level.gain.value = CRY_VOLUME;
+    level.connect(volume);
+    const source = context.createBufferSource();
+    source.buffer = cry;
+    source.connect(level);
+    source.start(context.currentTime);
+    this.crying = { source, level };
+  }
+
+  /** Cuts a cry short, for example when the run is paused. */
+  hush(): void {
+    if (!this.audio || !this.crying) return;
+    const { source, level } = this.crying;
+    const now = this.audio.context.currentTime;
+    level.gain.setValueAtTime(CRY_VOLUME, now);
+    level.gain.linearRampToValueAtTime(0, now + FADE);
+    source.stop(now + FADE);
+    this.crying = null;
   }
 
   /** Plays the next bit of the music. To be called every frame; it stops soon after the calls do. */
@@ -78,6 +110,16 @@ export class Sounds {
     const music = context.createGain();
     music.gain.value = MUSIC_VOLUME;
     music.connect(volume);
+    for (const [sound, address] of Object.entries(CRIES)) void this.load(context, sound as Sound, address);
     return { context, volume, music };
+  }
+
+  private async load(context: AudioContext, sound: Sound, address: string): Promise<void> {
+    try {
+      const response = await fetch(address);
+      if (response.ok) this.cries.set(sound, await context.decodeAudioData(await response.arrayBuffer()));
+    } catch {
+      // Without the recording, only the bump itself is heard.
+    }
   }
 }
