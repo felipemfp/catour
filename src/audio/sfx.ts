@@ -1,6 +1,7 @@
 import type { SimState } from "../game/types";
 import { recall, remember } from "../storage";
-import { synthesize } from "./synth";
+import { Music, voicesAt } from "./music";
+import { playVoices, synthesize } from "./synth";
 
 export type Sound = "leap" | "land" | "stumble" | "catch" | "finish";
 
@@ -19,12 +20,17 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
 
 const MUTED = "catour.muted";
 const VOLUME = 0.7;
+/** Quiet enough for the sounds of the run to stand out. */
+const MUSIC_VOLUME = 0.7;
+/** Seconds. Muting faster than this is heard as a click. */
+const FADE = 0.01;
 /** Browsers allow sound only from one of these; which one depends on the browser and on touch or mouse. */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
 
 export class Sounds {
   muted = recall(MUTED) === "1";
-  private audio: { context: AudioContext; volume: GainNode } | null = null;
+  private audio: { context: AudioContext; volume: GainNode; music: GainNode } | null = null;
+  private music = new Music();
 
   constructor(page: EventTarget = window) {
     // Kept for good: a phone call or a locked screen can stop the sound at any time.
@@ -37,10 +43,20 @@ export class Sounds {
     synthesize(this.audio.context, this.audio.volume, sound);
   }
 
+  /** Plays the next bit of the music. To be called every frame; it stops soon after the calls do. */
+  keepMusicUp(): void {
+    if (this.muted || this.audio?.context.state !== "running") return;
+    const { context, music } = this.audio;
+    this.music.keepUp(context.currentTime, (step, at) => playVoices(context, music, voicesAt(step), at));
+  }
+
   toggleMute(): void {
     this.muted = !this.muted;
     remember(MUTED, this.muted ? "1" : "0");
-    this.setVolume();
+    if (!this.audio) return;
+    const { context, volume } = this.audio;
+    volume.gain.setValueAtTime(this.muted ? VOLUME : 0, context.currentTime);
+    volume.gain.linearRampToValueAtTime(this.muted ? 0 : VOLUME, context.currentTime + FADE);
   }
 
   private wake(): void {
@@ -57,13 +73,11 @@ export class Sounds {
   private open() {
     const context = new AudioContext();
     const volume = context.createGain();
+    volume.gain.value = this.muted ? 0 : VOLUME;
     volume.connect(context.destination);
-    this.audio = { context, volume };
-    this.setVolume();
-    return this.audio;
-  }
-
-  private setVolume(): void {
-    if (this.audio) this.audio.volume.gain.value = this.muted ? 0 : VOLUME;
+    const music = context.createGain();
+    music.gain.value = MUSIC_VOLUME;
+    music.connect(volume);
+    return { context, volume, music };
   }
 }

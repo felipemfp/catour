@@ -41,9 +41,13 @@ function restart(): void {
 }
 
 function toggleMute(): void {
-  if (finish.busy) return; // M is then a letter for the initials
   sounds.toggleMute();
   hud.showMuted(sounds.muted);
+}
+
+/** While the finish screen is busy, M is a letter for the initials. */
+function muteKey(): void {
+  if (!finish.busy) toggleMute();
 }
 
 function onMove(move: Move): void {
@@ -57,6 +61,7 @@ function frame(now: number): void {
     pending = [];
     return;
   }
+  sounds.keepMusicUp();
   const target = clock.frame(now);
   while (state.tick < target && state.phase !== "finished") {
     previous = state;
@@ -73,7 +78,7 @@ function frame(now: number): void {
   hud.update(state);
 }
 
-const hud = new Hud(restart, toggleMute);
+const hud = new Hud(restart, toggleMute, muteKey);
 hud.showMuted(sounds.muted);
 const finish = new FinishScreen(level.id, restart);
 hud.showRun(++run);

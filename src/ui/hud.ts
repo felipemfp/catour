@@ -13,19 +13,19 @@ export class Hud {
   private timer = find("timer");
   private catches = find("catches");
 
-  constructor(onRestart: () => void, onMute: () => void) {
+  constructor(onRestart: () => void, onMute: () => void, onMuteKey: () => void) {
     this.connect("restart", "KeyR", onRestart);
-    this.connect("mute", "KeyM", onMute);
+    this.connect("mute", "KeyM", onMute, onMuteKey);
   }
 
-  private connect(id: string, code: string, action: () => void): void {
+  private connect(id: string, code: string, onClick: () => void, onKey = onClick): void {
     const button = find<HTMLButtonElement>(id);
     button.addEventListener("click", () => {
       button.blur(); // so that a later key press does not press it again
-      action();
+      onClick();
     });
     window.addEventListener("keydown", (event) => {
-      if (event.code === code && !event.repeat && !event.ctrlKey && !event.metaKey) action();
+      if (event.code === code && !event.repeat && !event.ctrlKey && !event.metaKey) onKey();
     });
   }
 

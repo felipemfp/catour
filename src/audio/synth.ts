@@ -1,9 +1,9 @@
 import type { Sound } from "./sfx";
 
 /** One tone or puff of noise that slides from one pitch to another and fades out. */
-interface Voice {
-  wave: OscillatorType | "noise";
-  /** In hertz. For noise, everything above this pitch is cut off. */
+export interface Voice {
+  wave: OscillatorType | "noise" | "hiss";
+  /** In hertz. Noise keeps only what is below this pitch, hiss only what is above. */
   from: number;
   to: number;
   /** Seconds after the sound begins. */
@@ -61,8 +61,12 @@ function noise(context: BaseAudioContext): AudioBuffer {
 }
 
 export function synthesize(context: BaseAudioContext, output: AudioNode, sound: Sound): void {
-  for (const { wave, from, to, at = 0, length, loud } of VOICES[sound]) {
-    const start = context.currentTime + at;
+  playVoices(context, output, VOICES[sound], context.currentTime);
+}
+
+export function playVoices(context: BaseAudioContext, output: AudioNode, voices: Voice[], when: number): void {
+  for (const { wave, from, to, at = 0, length, loud } of voices) {
+    const start = when + at;
     const end = start + length;
     const slide = (pitch: AudioParam) => {
       pitch.setValueAtTime(from, start);
@@ -76,11 +80,11 @@ export function synthesize(context: BaseAudioContext, output: AudioNode, sound: 
     envelope.connect(output);
 
     let source: AudioScheduledSourceNode;
-    if (wave === "noise") {
+    if (wave === "noise" || wave === "hiss") {
       const puff = context.createBufferSource();
       puff.buffer = noise(context);
       const filter = context.createBiquadFilter();
-      filter.type = "lowpass";
+      filter.type = wave === "noise" ? "lowpass" : "highpass";
       slide(filter.frequency);
       puff.connect(filter).connect(envelope);
       source = puff;

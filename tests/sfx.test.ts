@@ -78,7 +78,13 @@ class FakeContext {
   createBuffer(_: number, length: number) { return { getChannelData: () => new Float32Array(length) }; }
   private source() { return { connect: (to: unknown) => to, start: () => { this.started++; }, stop() {} }; }
 }
-const param = () => ({ value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+/** Remembers its changes, and takes the value of the last one. */
+const param = () => {
+  const changes: { value: number; at: number }[] = [];
+  const change = (value: number, at: number) => { changes.push({ value, at }); self.value = value; };
+  const self = { value: 1, changes, setValueAtTime: change, linearRampToValueAtTime: change, exponentialRampToValueAtTime: change };
+  return self;
+};
 
 describe("playing them", () => {
   let page: EventTarget;
@@ -129,6 +135,33 @@ describe("playing them", () => {
     await act("pointerup");
     expect(context().started).toBe(0);
   });
+  it.each<Sound>(["leap", "land", "stumble", "catch", "finish"])("%s starts at once, without clicks or distortion", async (sound) => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const before = context().gains.length;
+    context().currentTime = 5;
+    sounds.play(sound);
+    const voices = context().gains.slice(before).map((g) => g.gain.changes);
+    expect(Math.min(...voices.map((v) => v[0]!.at))).toBe(5);
+    for (const [start, top, end] of voices) {
+      expect(start!.value).toBe(0);
+      expect(top!.at - start!.at).toBeGreaterThanOrEqual(0.003);
+      expect(end!.value).toBeLessThan(0.001);
+    }
+    const loudest = voices.reduce((sum, v) => sum + v[1]!.value, 0) * volume();
+    expect(loudest).toBeGreaterThan(0.1);
+    expect(loudest).toBeLessThan(1);
+  });
+  it("muting fades within a moment instead of cutting off with a click", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    context().currentTime = 5;
+    sounds.toggleMute();
+    const { at, value } = context().gains[0]!.gain.changes.at(-1)!;
+    expect(value).toBe(0);
+    expect(at).toBeGreaterThan(5.003);
+    expect(at).toBeLessThan(5.05);
+  });
   it("mute silences what is already ringing, and is remembered", async () => {
     const sounds = new Sounds(page);
     await act("keydown");
@@ -146,6 +179,22 @@ describe("playing them", () => {
     expect(volume()).toBe(0);
     later.toggleMute();
     expect([later.muted, volume() > 0, new Sounds(page).muted]).toEqual([false, true, false]);
+  });
+  it("music starts with the first tap, and is silent while muted", async () => {
+    const sounds = new Sounds(page);
+    sounds.keepMusicUp();
+    expect(FakeContext.made).toHaveLength(0);
+    await act("keydown");
+    sounds.keepMusicUp();
+    const started = context().started;
+    expect(started).toBeGreaterThan(0);
+    sounds.toggleMute();
+    context().currentTime = 1;
+    sounds.keepMusicUp();
+    expect(context().started).toBe(started);
+    sounds.toggleMute();
+    sounds.keepMusicUp();
+    expect(context().started).toBeGreaterThan(started);
   });
   it("works without storage", async () => {
     const refuse = () => { throw new Error("blocked"); };

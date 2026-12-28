@@ -93,8 +93,22 @@
         pointer-events: auto;
         touch-action: manipulation;
       }
+      /* The music plays on, so the mute button stays, alone and above the finish screen. */
+      #finish-message {
+        text-wrap: balance;
+      }
       #hud:has(~ #finish:not([hidden])) {
-        visibility: hidden;
+        z-index: 1;
+        #mute {
+          border: 2px solid #5b6178;
+        }
+        > :not(#mute) {
+          display: none;
+        }
+      }
+      #rotate,
+      #start {
+        z-index: 2;
       }
       button:focus-visible {
         outline: 3px solid #d8344f;

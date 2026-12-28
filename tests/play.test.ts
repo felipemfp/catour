@@ -205,6 +205,20 @@ describe("sound", () => {
     await finishRun();
     expect(heard.mock.calls.filter(([sound]) => sound === "finish")).toHaveLength(1);
   });
+  it("music plays through the finish screen and stops while the game is paused", async () => {
+    const { Sounds } = await import("../src/audio/sfx");
+    const music = vi.spyOn(Sounds.prototype, "keepMusicUp");
+    await wait(100);
+    expect(music).toHaveBeenCalled();
+    $("start").hidden = false;
+    await wait(50);
+    music.mockClear();
+    await wait(200);
+    expect(music).not.toHaveBeenCalled();
+    $("start").hidden = true;
+    await wait(100);
+    expect(music).toHaveBeenCalled();
+  });
   it("M mutes, except while it is a letter for the initials", async () => {
     press("m");
     expect([slots(), muted()]).toEqual(["M", "false"]);
@@ -214,6 +228,16 @@ describe("sound", () => {
     expect(muted()).toBe("true");
     press("m");
     expect(muted()).toBe("false");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", code: "KeyM", repeat: true }));
+    expect(muted()).toBe("false");
+  });
+  it("the button works on the finish screen, and Enter still saves afterwards", async () => {
+    press("c", "a", "t");
+    click($("mute"));
+    expect([muted(), phase(), slots()]).toEqual(["true", "entering", "CAT"]);
+    press("Enter");
+    await wait(0);
+    expect([muted(), sent.length]).toEqual(["true", 1]);
   });
   it("the button shows after a reload that the sound is off", async () => {
     localStorage.setItem("catour.muted", "1");
