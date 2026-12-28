@@ -29,7 +29,7 @@ const start = new StartScreen();
 const paused = () => document.hidden || heldUpright.matches || start.open;
 
 function restart(): void {
-  if (paused()) return;
+  if (paused() || finish.busy) return;
   clock = new RunClock();
   previous = state = initialState();
   pending = [];
@@ -65,7 +65,7 @@ function frame(now: number): void {
 }
 
 const hud = new Hud(restart);
-const finish = new FinishScreen(restart);
+const finish = new FinishScreen(level.id, restart);
 hud.showRun(++run);
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);

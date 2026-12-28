@@ -9,14 +9,20 @@
     "dev": "vite --host",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "check": "npm run build && npm test",
+    "test:worker": "vitest run --config vitest.worker.config.ts",
+    "db:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "db:preview": "cf d1 migrations apply 98a49949-0b28-45d2-a754-92f53ace4712",
+    "db:live": "cf d1 migrations apply 7d3a2000-b47b-4818-a061-4bf2a51bca77",
+    "check": "npm run build && npm test && npm run test:worker",
     "prepare": "git config core.hooksPath .githooks",
     "deploy": "npm run check && cf deploy --prebuilt",
     "preview": "cf previews deploy"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.3",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "cf": "1.4.0",
+    "happy-dom": "21.0.4",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

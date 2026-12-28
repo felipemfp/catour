@@ -78,6 +78,9 @@
         pointer-events: auto;
         touch-action: manipulation;
       }
+      #hud:has(~ #finish:not([hidden])) {
+        visibility: hidden;
+      }
       button:focus-visible {
         outline: 3px solid #d8344f;
         outline-offset: 2px;
@@ -92,13 +95,104 @@
         color: #fff;
       }
       #finish {
-        display: grid;
-        gap: 0.25rem;
-        background: rgb(17 19 28 / 0.8);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: clamp(1rem, 6vw, 4rem);
+        padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
+        background: rgb(17 19 28 / 0.85);
         touch-action: manipulation;
       }
+      #scores {
+        display: grid;
+        gap: 0.25rem;
+        width: 14rem;
+        margin: 0.5rem auto 0;
+        padding: 0;
+        list-style: none;
+        font-size: 1.25rem;
+        font-variant-numeric: tabular-nums;
+      }
+      #scores li {
+        display: grid;
+        grid-template-columns: 1.5rem 1fr auto;
+        padding: 0 0.5rem;
+        border-radius: 0.5rem;
+        text-align: left;
+      }
+      #scores .mine {
+        background: #d8344f;
+      }
+      #initials {
+        display: none;
+      }
+      #finish:is([data-phase="entering"], [data-phase="saving"], [data-phase="failed"]) {
+        flex-direction: column;
+        gap: 0.5rem;
+        #finish-summary {
+          display: flex;
+          align-items: baseline;
+          gap: 1rem;
+        }
+        #finish-score {
+          font-size: 1.5rem;
+        }
+        #finish-runs,
+        #finish-hint,
+        #scores {
+          display: none;
+        }
+        #initials {
+          display: grid;
+          justify-items: center;
+          gap: 0.5rem;
+          margin-top: 0.25rem;
+        }
+      }
+      #initials-slots {
+        display: flex;
+        gap: 0.5rem;
+      }
+      #initials-slots span {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-bottom: 3px solid #fff;
+        font-size: 1.75rem;
+        line-height: 2.5rem;
+      }
+      #letters {
+        display: grid;
+        grid-template-columns: repeat(13, minmax(0, 1fr));
+        gap: 4px;
+        width: min(42rem, 100vw - 2rem);
+      }
+      #letters button {
+        min-width: 0;
+        min-height: 44px;
+        padding: 0;
+        border-radius: 0.5rem;
+        background: #39406a;
+      }
+      #letters[inert],
+      button:disabled {
+        opacity: 0.4;
+      }
+      #initials-actions {
+        display: flex;
+        gap: 0.75rem;
+      }
+      #initials-actions button {
+        min-width: 6.5rem;
+        min-height: 44px;
+        border: 2px solid #5b6178;
+      }
+      #initials-actions #initials-save {
+        border-color: #d8344f;
+        background: #d8344f;
+      }
       #finish-score {
-        font-size: 3rem;
+        font-size: clamp(2rem, 6vw, 3rem);
+        white-space: nowrap;
         font-variant-numeric: tabular-nums;
       }
       #rotate {
@@ -151,11 +245,26 @@
       <span id="run"></span>
       <button id="restart" type="button" aria-label="Restart the run">Restart</button>
     </div>
-    <div id="finish" role="status" hidden>
-      <div id="finish-score"></div>
-      <div><span id="finish-time"></span> · <span id="finish-catches"></span></div>
-      <div id="finish-runs"></div>
-      <div>Tap or press R to run again</div>
+    <div id="finish" hidden>
+      <div id="finish-summary">
+        <div id="finish-score"></div>
+        <div><span id="finish-time"></span> · <span id="finish-catches"></span></div>
+        <div id="finish-runs"></div>
+        <div id="finish-hint">Tap or press R to run again</div>
+      </div>
+      <div id="finish-board">
+        <div id="finish-message" role="status"></div>
+        <ol id="scores" aria-label="Top 5"></ol>
+        <div id="initials">
+          <div id="initials-slots" role="img"><span></span><span></span><span></span></div>
+          <div id="letters"></div>
+          <div id="initials-actions">
+            <button id="initials-skip" type="button">Skip</button>
+            <button id="initials-erase" type="button">Erase</button>
+            <button id="initials-save" type="button">Save</button>
+          </div>
+        </div>
+      </div>
     </div>
     <div id="rotate">Rotate your phone to play</div>
     <div id="start" hidden>

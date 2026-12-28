@@ -12,7 +12,7 @@ The plan answers the riskiest question first: **is the movement fun with plain b
 
 - **One Cloudflare Worker serves everything.** It serves the static game and answers `/api/*`, with `runWorkerFirst: ["/api/*"]`. One deploy, no cross-origin setup.
 - **Cloudflare's `cf` CLI and Vite plugin, not Wrangler.** `cloudflare.config.ts` describes the Worker, and `npm run dev` runs the game and the API together. The live address is `catour.felipemfp.dev`.
-- **Every pull request gets its own preview address.** Cloudflare builds each branch and posts the link on the pull request. Previews must never use the live leaderboard: once D1 exists, the config picks a separate database when `isPreview` is true.
+- **Every pull request gets its own preview address.** Cloudflare builds each branch and posts the link on the pull request. Previews must never use the live leaderboard: `databases.ts` gives them a separate database, and also gives it to any branch build that is not marked as a preview.
 - **Plain TypeScript and Canvas 2D, no game engine.** The game needs custom movement and a custom rig, and little else that an engine provides.
 - **The simulation is pure and runs at a fixed 120 steps per second.** It never reads the clock, the DOM or random numbers. The same moves give the same run on a 60 Hz phone and a 144 Hz monitor, and tests can replay a run without a browser.
 - **The simulation knows nothing about the cat's looks.** The renderer reads the state and draws a box, then later the cat. Art can change without changing how the game plays.
@@ -33,6 +33,7 @@ Checked on 2026-12-27 by installing these together and running the leaderboard S
 | cf | 1.4.0 |
 | @cloudflare/vite-plugin | 2.2.3 |
 | @cloudflare/vitest-plugin | 1.13.2 |
+| happy-dom | 21.0.4 |
 
 Node must be 22.19 or newer. Do not use `@cloudflare/vitest-pool-workers`: it is the old name of the Vitest plugin and is no longer updated.
 
@@ -156,6 +157,8 @@ One second is worth 100 points. Time stops counting after 120 seconds, so the no
 Valid input means: `runId` is a UUID, `initials` match `^[A-Z]{3}$`, `timeMs` is a whole number from `minTimeMs` to 600000, and `catches` is a whole number from 0 to `maxCatches`.
 
 The game creates `runId` once per run, so retrying after a lost connection cannot add the same run twice.
+
+The game cannot be restarted until the list has loaded and any top-5 run is saved or skipped; otherwise a quick restart would lose the run. Loading gives up after 3 seconds, saving after 8.
 
 ### Leaderboard storage
 
