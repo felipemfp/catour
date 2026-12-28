@@ -631,7 +631,7 @@ A friend who gets only the link understands the game, finishes the training and 
 **Acceptance criteria:**
 - [x] Effects and music have their own switches in the menu, and both are remembered
 - [x] The menus play a calm version of the chase tune
-- [ ] In Chrome on an iPhone the game fills the page, without grey strips
-- [ ] On a silenced iPhone the game is heard
+- [ ] In Chrome on an iPhone no light grey strips around the game
+- [x] On a silenced iPhone the game is heard (Felipe, 2026-12-28)
 
 **Files:** `src/audio/`, `src/ui/menu.ts`, `src/play.ts`, `index.html`

@@ -10,6 +10,7 @@ import { graybox } from "./levels/graybox";
 import { training } from "./levels/training";
 import { Scene } from "./render/scene";
 import { recall, remember } from "./storage";
+import { paintPastEdges } from "./ui/edges";
 import { FinishScreen } from "./ui/finish";
 import { FpsReadout } from "./ui/fps";
 import { Hud } from "./ui/hud";
@@ -20,6 +21,7 @@ const TRAINED = "catour.trained";
 /** How long the cat sits at the end of the training before the menu comes. */
 const TRAINED_MS = 1500;
 
+paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
 /** `?level=graybox` plays the old test level; `?box` shows the collision box; `?fps` measures the frames. */
