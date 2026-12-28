@@ -170,6 +170,11 @@ describe("next door", () => {
       expect(riding / good.states.filter((s) => s.x > x && s.x < to).length, `the ride from ${x}`).toBeGreaterThan(0.85);
     }
   });
+  it("nothing hangs where a vacuum waits or stops, which could trap the cat", () => {
+    for (const { x, w, to } of neighbour.vacuums!) for (const place of [x, to]) {
+      expect(neighbour.solids.filter((o) => o.x < place + w + 1 && o.x + o.w > place - 1)).toEqual([]);
+    }
+  });
   it("riding beats the best run on the floor by more than a second", () => {
     const onFoot = { ...neighbour, vacuums: [] };
     expect(replay(onFoot, search(onFoot, 0, 60)).seconds - good.seconds).toBeGreaterThan(1);
