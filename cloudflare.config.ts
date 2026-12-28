@@ -1,7 +1,10 @@
 import { bindings, defineConfig } from "cf/config";
+import { databaseFor } from "./databases.ts";
 import * as entrypoint from "./src/worker/index.ts" with { type: "cf-worker" };
 
-export default defineConfig(({ mode }) => ({
+declare const process: { env: Record<string, string | undefined> };
+
+export default defineConfig(({ mode, isPreview }) => ({
   worker: {
     name: "catour",
     entrypoint,
@@ -12,8 +15,6 @@ export default defineConfig(({ mode }) => ({
     workersDev: false,
     previewUrls: true,
     assets: { runWorkerFirst: ["/api/*"] },
-    // Task 22 connects the real databases. Until then deployed builds have none, so that no
-    // deploy creates one by itself, and the game says the leaderboard is unavailable.
-    env: mode === "production" ? {} : { DB: bindings.d1({ id: "00000000-0000-4000-8000-000000000000", name: "catour-local" }) },
+    env: { DB: bindings.d1(databaseFor({ mode, isPreview, branch: process.env.WORKERS_CI_BRANCH })) },
   },
 }));

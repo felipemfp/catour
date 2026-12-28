@@ -12,7 +12,7 @@ The plan answers the riskiest question first: **is the movement fun with plain b
 
 - **One Cloudflare Worker serves everything.** It serves the static game and answers `/api/*`, with `runWorkerFirst: ["/api/*"]`. One deploy, no cross-origin setup.
 - **Cloudflare's `cf` CLI and Vite plugin, not Wrangler.** `cloudflare.config.ts` describes the Worker, and `npm run dev` runs the game and the API together. The live address is `catour.felipemfp.dev`.
-- **Every pull request gets its own preview address.** Cloudflare builds each branch and posts the link on the pull request. Previews must never use the live leaderboard: once D1 exists, the config picks a separate database when `isPreview` is true.
+- **Every pull request gets its own preview address.** Cloudflare builds each branch and posts the link on the pull request. Previews must never use the live leaderboard: `databases.ts` gives them a separate database, and also gives it to any branch build that is not marked as a preview.
 - **Plain TypeScript and Canvas 2D, no game engine.** The game needs custom movement and a custom rig, and little else that an engine provides.
 - **The simulation is pure and runs at a fixed 120 steps per second.** It never reads the clock, the DOM or random numbers. The same moves give the same run on a 60 Hz phone and a 144 Hz monitor, and tests can replay a run without a browser.
 - **The simulation knows nothing about the cat's looks.** The renderer reads the state and draws a box, then later the cat. Art can change without changing how the game plays.

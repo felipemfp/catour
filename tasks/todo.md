@@ -516,18 +516,19 @@ Every task ends with a working game, passing checks and its own pull request.
 **Description:** Create one D1 database for the live game and one for previews, run the migration on both and deploy. Set the final limits for `apartment-1` in the level rules. **Felipe confirms before the database is created and before the deploy.**
 
 **Acceptance criteria:**
-- [ ] The scripted fast run and catch run from Tasks 15 and 16 are both within the final limits
+- [x] The scripted fast run and catch run from Tasks 15 and 16 are both within the final limits
 - [ ] A run submitted from a phone appears on a PC
-- [ ] The README explains deploying, migrating and deleting a bad score
+- [x] The README explains deploying, migrating and deleting a bad score
 
 **Verification:**
-- [ ] `npm run check` passes
+- [x] `npm run check` passes
 - [ ] Submit a real run on the public address, then remove it with the README command
 
 **Dependencies:** Task 21
 
 **Files likely touched:**
 - `cloudflare.config.ts`
+- `databases.ts`
 - `src/shared/levels.ts`
 - `tests/apartment.test.ts`
 - `README.md`
