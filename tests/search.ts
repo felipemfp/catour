@@ -38,11 +38,11 @@ function options(s: SimState, level: Level): Move[] {
 
 /**
  * Finds a good run by keeping the `width` most promising ones at every moment.
- * `perCatch` is how many metres of lead a catch is worth to this player.
+ * A sprint that is ready soon counts for a little. `perCatch` is how many metres of lead a catch is worth to this player.
  */
 export function search(level: Level, perCatch: number, width: number, from = initialState()): Recorded[] {
   const part = nearby(level);
-  const value = ({ s }: Node) => s.x + s.vx * 0.15 + perCatch * (s.dot.catches + 0.5 * (1 - s.dot.lead / FULL_LEAD));
+  const value = ({ s }: Node) => s.x + s.vx * 0.15 - s.pounceRest / 80 + perCatch * (s.dot.catches + 0.5 * (1 - s.dot.lead / FULL_LEAD));
   let beam: Node[] = [{ s: from, last: from.tick - HANDS, cue: null, parent: null }];
   for (;;) {
     const best = new Map<string, Node>();
@@ -55,7 +55,7 @@ export function search(level: Level, perCatch: number, width: number, from = ini
         const next: Node = move
           ? { s, last: node.s.tick, cue: { x: node.s.x, move, phase: node.s.phase, after: node.s.phaseTicks }, parent: node }
           : { s, last: node.last, cue: null, parent: node };
-        const key = [s.phase, Math.round(s.x * 2), Math.round(s.y * 2), Math.round(s.vx / 2), s.pounceRest >> 5, s.dot.catches, s.dot.lead >> 1].join();
+        const key = [s.phase, Math.round(s.x * 3), Math.round(s.y * 3), Math.round(s.vx / 2), s.pounceRest >> 4, perCatch && s.dot.catches, perCatch && s.dot.lead >> 1].join();
         const known = best.get(key);
         if (!known || value(next) > value(known)) best.set(key, next);
       }

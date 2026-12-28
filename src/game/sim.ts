@@ -276,11 +276,13 @@ function hitSide(s: SimState, solid: Solid, grounded: boolean, room: boolean, le
   s.vx = 0;
   if (s.phase === "squeeze" && room) enter(s, "scramble");
   if (s.phase === "twist" || s.phase === "stumble" || s.phase === "squeeze" || s.phase === "scramble") return;
-  if (grounded && "to" in solid && !overlapsSolid(s.x + REACH, solid.y + solid.h, CAT_HEIGHT, level.solids)) {
-    // A vacuum is low enough to step onto.
+  if ("to" in solid && !overlapsSolid(s.x + REACH, solid.y + solid.h, CAT_HEIGHT, level.solids)) {
+    // A vacuum is low enough to step onto, also out of a leap.
     s.x += REACH;
     s.y = solid.y + solid.h;
     s.vx = impact;
+    s.vy = 0;
+    if (s.phase === "air") enter(s, "run");
     return;
   }
   if (grounded) {

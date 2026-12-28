@@ -30,6 +30,8 @@ const WALLS: Record<string, string> = {
 const WALL_SPEED = 0.7;
 const CITY_SPEED = 0.08;
 const WINDOW_EVERY = 6.5;
+/** Higher up, the wall and its windows come again. */
+const STOREY = 6;
 
 export function drawBackground(ctx: CanvasRenderingContext2D, view: View, rooms: readonly Room[]): void {
   drawCity(ctx, view);
@@ -41,7 +43,18 @@ export function drawBackground(ctx: CanvasRenderingContext2D, view: View, rooms:
     const start = i === 0 ? 0 : Math.max(0, view.px(room.from));
     ctx.rect(start, 0, Math.min(view.width, view.px(Math.min(to, view.right + 1))) - start, view.pixels);
     ctx.clip();
-    drawWall(ctx, view, room);
+    const top = Math.floor(view.py(0) / view.scale / STOREY);
+    const bottom = Math.max(0, Math.floor((view.py(0) - view.pixels) / view.scale / STOREY));
+    for (let i = top; i >= bottom; i--) {
+      const py = (y: number) => view.py(y + i * STOREY);
+      const from = Math.max(0, Math.round(py(STOREY)));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, from, view.width, (i === bottom ? view.pixels : Math.min(view.pixels, Math.round(py(0)))) - from);
+      ctx.clip();
+      drawWall(ctx, { ...view, py }, room);
+      ctx.restore();
+    }
     ctx.restore();
   });
 }

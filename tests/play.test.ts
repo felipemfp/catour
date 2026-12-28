@@ -664,6 +664,25 @@ describe("choosing a level", () => {
     await finishRun();
     expect(asked).toEqual(["/api/levels/stairwell-1/scores"]);
   });
+  it("counts the runs of each level by itself", async () => {
+    click($("menu-main"));
+    await choose("Rooftops");
+    press("r");
+    expect(text("run")).toBe("Run 2");
+    press("p");
+    click($("menu-quit"));
+    click($("menu-main"));
+    await choose("Stairwell");
+    expect(text("run")).toBe("Run 1");
+  });
+  it("somebody new who opens the address of one level still gets the training first", async () => {
+    localStorage.clear();
+    await visit("?level=rooftops-1");
+    click($("menu-main"));
+    expect(playing()).toBe("training");
+    click($("skip"));
+    expect([playing(), scenes.at(-1)]).toEqual(["run", 0]);
+  });
   it("?level opens one level directly", async () => {
     await visit("?level=rooftops-1");
     click($("menu-main"));

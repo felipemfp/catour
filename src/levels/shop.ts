@@ -1,7 +1,7 @@
 import type { Level } from "../game/types";
 import { block, drape, low, plank, route } from "./blocks";
 
-const LENGTH = 410;
+const LENGTH = 420;
 
 /** Between the shelves of a corner shop. Slip and leap in quick turns. */
 export const shop: Level = {
@@ -55,6 +55,7 @@ export const shop: Level = {
     block(373, 3, 0.75),
     low(382, 1.4),
     low(396, 1.6),
+    block(406, 0.7, 0.45),
   ],
   dotRoute: route(LENGTH, [0, 0.15], [107, 2.95], [127, 0.15], [231, 2.95], [260, 0.15]),
 };

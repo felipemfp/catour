@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { initialState } from "../src/game/sim";
 import { apartment } from "../src/levels/apartment";
-import { drawSolid, type View } from "../src/render/apartment";
+import { drawBackground, drawSolid, type View } from "../src/render/apartment";
 import { LaserDot } from "../src/render/dot";
 import { Scene } from "../src/render/scene";
 
@@ -106,4 +106,18 @@ it("draws the vacuum where it is now, and the end of a level at the height of it
   const doors = rects.find((r) => Math.abs(r.w - 400) < 0.01 && Math.abs(r.x - 190) < 0.01);
   expect(doors?.bottom).toBeCloseTo(300); // 2 metres up
   vi.unstubAllGlobals();
+});
+
+it("the wall has windows at every height the cat climbs to", () => {
+  const frames = (up: number) => {
+    let count = 0;
+    const gradient = { addColorStop() {} };
+    const ctx = new Proxy({}, {
+      get: (_, key) => key === "strokeRect" ? (_x: number, top: number, _w: number, tall: number) => { if (top < 300 && top + tall > 0) count++; } : String(key).startsWith("create") ? () => gradient : () => {},
+      set: () => true,
+    }) as CanvasRenderingContext2D;
+    drawBackground(ctx, { px: (x) => x * 50, py: (y) => 300 - (y - up + 1) * 50, left: 0, right: 12, scale: 50, width: 600, pixels: 300 }, [{ name: "hallway", from: 0 }]);
+    return count;
+  };
+  for (let up = 0; up < 30; up++) expect(frames(up), `${up} metres up`).toBeGreaterThan(0);
 });

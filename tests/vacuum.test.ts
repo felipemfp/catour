@@ -51,6 +51,16 @@ describe("a robot vacuum", () => {
   it("is faster than running", () => {
     expect(at(ride(flat()), END).tick).toBeLessThan(at(ride({ ...flat(), vacuums: [] }), END).tick - 120);
   });
+  it("a leap that comes too late to land on it still gets the cat on", () => {
+    for (let from = HOME - 5; from < HOME - 0.5; from += 0.05) {
+      let s: SimState = { ...initialState(), x: from, vx: 6 };
+      s = step(s, ["leap"], flat());
+      while (s.x < HOME + 5) {
+        s = step(s, [], flat());
+        expect(s.phase, `leaping at ${from.toFixed(2)}`).not.toMatch(/wall|stumble/);
+      }
+    }
+  });
   it("stops at its end, where the cat runs on without a stumble", () => {
     const states = ride(flat());
     expect(stumbles(states)).toBe(0);

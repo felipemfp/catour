@@ -17,9 +17,10 @@ export const neighbour: Level = {
     // The first ride: one thing to leap, one to duck.
     bar(48),
     beam(64),
-    block(92, 3, 0.7),
-    low(103, 1.8),
-    block(112, 0.7, 0.45),
+    drape(94),
+    plank(94.8, 102, 2.8),
+    block(100, 0.7, 0.45),
+    plank(104.6, 111, 2.8),
     // The second ride.
     bar(140),
     beam(152),
@@ -52,6 +53,7 @@ export const neighbour: Level = {
   vacuums: [vacuum(28, 80), vacuum(124, 188), vacuum(247, 315), vacuum(350, 408)],
   dotRoute: route(
     LENGTH,
-    [0, 0.15], [40, 0.4], [82, 0.15], [130, 0.4], [190, 0.15], [202, 2.95], [222, 0.15], [252, 0.4], [317, 0.15], [355, 0.4], [410, 0.15],
+    // After the first ride it runs so high that only a leap reaches it.
+    [0, 0.15], [30, 0.4], [82, 0.15], [93, 2.95], [112, 0.15], [126, 1.5], [190, 0.15], [202, 2.95], [222, 0.15], [249, 1.5], [317, 0.15], [352, 1.5], [410, 0.15],
   ),
 };

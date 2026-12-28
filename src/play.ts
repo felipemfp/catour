@@ -46,7 +46,13 @@ let clock = new RunClock();
 let previous = initialState();
 let state = previous;
 let pending: Move[] = [];
-let run = 0;
+/** How many runs of each level there were on this visit. */
+const runs = new Map<Level, number>();
+const runNumber = () => runs.get(level) ?? 0;
+function countRun(): void {
+  runs.set(level, runNumber() + 1);
+  hud.showRun(runNumber());
+}
 let lastFrame = 0;
 let finishedAt = 0;
 
@@ -80,13 +86,13 @@ function begin(trains: boolean): void {
 
 function startRun(): void {
   begin(false);
-  hud.showRun(++run);
+  countRun();
 }
 
 function play(): void {
   if (trained && !only) return menu.openLevels(chosen);
   menu.leave();
-  if (only) startRun();
+  if (trained || only === graybox) startRun();
   else begin(true);
 }
 
@@ -101,7 +107,7 @@ function restart(): void {
   if (waiting() || finish.busy) return;
   menu.goFullscreen();
   begin(coach !== null);
-  if (!coach) hud.showRun(++run);
+  if (!coach) countRun();
 }
 
 function skipTraining(): void {
@@ -159,7 +165,7 @@ function advance(target: number): void {
       previous = state;
       finishedAt = performance.now();
       if (coach) markTrained();
-      else finish.show(state, run, level.id, choiceOf(level)?.name ?? "Test level");
+      else finish.show(state, runNumber(), level.id, choiceOf(level)?.name ?? "Test level");
     }
   }
 }
