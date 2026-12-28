@@ -13,20 +13,29 @@ export class Hud {
   private timer = find("timer");
   private catches = find("catches");
 
-  constructor(onRestart: () => void) {
-    const button = find<HTMLButtonElement>("restart");
+  constructor(onRestart: () => void, onMute: () => void, onMuteKey: () => void) {
+    this.connect("restart", "KeyR", onRestart);
+    this.connect("mute", "KeyM", onMute, onMuteKey);
+  }
+
+  private connect(id: string, code: string, onClick: () => void, onKey = onClick): void {
+    const button = find<HTMLButtonElement>(id);
     button.addEventListener("click", () => {
       button.blur(); // so that a later key press does not press it again
-      onRestart();
+      onClick();
     });
     window.addEventListener("keydown", (event) => {
-      if (event.code === "KeyR" && !event.repeat && !event.ctrlKey && !event.metaKey) onRestart();
+      if (event.code === code && !event.repeat && !event.ctrlKey && !event.metaKey) onKey();
     });
   }
 
   update({ tick, dot }: SimState): void {
     this.timer.textContent = formatTime(tick);
     this.catches.textContent = String(dot.catches);
+  }
+
+  showMuted(muted: boolean): void {
+    find("mute").setAttribute("aria-pressed", String(muted));
   }
 
   showRun(run: number): void {

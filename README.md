@@ -13,7 +13,7 @@ Right now a cat chases a laser dot through one apartment at 3 a.m. The run is sc
 | Pounce: sprint on the ground, then leap for a longer jump | swipe right | D |
 | Claw: brake, or cling to a purple wall | swipe left | A |
 
-Press R or the Restart button to start over. Phones play in landscape.
+Press R or the Restart button to start over, and M or the speaker button to mute. Phones play in landscape.
 
 ## Develop
 

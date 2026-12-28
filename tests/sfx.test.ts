@@ -1,0 +1,266 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Sounds, soundsFor, type Sound } from "../src/audio/sfx";
+import { playVoices } from "../src/audio/synth";
+import type { Level, SimState } from "../src/game/types";
+import { apartment } from "../src/levels/apartment";
+import { level, play } from "./helpers";
+import { playLevel } from "./player";
+
+const heard = (states: SimState[]): Sound[] => states.slice(1).flatMap((s, i) => soundsFor(states[i]!, s));
+const box = (x: number, w: number, h: number) => ({ x, y: 0, w, h });
+
+describe("which sounds a run makes", () => {
+  it("running makes none until the finish", () => {
+    expect(heard(play(level(10)).states)).toEqual(["finish"]);
+  });
+  it("slipping, sprinting and braking make none", () => {
+    const cues = [{ x: 3, move: "slip" as const }, { x: 9, move: "claw" as const }, { x: 14, move: "pounce" as const }];
+    expect(heard(play(level(30), cues).states)).toEqual(["finish"]);
+  });
+  it("a leap and its landing", () => {
+    expect(heard(play(level(20), [{ x: 3, move: "leap" }]).states)).toEqual(["leap", "land", "finish"]);
+  });
+  it("a leap out of a sprint", () => {
+    const cues = [{ x: 3, move: "pounce" as const }, { x: 4, move: "leap" as const, phase: "pounce" as const }];
+    expect(heard(play(level(30), cues).states)).toEqual(["leap", "land", "finish"]);
+  });
+  it("a leap just past an edge", () => {
+    const { states } = play(level(30, box(10, 4, 0.6)), [{ x: 8, move: "leap" }, { x: 14.1, move: "leap", phase: "air" }]);
+    expect(heard(states)).toEqual(["leap", "land", "leap", "land", "finish"]);
+  });
+  it("dropping early lands once, without a second leap", () => {
+    const { states } = play(level(30), [{ x: 3, move: "leap" }, { x: 4, move: "slip", phase: "air" }]);
+    expect(heard(states)).toEqual(["leap", "land", "finish"]);
+  });
+  it("a kick off a wall is a leap", () => {
+    const { states } = play(level(30, box(12, 3, 2.2)), [{ x: 9.8, move: "leap" }, { x: 10, move: "leap", phase: "wall" }]);
+    expect(heard(states).slice(0, 2)).toEqual(["leap", "leap"]);
+  });
+  it("running into something stumbles once, without a landing", () => {
+    const sounds = heard(play(level(20, box(8, 1, 0.5))).states);
+    expect(sounds.filter((s) => s === "stumble")).toHaveLength(1);
+    expect(sounds).not.toContain("leap");
+  });
+  it("falling off a wall ends in a stumble instead of a landing", () => {
+    const { states } = play(level(30, box(12, 3, 2.2)), [{ x: 9.8, move: "leap" }]);
+    expect(heard(states).slice(0, 2)).toEqual(["leap", "stumble"]);
+  });
+  it("leaping over the finish line does not land", () => {
+    expect(heard(play(level(6), [{ x: 4, move: "leap" }]).states)).toEqual(["leap", "finish"]);
+  });
+  it("every catch, and no more", () => {
+    const { states, end, stumbles } = playLevel(apartment as Level, { chases: true });
+    const sounds = heard(states);
+    const count = (sound: Sound) => sounds.filter((s) => s === sound).length;
+    expect(end.dot.catches).toBeGreaterThan(5);
+    expect([count("catch"), count("stumble"), count("finish")]).toEqual([end.dot.catches, stumbles, 1]);
+  });
+});
+
+/** As much of a browser's audio as the game uses. */
+class FakeContext {
+  static made: FakeContext[] = [];
+  static allowed = true;
+  state: string = "suspended";
+  currentTime = 0;
+  sampleRate = 8000;
+  destination = {};
+  started = 0;
+  stops: number[] = [];
+  filters: { type: string; frequency: ReturnType<typeof param> }[] = [];
+  gains: { gain: ReturnType<typeof param>; to: unknown }[] = [];
+  constructor() { FakeContext.made.push(this); }
+  async resume() {
+    if (!FakeContext.allowed) throw new Error("not allowed");
+    this.state = "running";
+  }
+  createGain() { const g = { gain: param(), to: null as unknown, connect: (to: unknown) => (g.to = to) }; this.gains.push(g); return g; }
+  createOscillator() { return { ...this.source(), type: "", frequency: param() }; }
+  createBufferSource() { return { ...this.source(), buffer: null }; }
+  createBiquadFilter() { const f = { type: "", frequency: param(), connect: (to: unknown) => to }; this.filters.push(f); return f; }
+  createBuffer(_: number, length: number) { return { getChannelData: () => new Float32Array(length) }; }
+  private source() { return { connect: (to: unknown) => to, start: () => { this.started++; }, stop: (at: number) => void this.stops.push(at) }; }
+}
+/** Remembers its changes, and takes the value of the last one. */
+const param = () => {
+  const changes: { value: number; at: number }[] = [];
+  const change = (value: number, at: number) => { changes.push({ value, at }); self.value = value; };
+  const self = { value: 1, changes, setValueAtTime: change, linearRampToValueAtTime: change, exponentialRampToValueAtTime: change };
+  return self;
+};
+
+describe("playing them", () => {
+  let page: EventTarget;
+  let stored: Map<string, string>;
+  const storage = { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) };
+  const context = () => FakeContext.made[0]!;
+  const act = async (type: string) => { page.dispatchEvent(new Event(type)); await Promise.resolve(); };
+  /** The volume everything passes through. */
+  const volume = () => context().gains[0]!.gain.value;
+
+  beforeEach(() => {
+    page = new EventTarget();
+    stored = new Map();
+    FakeContext.made = [];
+    FakeContext.allowed = true;
+    vi.stubGlobal("AudioContext", FakeContext);
+    vi.stubGlobal("localStorage", storage);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("nothing is created or played before the player does something", () => {
+    new Sounds(page).play("leap");
+    expect(FakeContext.made).toHaveLength(0);
+  });
+  // Touch: the browser accepts the end of a touch, not its start. Mouse and keyboard: the start.
+  it.each(["pointerdown", "pointerup", "touchend", "keydown", "click"])("%s starts the sound", async (type) => {
+    const sounds = new Sounds(page);
+    await act(type);
+    sounds.play("leap");
+    expect(context().started).toBeGreaterThan(0);
+  });
+  it("uses one audio context, and wakes it again after a phone call", async () => {
+    const sounds = new Sounds(page);
+    await act("pointerup");
+    context().state = "interrupted";
+    sounds.play("leap");
+    expect(context().started).toBe(0);
+    await act("pointerup");
+    sounds.play("leap");
+    expect([FakeContext.made.length, context().started > 0]).toEqual([1, true]);
+  });
+  it("sounds missed while the browser refuses are dropped, not saved up", async () => {
+    FakeContext.allowed = false;
+    const sounds = new Sounds(page);
+    await act("pointerdown");
+    sounds.play("finish");
+    FakeContext.allowed = true;
+    await act("pointerup");
+    expect(context().started).toBe(0);
+  });
+  it.each<Sound>(["leap", "land", "stumble", "catch", "finish"])("%s starts at once, without clicks or distortion", async (sound) => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const before = context().gains.length;
+    context().currentTime = 5;
+    sounds.play(sound);
+    const voices = context().gains.slice(before).map((g) => g.gain.changes);
+    expect(Math.min(...voices.map((v) => v[0]!.at))).toBe(5);
+    for (const [start, top, end] of voices) {
+      expect(start!.value).toBe(0);
+      expect(top!.at - start!.at).toBeGreaterThanOrEqual(0.003);
+      expect(end!.value).toBeLessThan(0.001);
+    }
+    const loudest = voices.reduce((sum, v) => sum + v[1]!.value, 0) * volume();
+    expect(loudest).toBeGreaterThan(0.3); // well above any note of the music
+    expect(context().stops).toEqual(voices.map((v) => v.at(-1)!.at)); // neither cut short nor left running
+    expect(loudest).toBeLessThan(1);
+  });
+  it("muting fades within a moment instead of cutting off with a click", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    context().currentTime = 5;
+    sounds.toggleMute();
+    const { at, value } = context().gains[0]!.gain.changes.at(-1)!;
+    expect(value).toBe(0);
+    expect(at).toBeGreaterThan(5.003);
+    expect(at).toBeLessThan(5.05);
+  });
+  it("mute silences what is already ringing, and is remembered", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    expect(volume()).toBeGreaterThan(0);
+    sounds.toggleMute();
+    expect([sounds.muted, volume()]).toEqual([true, 0]);
+    sounds.play("finish"); // must not be heard halfway when the sound comes back
+    expect(context().started).toBe(0);
+
+    FakeContext.made = [];
+    page = new EventTarget();
+    const later = new Sounds(page);
+    expect(later.muted).toBe(true);
+    await act("keydown");
+    expect(volume()).toBe(0);
+    later.toggleMute();
+    expect([later.muted, volume() > 0, new Sounds(page).muted]).toEqual([false, true, false]);
+  });
+  it("music is audible, leaves room for the effects, is on time, and passes the mute", async () => {
+    const sounds = new Sounds(page);
+    await act("keydown");
+    const [master, music, ...none] = context().gains;
+    expect(none).toHaveLength(0);
+    expect([music!.to, master!.to]).toEqual([master, context().destination]);
+    const steps = new Map<number, number>();
+    for (let now = 0; now < 40; now += 0.016) { // more than the whole song
+      context().currentTime = now;
+      const before = context().gains.length;
+      sounds.keepMusicUp();
+      for (const { gain, to } of context().gains.slice(before)) {
+        expect(to).toBe(music);
+        const [start, top] = gain.changes;
+        expect(start!.at).toBeGreaterThanOrEqual(now);
+        steps.set(start!.at, (steps.get(start!.at) ?? 0) + top!.value * music!.gain.value * master!.gain.value);
+      }
+    }
+    expect(steps.size).toBeGreaterThan(100); // steps, not everything at the start of a frame
+    const loudest = Math.max(...steps.values());
+    expect(loudest).toBeGreaterThan(0.2);
+    expect(loudest).toBeLessThan(0.75); // if every wave peaked together, which they do not
+    const beats = [...steps.keys()].slice(1).map((at, i) => at - [...steps.keys()][i]!);
+    for (const beat of beats) expect(beat).toBeCloseTo(beats[0]!, 6);
+  });
+  it("music starts with the first tap, and is silent while muted", async () => {
+    const sounds = new Sounds(page);
+    sounds.keepMusicUp();
+    expect(FakeContext.made).toHaveLength(0);
+    await act("keydown");
+    sounds.keepMusicUp();
+    const started = context().started;
+    expect(started).toBeGreaterThan(0);
+    sounds.toggleMute();
+    context().currentTime = 1;
+    sounds.keepMusicUp();
+    expect(context().started).toBe(started);
+    sounds.toggleMute();
+    sounds.keepMusicUp();
+    expect(context().started).toBeGreaterThan(started);
+  });
+  it("works without storage", async () => {
+    const refuse = () => { throw new Error("blocked"); };
+    vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse });
+    const sounds = new Sounds(page);
+    sounds.toggleMute();
+    expect(sounds.muted).toBe(true);
+  });
+  it("a browser without audio, or out of audio, plays the game in silence", async () => {
+    vi.stubGlobal("AudioContext", undefined);
+    const sounds = new Sounds(page);
+    await act("keydown");
+    sounds.play("leap");
+    vi.stubGlobal("AudioContext", class { constructor() { throw new Error("too many"); } });
+    await act("keydown");
+    sounds.play("leap");
+    sounds.toggleMute();
+    expect(sounds.muted).toBe(true);
+  });
+});
+
+it("a held note keeps its strength until just before its end; others fade from the start", async () => {
+  const shape = (hold: boolean) => {
+    const context = new FakeContext();
+    playVoices(context as unknown as AudioContext, {} as AudioNode, [{ wave: "sawtooth", from: 440, to: 440, length: 1, loud: 0.2, hold }], 3);
+    return context.gains[0]!.gain.changes;
+  };
+  expect(shape(true).filter((c) => c.value === 0.2 && c.at > 3.8 && c.at < 3.97)).toHaveLength(1);
+  expect(shape(false).filter((c) => c.value === 0.2 && c.at > 3.1)).toHaveLength(0);
+  for (const changes of [shape(true), shape(false)]) expect(changes.at(-1)).toEqual({ value: 0.0001, at: 4 });
+});
+
+it("a dull tone goes through a filter, a plain one does not", () => {
+  const cutoffs = (dull?: number) => {
+    const context = new FakeContext();
+    playVoices(context as unknown as AudioContext, {} as AudioNode, [{ wave: "sawtooth", from: 440, to: 440, length: 1, loud: 0.2, dull }], 0);
+    return context.filters.map((f) => [f.type, f.frequency.value]);
+  };
+  expect([cutoffs(900), cutoffs()]).toEqual([[["lowpass", 900]], []]);
+});

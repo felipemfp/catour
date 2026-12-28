@@ -522,7 +522,7 @@ Every task ends with a working game, passing checks and its own pull request.
 
 **Verification:**
 - [x] `npm run check` passes
-- [ ] Submit a real run on the public address, then remove it with the README command
+- [x] Submit a real run on the public address, then remove it with the README command
 
 **Dependencies:** Task 21
 
@@ -537,29 +537,31 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Checkpoint: Leaderboard
 
-- [ ] `npm run check` passes
+- [x] `npm run check` passes
 - [ ] Two people on different devices can see each other's runs
-- [ ] A run outside the top 5 is not stored
+- [x] A run outside the top 5 is not stored
 
 ## Phase 5: Sound and polish
 
 ### Task 23: Add sound
 
-**Description:** Generate short sounds in code for leaping, landing, stumbling, catching the dot and finishing. Add a mute button.
+**Description:** Generate short sounds in code for leaping, landing, stumbling, catching the dot and finishing. Add background music and a mute button for both.
 
 **Acceptance criteria:**
-- [ ] Each of the five events plays its sound once
+- [x] Each of the five events plays its sound once
 - [ ] Sound starts after the first tap or key press on a real iPhone and a real Android phone
-- [ ] Mute works at once and is remembered after a reload
+- [x] Mute works at once and is remembered after a reload
 
 **Verification:**
-- [ ] `npm test` passes for matching events to sounds, written first
+- [x] `npm test` passes for matching events to sounds, written first
 - [ ] Play one run with sound on each phone
 
 **Dependencies:** Task 17
 
 **Files likely touched:**
 - `src/audio/sfx.ts`
+- `src/audio/synth.ts`
+- `src/audio/music.ts`
 - `src/ui/hud.ts`
 - `src/main.ts`
 - `tests/sfx.test.ts`

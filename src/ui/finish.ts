@@ -1,6 +1,7 @@
 import type { SimState } from "../game/types";
 import { fetchScores, newRunId, submitRun } from "../net/leaderboard";
 import { score } from "../shared/score";
+import { recall, remember } from "../storage";
 import { formatTime, timeMs } from "./hud";
 import { Initials } from "./initials";
 import { Results } from "./results";
@@ -20,23 +21,6 @@ export function summary({ tick, dot }: SimState, run: number) {
     catches: count(dot.catches, "catch", "catches"),
     runs: `${count(run, "run", "runs")} this session`,
   };
-}
-
-/** Storage can be blocked, for example in private browsing. The suggestion is then just missing. */
-function lastInitials(): string {
-  try {
-    return localStorage.getItem(LAST_INITIALS) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function rememberInitials(value: string): void {
-  try {
-    localStorage.setItem(LAST_INITIALS, value);
-  } catch {
-    // Nothing to do: the player types them again next time.
-  }
 }
 
 export class FinishScreen {
@@ -80,6 +64,11 @@ export class FinishScreen {
     return this.results.busy || (!this.root.hidden && this.tooSoon());
   }
 
+  /** While true, letter keys belong to the initials. */
+  get typing(): boolean {
+    return !this.root.hidden && this.results.view.phase === "entering";
+  }
+
   show(state: SimState, run: number): void {
     const { points, time, catches, runs } = summary(state, run);
     find("finish-score").textContent = points;
@@ -87,7 +76,7 @@ export class FinishScreen {
     find("finish-catches").textContent = catches;
     find("finish-runs").textContent = runs;
     this.root.hidden = false;
-    this.initials = new Initials(lastInitials());
+    this.initials = new Initials(recall(LAST_INITIALS) ?? "");
     this.changedAt = performance.now();
     const ms = timeMs(state.tick);
     void this.results.start({
@@ -125,7 +114,7 @@ export class FinishScreen {
 
   private save(): void {
     if (!this.initials.complete) return;
-    rememberInitials(this.initials.value);
+    remember(LAST_INITIALS, this.initials.value);
     void this.results.save(this.initials.value);
   }
 

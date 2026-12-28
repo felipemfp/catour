@@ -185,3 +185,82 @@ it("letters typed during the next run do not reach the finish screen", async () 
   press("z", "Enter");
   expect([$("finish").hidden, sent.length]).toEqual([true, 0]);
 });
+
+describe("sound", () => {
+  const muted = () => $("mute").getAttribute("aria-pressed");
+  beforeEach(() => wait(500));
+
+  it("the run plays its sounds as they happen, and the finish once", async () => {
+    const { Sounds } = await import("../src/audio/sfx"); // the copy this page uses
+    const heard = vi.spyOn(Sounds.prototype, "play");
+    press("Escape");
+    await wait(500);
+    press("r");
+    await wait(500);
+    press("w");
+    await wait(50);
+    expect(heard.mock.calls).toEqual([["leap"]]);
+    await wait(1000);
+    expect(heard.mock.calls).toEqual([["leap"], ["land"]]);
+    await finishRun();
+    expect(heard.mock.calls.filter(([sound]) => sound === "finish")).toHaveLength(1);
+  });
+  it("music plays through the finish screen and stops while the game is paused", async () => {
+    const { Sounds } = await import("../src/audio/sfx");
+    const music = vi.spyOn(Sounds.prototype, "keepMusicUp");
+    await wait(100);
+    expect(music).toHaveBeenCalled();
+    $("start").hidden = false;
+    await wait(50);
+    music.mockClear();
+    await wait(200);
+    expect(music).not.toHaveBeenCalled();
+    $("start").hidden = true;
+    await wait(100);
+    expect(music).toHaveBeenCalled();
+  });
+  it("M mutes, except while it is a letter for the initials", async () => {
+    press("m");
+    expect([slots(), muted()]).toEqual(["M", "false"]);
+    press("Escape");
+    await wait(500);
+    press("m");
+    expect(muted()).toBe("true");
+    press("m");
+    expect(muted()).toBe("false");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "m", code: "KeyM", repeat: true }));
+    expect(muted()).toBe("false");
+  });
+  it("M mutes on the finish screen whenever it is not a letter", async () => {
+    let fail = () => {};
+    save = () => new Promise((_, reject) => (fail = () => reject(new TypeError("offline"))));
+    press("c", "a", "t", "Enter", "m");
+    expect([phase(), muted()]).toEqual(["saving", "true"]);
+    fail();
+    await wait(0);
+    press("m");
+    expect([phase(), muted(), slots()]).toEqual(["failed", "false", "CAT"]);
+  });
+  it("the button works on the finish screen, and Enter still saves afterwards", async () => {
+    press("c", "a", "t");
+    click($("mute"));
+    expect([muted(), phase(), slots()]).toEqual(["true", "entering", "CAT"]);
+    press("Enter");
+    await wait(0);
+    expect([muted(), sent.length]).toEqual(["true", 1]);
+  });
+  it("the button shows after a reload that the sound is off", async () => {
+    localStorage.setItem("catour.muted", "1");
+    vi.resetModules();
+    await import("../src/play");
+    expect(muted()).toBe("true");
+  });
+  it("the button mutes without restarting, and later keys do not press it again", async () => {
+    press("Escape");
+    await wait(500);
+    press("r");
+    click($("mute"));
+    press("Enter");
+    expect([muted(), text("run")]).toEqual(["true", "Run 2"]);
+  });
+});
