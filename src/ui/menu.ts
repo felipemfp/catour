@@ -1,0 +1,159 @@
+import type { Move } from "../game/types";
+import { recall, remember } from "../storage";
+import { control, MOVES, usesTouch } from "./moves";
+
+const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+interface Device {
+  touch: boolean;
+  canFullscreen: boolean;
+  iPhone: boolean;
+  /** Opened from the home screen. */
+  installed: boolean;
+}
+
+/** What the menu offers on this device. iPhones allow full screen only from the home screen. */
+export function screenOptions({ touch, canFullscreen, iPhone, installed }: Device) {
+  return {
+    fullscreen: touch && canFullscreen && !installed,
+    homeScreenHint: iPhone && !canFullscreen && !installed,
+  };
+}
+
+const NO_FULLSCREEN = "catour.no-fullscreen";
+
+async function goFullscreen(): Promise<void> {
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    // Not in TypeScript's types, and missing in Safari and Firefox.
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
+    await orientation.lock?.("landscape");
+  } catch {
+    // Refused: the game still works in the page, with the "rotate your phone" screen if needed.
+  }
+}
+
+export type MenuMode = "start" | "pause" | "trained";
+const WORDS: Record<MenuMode, { title: string; text: string; main: string }> = {
+  start: { title: "Catour", text: "Three in the morning. One cat. One red dot.", main: "Play" },
+  pause: { title: "Paused", text: "", main: "Resume" },
+  trained: { title: "Well done!", text: "That is all a cat needs to know.", main: "Play" },
+};
+
+interface Actions {
+  play(): void;
+  resume(): void;
+  restart(): void;
+  train(): void;
+  quit(): void;
+  mute(): void;
+}
+
+/** The start and pause menu. The game waits while it is open. */
+export class Menu {
+  private root = find<HTMLDialogElement>("menu");
+  private mode: MenuMode = "start";
+  /** Whether the dialog should be open. The browser may close it on its own. */
+  private expected = false;
+  private options = screenOptions({
+    touch: usesTouch(),
+    canFullscreen: document.fullscreenEnabled === true,
+    iPhone: /iPhone|iPod/.test(navigator.userAgent),
+    installed: matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches,
+  });
+  private wantsFullscreen = recall(NO_FULLSCREEN) === null;
+
+  constructor(actions: Actions) {
+    const leave = (action: () => void) => () => {
+      this.close();
+      if (this.options.fullscreen && this.wantsFullscreen && !document.fullscreenElement) void goFullscreen();
+      action();
+    };
+    const main = leave(() => (this.mode === "pause" ? actions.resume() : actions.play()));
+    find("menu-main").addEventListener("click", main);
+    find("menu-restart").addEventListener("click", leave(actions.restart));
+    find("menu-train").addEventListener("click", leave(actions.train));
+    find("menu-quit").addEventListener("click", actions.quit);
+    find("menu-mute").addEventListener("click", actions.mute);
+    const full = find("menu-full");
+    full.hidden = !this.options.fullscreen;
+    full.addEventListener("click", () => {
+      this.wantsFullscreen = !this.wantsFullscreen;
+      remember(NO_FULLSCREEN, "1", !this.wantsFullscreen);
+      if (!this.wantsFullscreen && document.fullscreenElement) void document.exitFullscreen();
+      this.showFullscreen();
+    });
+    this.showFullscreen();
+    // For phones that are set to never rotate: full screen can turn the page by itself.
+    const turn = find("menu-turn");
+    turn.hidden = !this.options.fullscreen;
+    turn.addEventListener("click", () => void goFullscreen());
+    find("menu-home").hidden = !this.options.homeScreenHint;
+    for (const [move, { name, does }] of Object.entries(MOVES)) {
+      const line = document.createElement("li");
+      const what = document.createElement("span");
+      const why = document.createElement("small");
+      why.textContent = does;
+      what.append(`${name} `, why);
+      line.append(control(move as Move, usesTouch()), what);
+      find("menu-moves").append(line);
+    }
+
+    // Escape, or the back gesture on Android. There is nothing behind the start menu to go back to.
+    this.root.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      if (this.mode === "pause") main();
+    });
+    // Some browsers close a dialog at the second Escape, whatever the page says.
+    this.root.addEventListener("close", () => {
+      if (this.expected) this.root.showModal();
+    });
+    this.root.addEventListener("keydown", (event) => this.moveFocus(event));
+  }
+
+  get isOpen(): boolean {
+    return this.expected;
+  }
+
+  get isPause(): boolean {
+    return this.expected && this.mode === "pause";
+  }
+
+  open(mode: MenuMode): void {
+    this.mode = this.root.dataset.mode = mode;
+    const { title, text, main } = WORDS[mode];
+    find("menu-title").textContent = title;
+    find("menu-text").textContent = text;
+    find("menu-main").textContent = main;
+    if (!this.expected) this.root.showModal();
+    this.expected = true;
+    find("menu-main").focus();
+  }
+
+  close(): void {
+    this.expected = false;
+    this.root.close();
+    // Or Enter, on the finish screen, could press a button that has the focus but is out of sight.
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  showMuted(muted: boolean): void {
+    find("menu-mute").textContent = muted ? "Sound: off" : "Sound: on";
+  }
+
+  private showFullscreen(): void {
+    find("menu-full").textContent = this.wantsFullscreen ? "Full screen: on" : "Full screen: off";
+  }
+
+  /** The arrows walk through the buttons, as in any game menu. */
+  private moveFocus(event: KeyboardEvent): void {
+    // Holding Escape opens the menu; its repeats must not close it again.
+    if (event.key === "Escape" && event.repeat) event.preventDefault();
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const buttons = [...this.root.querySelectorAll("button")].filter((b) => getComputedStyle(b).display !== "none");
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    buttons[(at + by + buttons.length) % buttons.length]?.focus();
+  }
+}

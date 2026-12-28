@@ -62,6 +62,7 @@ beforeEach(async () => {
   history.replaceState(null, "", "?level=graybox"); // shorter than the apartment
   vi.resetModules();
   await import("../src/play");
+  click($("menu-main"));
   await finishRun();
 });
 afterEach(() => {
@@ -210,12 +211,15 @@ describe("sound", () => {
     const music = vi.spyOn(Sounds.prototype, "keepMusicUp");
     await wait(100);
     expect(music).toHaveBeenCalled();
-    $("start").hidden = false;
+    press("Escape");
+    await wait(500);
+    press("r");
+    press("p");
     await wait(50);
     music.mockClear();
     await wait(200);
     expect(music).not.toHaveBeenCalled();
-    $("start").hidden = true;
+    press("p");
     await wait(100);
     expect(music).toHaveBeenCalled();
   });
@@ -274,7 +278,9 @@ describe("?fps", () => {
     for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
     vi.resetModules();
     $("finish").hidden = true;
+    ($("menu") as unknown as HTMLDialogElement).close();
     await import("../src/play");
+    click($("menu-main"));
     await finishRun();
     const frames = () => Number(/(\d+) frames/.exec(readout()!.textContent!)![1]);
     const first = frames();
@@ -288,9 +294,9 @@ describe("?fps", () => {
     press("r");
     await wait(1000);
     expect(frames()).toBeLessThan(100);
-    $("start").hidden = false; // pauses the game
+    press("p");
     await wait(5000);
-    $("start").hidden = true;
+    press("p");
     await wait(1000);
     expect(readout()!.textContent).toContain("slowest 16 ms");
 
@@ -311,10 +317,210 @@ describe("?fps", () => {
 it("the counter follows the catches, back to zero for a new run", async () => {
   const { Hud } = await import("../src/ui/hud");
   const { initialState } = await import("../src/game/sim");
-  const hud = new Hud(() => {}, () => {}, () => {});
+  const hud = new Hud({ onRestart() {}, onMute() {}, onMuteKey() {}, onPause() {}, onSkip() {} });
   const shown = (catches: number) => {
     hud.update({ ...initialState(), dot: { lead: 5, catches } });
     return text("catches");
   };
   expect([shown(1), shown(1), shown(2), shown(0)]).toEqual(["1", "1", "2", "0"]);
+});
+
+/** Loads the page again, as a new visit. */
+async function visit(address: string): Promise<void> {
+  for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
+  document.body.innerHTML = page.slice(page.indexOf("<body>") + 6, page.indexOf("<script type=\"module\" src=\"/src/main.ts\"></script>\n  </body>"));
+  history.replaceState(null, "", address);
+  vi.resetModules();
+  await import("../src/play");
+}
+const menu = () => {
+  const dialog = $("menu") as unknown as HTMLDialogElement;
+  return dialog.open ? dialog.dataset.mode : null;
+};
+const playing = () => document.body.dataset.playing;
+
+describe("the menu", () => {
+  beforeEach(() => visit("?level=graybox"));
+
+  it("waits at the start, with the focus on Play and every move listed", async () => {
+    await wait(3000);
+    expect([menu(), text("timer"), text("menu-main"), document.activeElement?.id]).toEqual(["start", "", "Play", "menu-main"]);
+    expect([...$("menu-moves").children].map((li) => li.textContent!.slice(0, 6))).toEqual(["W or ↑", "S or ↓", "D or →", "A or ←"]);
+    press("p", "r", "Escape");
+    expect([menu(), text("run")]).toEqual(["start", ""]);
+  });
+  it.each(["p", "Escape", "button"])("pausing with %s stops the clock, and Resume goes on from there", async (how) => {
+    click($("menu-main"));
+    await wait(2000);
+    if (how === "button") click($("pause"));
+    else press(how);
+    const before = text("timer");
+    await wait(10_000);
+    expect([menu(), text("timer"), text("menu-main"), document.activeElement?.id]).toEqual(["pause", before, "Resume", "menu-main"]);
+    press("Enter");
+    await wait(100);
+    expect([menu(), text("run")]).toEqual([null, "Run 1"]);
+    expect(Number(text("timer")) - Number(before)).toBeLessThan(0.12);
+  });
+  it("a move pressed in the pause menu does not reach the cat", async () => {
+    const { Sounds } = await import("../src/audio/sfx");
+    const heard = vi.spyOn(Sounds.prototype, "play");
+    click($("menu-main"));
+    await wait(200);
+    press("p", "w", "ArrowUp", "p");
+    await wait(200);
+    expect(heard).not.toHaveBeenCalled();
+    press("ArrowUp");
+    await wait(50);
+    expect(heard.mock.calls).toEqual([["leap"]]);
+  });
+  it("Restart and R start over, and Main menu goes back", async () => {
+    click($("menu-main"));
+    await wait(2000);
+    press("p");
+    click($("menu-restart"));
+    await wait(100);
+    expect([menu(), text("run"), Number(text("timer")) < 0.2]).toEqual([null, "Run 2", true]);
+    press("p", "r");
+    expect([menu(), text("run")]).toEqual([null, "Run 3"]);
+    press("p");
+    click($("menu-quit"));
+    expect(menu()).toBe("start");
+  });
+  it("hiding the page pauses the run", async () => {
+    click($("menu-main"));
+    await wait(500);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    hidden.mockReturnValue(false);
+    expect(menu()).toBe("pause");
+  });
+  it.each([
+    ["turning the phone upright", "(orientation: portrait) and (pointer: coarse)"],
+    ["leaving full screen", null],
+  ])("%s pauses the run", async (_, query) => {
+    const list = Object.assign(new EventTarget(), { matches: false });
+    const real = window.matchMedia.bind(window);
+    vi.spyOn(window, "matchMedia").mockImplementation((asked) => (asked === query ? (list as MediaQueryList) : real(asked)));
+    await visit("?level=graybox");
+    click($("menu-main"));
+    await wait(500);
+    list.matches = true;
+    if (query) list.dispatchEvent(new Event("change"));
+    else document.dispatchEvent(new Event("fullscreenchange"));
+    expect(menu()).toBe("pause");
+  });
+  /** What a browser sends for Escape or the back gesture while a dialog is open. */
+  const back = () => $("menu").dispatchEvent(new Event("cancel", { cancelable: true }));
+  it("the back gesture resumes a paused run, but does not close the start menu", async () => {
+    expect([back(), menu()]).toEqual([false, "start"]);
+    ($("menu") as unknown as HTMLDialogElement).close(); // some browsers insist
+    await wait(0);
+    expect(menu()).toBe("start");
+    click($("menu-main"));
+    await wait(100);
+    press("p");
+    expect([back(), menu()]).toEqual([false, null]);
+  });
+  it("one press of Escape, however long, pauses and does not resume", async () => {
+    click($("menu-main"));
+    await wait(100);
+    const escape = (repeat: boolean) => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", repeat, bubbles: true, cancelable: true });
+      (menu() ? $("menu") : document.body).dispatchEvent(event);
+      return event.defaultPrevented; // or the browser would pass it on to the open dialog
+    };
+    expect([escape(false), menu()]).toEqual([true, "pause"]);
+    expect([escape(true), menu()]).toEqual([true, "pause"]);
+    expect(escape(false)).toBe(false);
+    press("p");
+    expect([escape(true), menu()]).toEqual([true, null]);
+  });
+  it("the timer starts again at 0.00 after a longer time", async () => {
+    click($("menu-main"));
+    await wait(12_000);
+    expect(text("timer")).toMatch(/^1[12]\.\d\d$/);
+    press("r");
+    await wait(30);
+    expect(text("timer")).toMatch(/^0\.0\d$/);
+  });
+  it("arrows walk through the buttons and wrap around", () => {
+    press("ArrowDown");
+    expect(document.activeElement?.id).not.toBe("menu-main");
+    press("ArrowUp", "ArrowUp", "ArrowDown");
+    expect(document.activeElement?.id).toBe("menu-main");
+  });
+  it("sound can be switched from the menu, by button or M", () => {
+    click($("menu-mute"));
+    expect([text("menu-mute"), $("mute").getAttribute("aria-pressed")]).toEqual(["Sound: off", "true"]);
+    press("m");
+    expect(text("menu-mute")).toBe("Sound: on");
+  });
+  it("opens from the finished run, but never while the initials are being typed", async () => {
+    click($("menu-main"));
+    await finishRun();
+    await wait(500);
+    press("p");
+    click($("finish-menu"));
+    expect([menu(), phase()]).toEqual([null, "entering"]);
+    press("Escape"); // skips the initials, and nothing else
+    expect([menu(), phase()]).toEqual([null, "list"]);
+    await wait(500);
+    press("Escape");
+    expect([menu(), $("finish").hidden, text("run")]).toEqual(["start", true, "Run 1"]);
+  });
+});
+
+describe("the training", () => {
+  beforeEach(() => visit("/"));
+  const lesson = () => ($("lesson").hidden ? null : text("lesson-title"));
+  /** Does what each lesson says until the end. */
+  async function follow(): Promise<void> {
+    for (let i = 0; i < 4000 && menu() === null; i++) {
+      const how = text("lesson-how");
+      if (!$("lesson").hidden && how) press(how[0]!.toLowerCase());
+      await wait(16);
+    }
+  }
+
+  it("comes first, waits for the right move, and says when it was another", async () => {
+    click($("menu-main"));
+    expect(playing()).toBe("training");
+    await wait(20_000);
+    expect([lesson(), text("lesson-how")]).toEqual(["Leap", "W or ↑"]);
+    press("s");
+    await wait(50);
+    expect([lesson(), text("lesson-wrong")]).toEqual(["Leap", "That was slip."]);
+    const { Sounds } = await import("../src/audio/sfx");
+    const heard = vi.spyOn(Sounds.prototype, "play");
+    press("w");
+    await wait(100);
+    // The time spent waiting is not made up for: the cat has only just left the ground.
+    expect([lesson(), text("lesson-wrong"), heard.mock.calls]).toEqual([null, "", [["leap"]]]);
+  });
+  it("ends in the menu without sending a score, and Play then starts the real run", async () => {
+    sent = [];
+    click($("menu-main"));
+    await follow();
+    expect([menu(), text("menu-title"), sent.length, $("finish").hidden]).toEqual(["trained", "Well done!", 0, true]);
+    click($("menu-main"));
+    expect([playing(), text("run")]).toEqual(["run", "Run 1"]);
+    await visit("/");
+    click($("menu-main"));
+    expect(playing()).toBe("run");
+  });
+  it("can be skipped for good, and chosen again from the menu", async () => {
+    click($("menu-main"));
+    await wait(1000);
+    click($("skip"));
+    expect([playing(), text("run")]).toEqual(["run", "Run 1"]);
+    press("p");
+    click($("menu-train"));
+    expect(playing()).toBe("training");
+    press("p", "r");
+    expect([playing(), menu()]).toEqual(["training", null]);
+    await visit("/");
+    click($("menu-main"));
+    expect(playing()).toBe("run");
+  });
 });

@@ -5,9 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#11131c" />
     <title>Catour</title>
-    <link rel="icon" href="data:," />
+    <meta name="description" content="A free parkour game in your browser. Three in the morning, one cat, one red dot: leap, slip and climb through the flat, and make the top 5." />
+    <link rel="canonical" href="https://catour.felipemfp.dev/" />
+    <!-- The pictures are drawn at build time by art/pictures.ts. -->
+    <link rel="icon" type="image/png" sizes="96x96" href="/icon-96.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Catour" />
+    <meta property="og:url" content="https://catour.felipemfp.dev/" />
+    <meta property="og:title" content="Catour: a cat, a red dot, 3 a.m." />
+    <meta property="og:description" content="A free parkour game in your browser. Can your cat make the top 5?" />
+    <meta property="og:image" content="https://catour.felipemfp.dev/link-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A black cat leaps through a moonlit flat after a red laser dot, under the title Catour." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff2" />
     <style>
+      /* One weight for everything, so one small file. Other fonts stand in for letters and arrows it lacks. */
+      @font-face {
+        font-family: "Chakra Petch";
+        font-style: italic;
+        font-weight: 700;
+        font-display: swap;
+        src: url("./node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff2") format("woff2");
+      }
       html,
       body {
         height: 100%;
@@ -21,7 +45,12 @@
         -webkit-tap-highlight-color: transparent;
         background: #11131c;
         color: #11131c;
-        font: 600 1rem/1.4 system-ui, sans-serif;
+        font: italic 700 1rem/1.4 "Chakra Petch", system-ui, sans-serif;
+      }
+      @media (min-width: 1000px) and (min-height: 560px) {
+        html {
+          font-size: 125%;
+        }
       }
       [hidden] {
         display: none !important;
@@ -46,15 +75,21 @@
         pointer-events: none;
       }
       #timer {
+        display: flex;
         font-size: 1.5rem;
-        font-variant-numeric: tabular-nums;
+        span {
+          width: 0.66em; /* the widest digit */
+          text-align: center;
+        }
+        .point {
+          width: 0.3em;
+        }
       }
       #catch-count {
         display: flex;
         align-items: center;
         gap: 0.4rem;
         font-size: 1.5rem;
-        font-variant-numeric: tabular-nums;
       }
       .dot {
         width: 0.7rem;
@@ -64,12 +99,15 @@
         box-shadow: 0 0 0.5rem #ff2b3d;
       }
       #mute {
+        margin-left: auto;
+      }
+      #mute,
+      #pause {
         display: grid;
         place-items: center;
-        margin-left: auto;
         padding: 0;
       }
-      #mute svg {
+      #hud svg {
         width: 1.5rem;
         fill: none;
         stroke: currentColor;
@@ -106,8 +144,7 @@
           display: none;
         }
       }
-      #rotate,
-      #start {
+      #rotate {
         z-index: 2;
       }
       #fps {
@@ -122,13 +159,194 @@
         text-align: center;
         pointer-events: none;
       }
+      body[data-playing="run"] #skip,
+      body[data-playing="training"] :is(#timer, #run, #restart),
+      body:has(#menu[open]) :is(#hud, #lesson) {
+        display: none;
+      }
+      #lesson {
+        position: fixed;
+        inset: max(4.5rem, 18vh) 0 auto;
+        display: grid;
+        justify-items: center;
+        gap: 0.25rem;
+        width: fit-content;
+        max-width: min(34rem, 100vw - 3rem);
+        margin: 0 auto;
+        padding: 0.5rem 1.25rem;
+        border-radius: 0.75rem;
+        background: rgb(17 19 28 / 0.75);
+        color: #fff;
+        text-align: center;
+        text-wrap: balance;
+        pointer-events: none;
+      }
+      /* On phones it goes up beside the buttons, or it would cover what it talks about. */
+      @media (max-height: 500px) {
+        #lesson {
+          top: max(0.5rem, env(safe-area-inset-top));
+          left: calc(4.5rem + env(safe-area-inset-left));
+          right: calc(17.5rem + env(safe-area-inset-right));
+          max-width: none;
+          line-height: 1.2;
+        }
+        #lesson.waits #lesson-title {
+          font-size: 1.25rem !important;
+        }
+      }
+      #lesson.waits {
+        background: #11131c;
+        #lesson-title {
+          font-size: 1.5rem;
+          line-height: 1.2;
+        }
+        #lesson-how {
+          font-size: 1.25rem;
+        }
+      }
+      #lesson-wrong {
+        color: #ff9aa8;
+      }
+      #lesson :empty {
+        display: none;
+      }
+      #lesson.refused {
+        animation: refuse 0.25s;
+      }
+      @keyframes refuse {
+        25% {
+          translate: -8px;
+        }
+        75% {
+          translate: 8px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #lesson.refused {
+          animation: none;
+        }
+      }
+      kbd {
+        display: inline-grid;
+        place-items: center;
+        min-width: 1.75em;
+        height: 1.75em;
+        border: 2px solid #8d95b8;
+        border-radius: 0.4em;
+        font: inherit;
+        font-style: normal;
+        line-height: 1;
+      }
+      .swipe {
+        border-radius: 50%;
+      }
+      .control {
+        white-space: nowrap;
+      }
+      #menu {
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0.5rem max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
+        border: 0;
+        overflow: auto;
+        background: rgb(17 19 28 / 0.8);
+        color: #fff;
+        touch-action: pan-y;
+        &::backdrop {
+          background: none;
+        }
+        h1,
+        p {
+          margin: 0;
+        }
+      }
+      #menu-body {
+        display: grid;
+        grid-template-columns: minmax(0, 17rem) minmax(0, 21rem);
+        place-content: safe center;
+        align-items: center;
+        gap: 1rem clamp(1rem, 6vw, 5rem);
+        min-height: 100%;
+      }
+      #menu-title {
+        font-size: 2rem;
+        line-height: 1.1;
+      }
+      #menu[data-mode="start"] #menu-title {
+        font-size: clamp(3rem, 8vw, 4.25rem);
+        line-height: 0.95;
+        text-transform: uppercase;
+      }
+      #menu-text {
+        text-wrap: balance;
+      }
+      #menu-text:empty {
+        display: none;
+      }
+      #menu-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        button {
+          padding: 0 0.5rem;
+          border: 2px solid #5b6178;
+          white-space: nowrap;
+          font-size: 0.95rem;
+        }
+        #menu-main {
+          grid-column: 1 / -1;
+          border-color: #d8344f;
+          background: #d8344f;
+          font-size: 1.25rem;
+        }
+      }
+      #menu-full {
+        grid-column: 1 / -1;
+      }
+      #menu[data-mode="start"] {
+        background: linear-gradient(rgb(17 19 28 / 0.68) 50%, rgb(17 19 28 / 0.3));
+      }
+      #menu:not([data-mode="pause"]) :is(#menu-restart, #menu-quit) {
+        display: none;
+      }
+      #menu-moves {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.6rem 0.9rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        li {
+          display: grid;
+          grid-column: 1 / -1;
+          grid-template-columns: subgrid;
+          align-items: center;
+          line-height: 1.2;
+        }
+        small {
+          display: block;
+          color: #c3cdf2;
+          font-size: 0.9rem;
+        }
+      }
+      #menu-home {
+        margin-top: 0.75rem !important;
+        font-size: 0.85rem;
+      }
+      #menu-upright {
+        display: none;
+      }
       button:focus-visible {
-        outline: 3px solid #d8344f;
+        outline: 3px solid #fff;
         outline-offset: 2px;
       }
       #finish,
-      #rotate,
-      #start {
+      #rotate {
         position: fixed;
         inset: 0;
         place-content: center;
@@ -242,38 +460,32 @@
         background: #11131c;
         font-size: 1.5rem;
       }
-      #start {
-        display: grid;
-        justify-items: center;
-        gap: 1rem;
-        padding: 2rem;
-        background: #11131c;
-      }
-      #start h1,
-      #start p {
-        margin: 0;
-      }
-      #start p {
-        max-width: 24rem;
-        font-weight: 400;
-      }
-      #start-full {
-        background: #d8344f;
-        font-size: 1.25rem;
-      }
-      #start-page {
+      #finish-menu {
+        margin-top: 0.75rem;
         border: 2px solid #5b6178;
       }
-      #start [data-for] {
+      #finish:not([data-phase="list"]) #finish-menu {
         display: none;
-      }
-      #start[data-prompt="fullscreen"] [data-for="fullscreen"],
-      #start[data-prompt="home-screen"] [data-for="home-screen"] {
-        display: block;
       }
       @media (orientation: portrait) and (pointer: coarse) {
         #rotate {
           display: grid;
+        }
+        /* The menu is above everything, so it says so itself. */
+        #menu[data-mode] {
+          background: #11131c;
+        }
+        #menu-body {
+          display: none;
+        }
+        #menu-upright {
+          display: grid;
+          place-content: center;
+          justify-items: center;
+          gap: 1.5rem;
+          min-height: 100%;
+          font-size: 1.5rem;
+          text-align: center;
         }
       }
     </style>
@@ -291,7 +503,16 @@
           <path class="cross" d="M17 9.5l5 5M22 9.5l-5 5" />
         </svg>
       </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4" /></svg>
+      </button>
+      <button id="skip" type="button">Skip training</button>
       <button id="restart" type="button" aria-label="Restart the run">Restart</button>
+    </div>
+    <div id="lesson" role="status" hidden>
+      <div id="lesson-title"></div>
+      <div id="lesson-how"></div>
+      <div id="lesson-wrong"></div>
     </div>
     <div id="finish" hidden>
       <div id="finish-summary">
@@ -299,6 +520,7 @@
         <div><span id="finish-time"></span> · <span id="finish-catches"></span></div>
         <div id="finish-runs"></div>
         <div id="finish-hint">Tap or press R to run again</div>
+        <button id="finish-menu" type="button">Main menu</button>
       </div>
       <div id="finish-board">
         <div id="finish-message" role="status"></div>
@@ -315,14 +537,30 @@
       </div>
     </div>
     <div id="rotate">Rotate your phone to play</div>
-    <div id="start" hidden>
-      <h1>Catour</h1>
-      <p data-for="home-screen">
-        For full screen, tap Share, then Add to Home Screen, and open Catour from there.
-      </p>
-      <button id="start-full" type="button" data-for="fullscreen">Play full screen</button>
-      <button id="start-page" type="button">Play in the browser</button>
-    </div>
+    <dialog id="menu" aria-labelledby="menu-title">
+      <div id="menu-body">
+        <div>
+          <h1 id="menu-title">Catour</h1>
+          <p id="menu-text"></p>
+          <div id="menu-actions">
+            <button id="menu-main" type="button" autofocus>Play</button>
+            <button id="menu-restart" type="button">Restart</button>
+            <button id="menu-train" type="button">Training</button>
+            <button id="menu-quit" type="button">Main menu</button>
+            <button id="menu-mute" type="button">Sound: on</button>
+            <button id="menu-full" type="button" hidden>Full screen: on</button>
+          </div>
+        </div>
+        <div>
+          <ul id="menu-moves" aria-label="Moves"></ul>
+          <p id="menu-home" hidden>For full screen, tap Share, then Add to Home Screen, and open Catour from there.</p>
+        </div>
+      </div>
+      <div id="menu-upright">
+        <p>Rotate your phone to play</p>
+        <button id="menu-turn" type="button" hidden>Turn the screen for me</button>
+      </div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

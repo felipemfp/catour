@@ -7,9 +7,11 @@ export function recall(key: string): string | null {
   }
 }
 
-export function remember(key: string, value: string): void {
+/** With `keep` false, forgets it instead. */
+export function remember(key: string, value: string, keep = true): void {
   try {
-    localStorage.setItem(key, value);
+    if (keep) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
   } catch {
     // Nothing to do: the next visit starts without it.
   }

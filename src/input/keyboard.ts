@@ -1,6 +1,9 @@
 import type { Move } from "../game/types";
 
-const KEYS: Record<string, Move> = { KeyW: "leap", KeyS: "slip", KeyD: "pounce", KeyA: "claw" };
+const KEYS: Record<string, Move> = {
+  KeyW: "leap", KeyS: "slip", KeyD: "pounce", KeyA: "claw",
+  ArrowUp: "leap", ArrowDown: "slip", ArrowRight: "pounce", ArrowLeft: "claw",
+};
 
 type Key = Pick<KeyboardEvent, "code" | "repeat" | "ctrlKey" | "metaKey" | "altKey">;
 

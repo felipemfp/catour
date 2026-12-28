@@ -108,3 +108,9 @@ it("a level without a route has no dot", () => {
   expect(dotPosition(5, 0, none)).toBeNull();
   expect(advanceDot({ lead: 0.1, catches: 0 }, 100, 0.15, 6, none).catches).toBe(0);
 });
+
+it("does not exist before its route begins", () => {
+  const late: Level = { id: "test", length: 100, solids: [], dotRoute: [{ x: 50, y: 0.15 }, { x: 100, y: 0.15 }] };
+  expect([dotPosition(9, 40, late), dotPosition(11, 40, late)?.x]).toEqual([null, 51]);
+  expect(advanceDot({ lead: 0.5, catches: 0 }, 20, 0.15, 6, late).catches).toBe(0);
+});

@@ -31,12 +31,13 @@ export class FinishScreen {
   private changedAt = 0;
   private shownPhase = "";
 
-  constructor(levelId: string, onRestart: () => void) {
+  constructor(levelId: string, onRestart: () => void, onMenu: () => void) {
     this.results = new Results(
       { fetch: () => fetchScores(levelId), submit: (run) => submitRun(levelId, run) },
       () => this.render(),
     );
     this.root.addEventListener("click", onRestart);
+    find("finish-menu").addEventListener("click", onMenu);
 
     const panel = find("initials");
     // A clicked button must not take the focus, or Enter would press it again instead of saving.
@@ -62,6 +63,10 @@ export class FinishScreen {
   /** While true, the game must not restart. */
   get busy(): boolean {
     return this.results.busy || (!this.root.hidden && this.tooSoon());
+  }
+
+  get isOpen(): boolean {
+    return !this.root.hidden;
   }
 
   /** While true, letter keys belong to the initials. */

@@ -249,6 +249,15 @@ Checkboxes live in [todo.md](todo.md), so progress is tracked in one place.
 
 **Checkpoint: MVP complete**
 
+### Phase 6: Ready to share
+- [x] Task 25: Font, menus, training, arrow keys and link preview
+
+Decisions:
+- The training runs the same simulation. `Coach` only stops the clock and filters moves, so the training cannot behave differently from the game.
+- It teaches "claw, then leap" at anything purple. Leaping twice is as fast, but gets over the curtain only from 1.4 to 2.1 metres away; holding on first works from 0.2 to 3.5 metres.
+- The menu is a modal `<dialog>`, which gives focus handling, Escape and the Android back gesture for free.
+- Pictures are drawn at build time, so no image files are kept in the repository.
+
 ## What Can Run in Parallel
 
 - Tasks 1-9 run in order. They share the simulation files.
