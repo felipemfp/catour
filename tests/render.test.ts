@@ -86,3 +86,24 @@ it("the canvas is as sharp as the screen, up to 2 pixels per CSS pixel", () => {
   };
   expect([1, 1.5, 2, 3].map(size)).toEqual([[800, 400], [1200, 600], [1600, 800], [1600, 800]]);
 });
+
+it("draws the vacuum where it is now, and the end of a level at the height of its floor", () => {
+  const rects: { x: number; w: number; bottom: number }[] = [];
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({}, {
+    get: (_, key) => key === "fillRect" ? (x: number, top: number, w: number, h: number) => rects.push({ x, w, bottom: top + h })
+      : String(key).startsWith("create") ? () => gradient : () => {},
+    set: () => true,
+  });
+  vi.stubGlobal("window", { devicePixelRatio: 1 });
+  const canvas = { getContext: () => ctx, clientWidth: 600, clientHeight: 600, width: 0, height: 0 } as unknown as HTMLCanvasElement;
+  const scene = new Scene(canvas, []);
+  const level = { id: "t", length: 102, dotRoute: [], solids: [{ x: 90, y: 0, w: 50, h: 2 }], vacuums: [{ x: 10, y: 0, w: 1.8, h: 0.22, to: 200 }] };
+  const at = (x: number) => ({ ...initialState(), x: 100, y: 2, vacuum: { at: 0, x } });
+  scene.draw(level, at(101), at(102), 0.5, 10);
+  // 100 pixels a metre; the cat stands a quarter of the way across.
+  expect(rects.some((r) => Math.abs(r.w - 180) < 0.01 && Math.abs(r.x - 300) < 0.01)).toBe(true);
+  const doors = rects.find((r) => Math.abs(r.w - 400) < 0.01 && Math.abs(r.x - 190) < 0.01);
+  expect(doors?.bottom).toBeCloseTo(300); // 2 metres up
+  vi.unstubAllGlobals();
+});

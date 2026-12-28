@@ -7,7 +7,7 @@ export const FLAT_HEIGHT = 0.15;
 const EPS = 1e-7;
 
 export function height(phase: Phase): number {
-  return phase === "slip" || phase === "squeeze" ? FLAT_HEIGHT : CAT_HEIGHT;
+  return phase === "slip" || phase === "squeeze" || phase === "duck" ? FLAT_HEIGHT : CAT_HEIGHT;
 }
 
 const besideX = (x: number, s: Solid) => x + CAT_WIDTH > s.x + EPS && x < s.x + s.w - EPS;

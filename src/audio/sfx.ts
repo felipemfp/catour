@@ -19,7 +19,7 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
   const entered = after.phase !== before.phase;
   // In the air only a leap turns the cat upwards, also one just past an edge.
   if (after.phase === "air" && after.vy > 0 && before.vy <= 0) sounds.push("leap");
-  if (before.phase === "air" && after.phase === "run") sounds.push("land");
+  if (before.phase === "air" && (after.phase === "run" || after.phase === "ride")) sounds.push("land");
   if (entered && after.phase === "stumble") sounds.push(before.phase === "twist" ? "fall" : "stumble");
   if (after.dot.catches > before.dot.catches) sounds.push("catch");
   if (entered && after.phase === "finished") sounds.push("finish");

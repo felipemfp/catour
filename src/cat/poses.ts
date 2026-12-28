@@ -254,6 +254,8 @@ export const POSES: Record<Phase, (s: SimState, cycle?: number) => Pose> = {
       frontNearX: 0.35 - 0.05 * bunch, frontFarX: 0.345 - 0.05 * bunch, tailCurl: 0.35,
     }, s.x / 0.3, 0.015, 0.0015);
   },
-  // A leap across the finish line stays a leap.
-  finished: (s) => (s.y > 0.02 ? POSES.air(s) : sitting),
+  ride: () => sitting,
+  duck: (s) => POSES.slip(s),
+  // A leap across the finish line stays a leap. Some levels end high up, so the height says nothing.
+  finished: (s) => (s.vy !== 0 ? POSES.air(s) : sitting),
 };

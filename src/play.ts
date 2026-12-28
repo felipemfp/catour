@@ -5,7 +5,7 @@ import { initialState, step } from "./game/sim";
 import type { Level, Move } from "./game/types";
 import { listenToKeyboard } from "./input/keyboard";
 import { listenToSwipes } from "./input/swipe";
-import { apartment, ROOMS } from "./levels/apartment";
+import { CHOICES } from "./levels";
 import { graybox } from "./levels/graybox";
 import { training } from "./levels/training";
 import { Scene } from "./render/scene";
@@ -18,21 +18,27 @@ import { LessonCard } from "./ui/lesson";
 import { Menu } from "./ui/menu";
 
 const TRAINED = "catour.trained";
+/** The id of the level that was played last. */
+const LAST_LEVEL = "catour.level";
 /** How long the cat sits at the end of the training before the menu comes. */
 const TRAINED_MS = 1500;
 
 paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
-/** `?level=graybox` plays the old test level; `?box` shows the collision box; `?fps` measures the frames. */
-const main: Level = query.get("level") === "graybox" ? graybox : apartment;
+const asked = query.get("level");
+/** `?level=` with the id of a level plays only that one, `graybox` being the old test level; `?box` shows the collision box; `?fps` measures the frames. */
+const only: Level | null = asked === graybox.id ? graybox : CHOICES.find((c) => c.level.id === asked)?.level ?? null;
+let chosen = Math.max(0, CHOICES.findIndex((c) => c.level.id === recall(LAST_LEVEL)));
+const main = (): Level => only ?? CHOICES[chosen]!.level;
+const choiceOf = (of: Level) => CHOICES.find((c) => c.level === of);
 const newScene = (of: Level) =>
-  new Scene(canvas, of === apartment ? ROOMS : [{ name: "living room", from: 0 }], query.has("box"));
+  new Scene(canvas, choiceOf(of)?.rooms ?? [{ name: "living room", from: 0 }], query.has("box"));
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
 
-let level = main;
+let level = main();
 let scene = newScene(level);
 /** Leads through the training; null in a real run. */
 let coach: Coach | null = null;
@@ -57,7 +63,7 @@ function markTrained(): void {
 
 /** Puts the cat at the beginning of the training, or of a real run. */
 function begin(trains: boolean): void {
-  const next = trains ? training : main;
+  const next = trains ? training : main();
   if (next !== level) scene = newScene(next);
   level = next;
   coach = trains ? new Coach(training.lessons) : null;
@@ -72,10 +78,22 @@ function begin(trains: boolean): void {
   finish.hide();
 }
 
+function startRun(): void {
+  begin(false);
+  hud.showRun(++run);
+}
+
 function play(): void {
-  const trains = !trained && main === apartment;
-  begin(trains);
-  if (!trains) hud.showRun(++run);
+  if (trained && !only) return menu.openLevels(chosen);
+  menu.leave();
+  if (only) startRun();
+  else begin(true);
+}
+
+function choose(index: number): void {
+  chosen = index;
+  remember(LAST_LEVEL, main().id);
+  startRun();
 }
 
 function restart(): void {
@@ -88,7 +106,7 @@ function restart(): void {
 
 function skipTraining(): void {
   markTrained();
-  play();
+  startRun();
 }
 
 function openStart(): void {
@@ -141,7 +159,7 @@ function advance(target: number): void {
       previous = state;
       finishedAt = performance.now();
       if (coach) markTrained();
-      else finish.show(state, run);
+      else finish.show(state, run, level.id, choiceOf(level)?.name ?? "Test level");
     }
   }
 }
@@ -184,8 +202,8 @@ const hud = new Hud({
   onPause: () => (menu.isPause ? menu.close() : pause()),
   onSkip: skipTraining,
 });
-const menu = new Menu({ play, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound });
-const finish = new FinishScreen(main.id, restart, openStart);
+const menu = new Menu({ play, choose, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound }, CHOICES);
+const finish = new FinishScreen(restart, openStart);
 showSound();
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);

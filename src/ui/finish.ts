@@ -32,9 +32,12 @@ export class FinishScreen {
   private changedAt = 0;
   private shownPhase = "";
 
-  constructor(levelId: string, onRestart: () => void, onMenu: () => void) {
+  /** The level of the run on the screen. */
+  private levelId = "";
+
+  constructor(onRestart: () => void, onMenu: () => void) {
     this.results = new Results(
-      { fetch: () => fetchScores(levelId), submit: (run) => submitRun(levelId, run) },
+      { fetch: () => fetchScores(this.levelId), submit: (run) => submitRun(this.levelId, run) },
       () => this.render(),
     );
     if (usesTouch()) find("finish-hint").textContent = "Tap to run again";
@@ -76,12 +79,13 @@ export class FinishScreen {
     return !this.root.hidden && this.results.view.phase === "entering";
   }
 
-  show(state: SimState, run: number): void {
+  show(state: SimState, run: number, levelId: string, levelName: string): void {
+    this.levelId = levelId;
     const { points, time, catches, runs } = summary(state, run);
     find("finish-score").textContent = points;
     find("finish-time").textContent = time;
     find("finish-catches").textContent = catches;
-    find("finish-runs").textContent = runs;
+    find("finish-runs").textContent = `${levelName} · ${runs}`;
     this.root.hidden = false;
     this.initials = new Initials(recall(LAST_INITIALS) ?? "");
     this.changedAt = performance.now();

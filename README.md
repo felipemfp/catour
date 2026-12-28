@@ -2,7 +2,7 @@
 
 Cat + Parkour. Play it at [catour.felipemfp.dev](https://catour.felipemfp.dev).
 
-A cat chases a laser dot through one apartment at 3 a.m. The run is scored on time and catches, and the best 5 runs go on a leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs, or `?level=graybox` for the old test level. The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+A cat chases a laser dot at 3 a.m. The run is scored on time and catches, and the best 5 runs of each level go on its leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs, or `?level=` with a level's id to open only that one (`graybox` is the old test level). The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 
@@ -15,7 +15,9 @@ A cat chases a laser dot through one apartment at 3 a.m. The run is scored on ti
 
 **Curtains, coats and anything else purple:** leap at it, claw to hold on, leap up. If the cat touches purple again, claw and leap again. This works from any distance and leaves a second to react.
 
-The first Play starts a short training, which can be skipped and is always in the menu. It has no leaderboard.
+Play asks which level to run: the apartment, the rooftops, the stairwell, the corner shop or the flat next door. In the flat next door, green lights mark robot vacuums: get on one, then leap and slip to stay on.
+
+The very first Play starts a short training, which can be skipped and is always in the menu. It has no leaderboard.
 
 P or Escape pauses, R or the Restart button starts over, and M or the speaker button mutes. The menu turns effects and music on and off separately. Phones play in landscape.
 
@@ -42,6 +44,8 @@ npm run dev
 Without it the game still runs, and says that the leaderboard is unavailable.
 
 `npm run check` runs the type check, the build and all tests. The game's tests also run before every commit; the leaderboard server's tests are `npm run test:worker`.
+
+A level is one file in `src/levels`, listed in `src/levels/index.ts`, with its limits for the server in `src/shared/levels.ts`. `tests/levels.test.ts` finds good runs by itself and checks that a level can be finished, forgives small mistakes and makes both speed and catches worth it.
 
 The icons and the picture for shared links are drawn by `art/pictures.ts` when building, with the game's own drawing code. To see them, open `/link-preview.png` on the dev server.
 

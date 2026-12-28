@@ -21,6 +21,8 @@ const phase = () => $("finish").dataset.phase;
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const list = (...scores: number[]): Entry[] => scores.map((score) => ({ initials: "BOT", score, timeMs: 1, catches: 0 }));
 
+/** Every address the page asked the server for. */
+let asked: string[];
 let load: () => Promise<Response>;
 let save: () => Promise<Response>;
 let sent: { runId: string; initials: string }[];
@@ -57,7 +59,9 @@ beforeEach(async () => {
   sent = [];
   load = json({ scores: [] });
   save = json({ qualified: true, scores: list(1) });
-  vi.stubGlobal("fetch", (_: string, init: RequestInit) => {
+  asked = [];
+  vi.stubGlobal("fetch", (address: string, init: RequestInit) => {
+    asked.push(address);
     if (init.method !== "POST") return load();
     sent.push(JSON.parse(String(init.body)));
     return save();
@@ -348,6 +352,12 @@ const menu = () => {
   return dialog.open ? dialog.dataset.mode : null;
 };
 const playing = () => document.body.dataset.playing;
+const levels = () => [...$("menu-levels").querySelectorAll<HTMLButtonElement>("button")];
+/** Chooses a level by its name, once the choice has been on the screen for a moment. */
+async function choose(name: string): Promise<void> {
+  await wait(400);
+  click(levels().find((b) => b.textContent!.startsWith(name))!);
+}
 
 describe("the menu", () => {
   beforeEach(() => visit("?level=graybox"));
@@ -531,10 +541,11 @@ describe("the training", () => {
     await follow();
     expect([menu(), text("menu-title"), sent.length, $("finish").hidden]).toEqual(["trained", "Well done!", 0, true]);
     click($("menu-main"));
+    await choose("Apartment");
     expect([playing(), text("run")]).toEqual(["run", "Run 1"]);
     await visit("/");
     click($("menu-main"));
-    expect(playing()).toBe("run");
+    expect(menu()).toBe("levels");
   });
   it("shows tips on the way, in its own room, and lets the cat sit down before the menu comes", async () => {
     scenes.length = 0;
@@ -547,6 +558,7 @@ describe("the training", () => {
     await follow();
     expect(performance.now() - finished).toBeGreaterThan(1000);
     click($("menu-main"));
+    await choose("Apartment");
     expect(scenes).toEqual([1, 5]);
   });
   it("can be skipped for good, and chosen again from the menu", async () => {
@@ -561,7 +573,101 @@ describe("the training", () => {
     expect([playing(), menu()]).toEqual(["training", null]);
     await visit("/");
     click($("menu-main"));
-    expect(playing()).toBe("run");
+    expect(menu()).toBe("levels");
+  });
+});
+
+describe("choosing a level", () => {
+  const names = ["Apartment", "Rooftops", "Stairwell", "Corner shop", "Next door"];
+  beforeEach(() => {
+    localStorage.setItem("catour.trained", "1");
+    return visit("/");
+  });
+  const focused = () => document.activeElement!.textContent!;
+
+  it("Play offers every level and the way back", async () => {
+    click($("menu-main"));
+    expect([menu(), text("menu-title")]).toEqual(["levels", "Choose a level"]);
+    expect(levels().map((b, i) => b.textContent!.startsWith(names[i] ?? "Back"))).toEqual([true, true, true, true, true, true]);
+    expect(focused()).toMatch(/^Apartment/);
+    await wait(2000);
+    expect([menu(), text("timer")]).toEqual(["levels", ""]);
+  });
+  it.each(["Back", "Escape", "the back gesture"])("%s leads back to the start menu", async (how) => {
+    click($("menu-main"));
+    if (how === "Back") await choose("Back");
+    else $("menu").dispatchEvent(new Event("cancel", { cancelable: true }));
+    expect([menu(), document.activeElement?.id, text("run")]).toEqual(["start", "menu-main", ""]);
+  });
+  it("the arrows walk along the rows and between them", () => {
+    click($("menu-main"));
+    press("ArrowRight");
+    expect(focused()).toMatch(/^Rooftops/);
+    press("ArrowDown");
+    expect(focused()).toMatch(/^Next door/);
+    press("ArrowUp", "ArrowLeft", "ArrowLeft");
+    expect(focused()).toBe("Back");
+  });
+  it("a double tap on Play does not choose what appears below the finger", async () => {
+    click($("menu-main"));
+    click(levels()[2]!);
+    expect(menu()).toBe("levels");
+    await wait(400);
+    click(levels()[2]!);
+    expect([menu(), text("run")]).toEqual([null, "Run 1"]);
+  });
+  it("starts the chosen level, and Restart stays in it", async () => {
+    scenes.length = 0;
+    click($("menu-main"));
+    await choose("Rooftops");
+    expect([playing(), scenes.at(-1)]).toEqual(["run", 0]);
+    scenes.length = 0;
+    await wait(500);
+    press("r");
+    expect([text("run"), scenes]).toEqual(["Run 2", []]);
+  });
+  it("the last one is offered first, also after a reload", async () => {
+    click($("menu-main"));
+    await choose("Corner shop");
+    press("p");
+    click($("menu-quit"));
+    click($("menu-main"));
+    expect(focused()).toMatch(/^Corner shop/);
+    await visit("/");
+    click($("menu-main"));
+    expect(focused()).toMatch(/^Corner shop/);
+    expect(levels().filter((b) => b.classList.contains("last")).length).toBe(1);
+  });
+  it("an unknown remembered level does no harm", async () => {
+    localStorage.setItem("catour.level", "gone-1");
+    await visit("/");
+    click($("menu-main"));
+    expect(focused()).toMatch(/^Apartment/);
+  });
+  it("a run is compared with, and saved to, the list of its own level", async () => {
+    asked = [];
+    click($("menu-main"));
+    await choose("Next door");
+    await wait(30_000);
+    await finishRun();
+    await wait(500);
+    expect(asked).toEqual(["/api/levels/neighbour-1/scores"]);
+    expect(text("finish-runs")).toContain("Next door");
+    press("c", "a", "t", "Enter");
+    await wait(500);
+    expect(asked).toEqual(["/api/levels/neighbour-1/scores", "/api/levels/neighbour-1/scores"]);
+    asked = [];
+    press("Escape");
+    click($("menu-main"));
+    await choose("Stairwell");
+    await wait(40_000);
+    await finishRun();
+    expect(asked).toEqual(["/api/levels/stairwell-1/scores"]);
+  });
+  it("?level opens one level directly", async () => {
+    await visit("?level=rooftops-1");
+    click($("menu-main"));
+    expect([menu(), scenes.at(-1)]).toEqual([null, 0]);
   });
 });
 
@@ -570,7 +676,7 @@ describe("a browser that blocks storage", () => {
     vi.spyOn(window, "localStorage", "get").mockImplementation(() => { throw new DOMException("blocked", "SecurityError"); });
     return visit("/");
   });
-  it("still gets from the training to the real run, and stays there", () => {
+  it("still gets from the training to the real run, and stays there", async () => {
     click($("menu-main"));
     expect(playing()).toBe("training");
     click($("skip"));
@@ -578,6 +684,7 @@ describe("a browser that blocks storage", () => {
     press("p");
     click($("menu-quit"));
     click($("menu-main"));
+    await choose("Apartment");
     expect([playing(), text("run")]).toEqual(["run", "Run 2"]);
   });
 });
