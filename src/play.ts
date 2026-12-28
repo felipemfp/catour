@@ -1,98 +1,203 @@
 import { Sounds, soundsFor } from "./audio/sfx";
 import { RunClock } from "./game/clock";
+import { Coach } from "./game/coach";
 import { initialState, step } from "./game/sim";
-import type { Move } from "./game/types";
+import type { Level, Move } from "./game/types";
 import { listenToKeyboard } from "./input/keyboard";
 import { listenToSwipes } from "./input/swipe";
 import { apartment, ROOMS } from "./levels/apartment";
 import { graybox } from "./levels/graybox";
+import { training } from "./levels/training";
 import { Scene } from "./render/scene";
+import { recall, remember } from "./storage";
 import { FinishScreen } from "./ui/finish";
 import { FpsReadout } from "./ui/fps";
 import { Hud } from "./ui/hud";
-import { StartScreen } from "./ui/start";
+import { LessonCard } from "./ui/lesson";
+import { Menu } from "./ui/menu";
+
+const TRAINED = "catour.trained";
+/** How long the cat sits at the end of the training before the menu comes. */
+const TRAINED_MS = 1500;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
 /** `?level=graybox` plays the old test level; `?box` shows the collision box; `?fps` measures the frames. */
-const level = query.get("level") === "graybox" ? graybox : apartment;
-const scene = new Scene(canvas, level === apartment ? ROOMS : [{ name: "living room", from: 0 }], query.has("box"));
+const main: Level = query.get("level") === "graybox" ? graybox : apartment;
+const newScene = (of: Level) =>
+  new Scene(canvas, of === apartment ? ROOMS : [{ name: "living room", from: 0 }], query.has("box"));
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
 
+let level = main;
+let scene = newScene(level);
+/** Leads through the training; null in a real run. */
+let coach: Coach | null = null;
 let clock = new RunClock();
 let previous = initialState();
 let state = previous;
 let pending: Move[] = [];
 let run = 0;
 let lastFrame = 0;
+let finishedAt = 0;
 
 const sounds = new Sounds();
-const start = new StartScreen();
-const paused = () => document.hidden || heldUpright.matches || start.open;
+const lesson = new LessonCard();
+const waiting = () => document.hidden || heldUpright.matches || menu.isOpen;
 
-function restart(): void {
-  if (paused() || finish.busy) return;
+/** Kept here as well, because a browser that blocks storage would start the training forever. */
+let trained = recall(TRAINED) !== null;
+function markTrained(): void {
+  trained = true;
+  remember(TRAINED, "1");
+}
+
+/** Puts the cat at the beginning of the training, or of a real run. */
+function begin(trains: boolean): void {
+  const next = trains ? training : main;
+  if (next !== level) scene = newScene(next);
+  level = next;
+  coach = trains ? new Coach(training.lessons) : null;
+  document.body.dataset.playing = trains ? "training" : "run";
   clock = new RunClock();
   previous = state = initialState();
   pending = [];
   scene.reset();
   fps?.restart();
-  hud.showRun(++run);
+  lesson.show(null);
   finish.hide();
+}
+
+function play(): void {
+  const trains = !trained && main === apartment;
+  begin(trains);
+  if (!trains) hud.showRun(++run);
+}
+
+function restart(): void {
+  if (menu.isPause) menu.close();
+  if (waiting() || finish.busy) return;
+  menu.goFullscreen();
+  begin(coach !== null);
+  if (!coach) hud.showRun(++run);
+}
+
+function skipTraining(): void {
+  markTrained();
+  play();
+}
+
+function openStart(): void {
+  if (finish.busy) return;
+  begin(false);
+  menu.open("start");
+}
+
+function pause(): void {
+  if (!menu.isOpen && !finish.isOpen && state.phase !== "finished") menu.open("pause");
 }
 
 function toggleMute(): void {
   sounds.toggleMute();
-  hud.showMuted(sounds.muted);
+  showMuted();
 }
 
-function muteKey(): void {
-  if (!finish.typing) toggleMute(); // M can be one of the initials
+function showMuted(): void {
+  hud.showMuted(sounds.muted);
+  menu.showMuted(sounds.muted);
 }
 
 function onMove(move: Move): void {
-  if (!paused()) pending.push(move);
+  if (!waiting()) pending.push(move);
+}
+
+/** Runs the steps that are due. In the training, time may stand still. */
+function advance(target: number): void {
+  while (state.tick < target && state.phase !== "finished") {
+    const moves = coach ? coach.filter(state, pending) : pending;
+    if (!moves) {
+      if (pending.length) lesson.refuse(pending[0]!);
+      pending = [];
+      previous = state;
+      clock.holdAt(state.tick);
+      return;
+    }
+    previous = state;
+    state = step(state, moves, level);
+    pending = [];
+    for (const sound of soundsFor(previous, state)) sounds.play(sound);
+    if (state.phase === "finished") {
+      previous = state;
+      finishedAt = performance.now();
+      if (coach) markTrained();
+      else finish.show(state, run);
+    }
+  }
 }
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
-  if (paused()) {
+  const seconds = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (waiting()) {
     clock.pause();
     fps?.pause();
     pending = [];
+    // The start menu shows the cat sitting and waiting; the pause menu a still picture.
+    if (menu.isPause) scene.draw(level, state, state, 1, 0);
+    else if (menu.isOpen) scene.draw(level, resting, resting, 1, seconds);
     return;
   }
   const began = performance.now();
   const running = state.phase !== "finished";
   sounds.keepMusicUp();
   const target = clock.frame(now);
-  while (state.tick < target && state.phase !== "finished") {
-    previous = state;
-    state = step(state, pending, level);
-    pending = [];
-    for (const sound of soundsFor(previous, state)) sounds.play(sound);
-    if (state.phase === "finished") {
-      previous = state;
-      finish.show(state, run);
-    }
+  advance(target);
+  if (coach) {
+    const { x } = state;
+    lesson.show(coach.waiting(state) ?? training.tips.find((tip) => x >= tip.from && x < tip.to) ?? null);
+    if (!running && began - finishedAt > TRAINED_MS) menu.open("trained");
   }
-  scene.draw(level, previous, state, clock.exactTick - target, Math.min(0.1, (now - lastFrame) / 1000));
-  lastFrame = now;
+  scene.draw(level, previous, state, Math.max(0, clock.exactTick - target), seconds);
   hud.update(state);
   if (running) fps?.frame(now, performance.now() - began, state.phase === "finished");
 }
+const resting = { ...initialState(), phase: "finished" as const };
 
-const hud = new Hud(restart, toggleMute, muteKey);
-hud.showMuted(sounds.muted);
-const finish = new FinishScreen(level.id, restart);
-hud.showRun(++run);
+const hud = new Hud({
+  onRestart: restart,
+  onMute: toggleMute,
+  onMuteKey: () => finish.typing || toggleMute(), // M can be one of the initials
+  onPause: () => (menu.isPause ? menu.close() : pause()),
+  onSkip: skipTraining,
+});
+const menu = new Menu({ play, resume: () => {}, restart, train: () => begin(true), quit: openStart, mute: toggleMute });
+const finish = new FinishScreen(main.id, restart, openStart);
+showMuted();
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || menu.isOpen) return;
+  // Or the menu that this opens would take the same key press as its own.
+  event.preventDefault();
+  if (event.repeat) return;
+  if (finish.isOpen) openStart();
+  else pause();
+});
 // The browser stops drawing a hidden page, so the time away must be dropped here.
 document.addEventListener("visibilitychange", () => {
   clock.pause();
   fps?.pause();
+  if (document.hidden) pause();
 });
+// Both ways: a key can close the menu while the "rotate your phone" screen hides it.
+heldUpright.addEventListener("change", () => {
+  pause();
+  menu.focus();
+});
+// Often an accidental gesture.
+document.addEventListener("fullscreenchange", () => document.fullscreenElement || pause());
+begin(false);
+menu.open("start");
 requestAnimationFrame(frame);

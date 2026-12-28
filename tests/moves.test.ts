@@ -246,6 +246,11 @@ describe("claw", () => {
     expect(wait(lvl, s, 118).phase).toBe("cling");
     expect(wait(lvl, s, 122).phase).toBe("twist");
   });
+  it("leaves time to react: fabric holds the cat for 0.6 seconds before it falls", () => {
+    const lvl = level(20, curtain);
+    expect(wait(lvl, atWall(lvl), 70).phase).toBe("wall");
+    expect(wait(lvl, atWall(lvl), 74).phase).toBe("twist");
+  });
   it("does not cling to a plain wall", () => {
     const lvl = level(20, tall);
     expect(step(atWall(lvl), ["claw"], lvl).phase).toBe("wall");

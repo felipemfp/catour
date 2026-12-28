@@ -23,6 +23,11 @@ export class RunClock {
     return (this.elapsedMs * TICKS_PER_SECOND) / 1000;
   }
 
+  /** Time stands still at this step, and goes on from there. */
+  holdAt(tick: number): void {
+    this.elapsedMs = (tick * 1000) / TICKS_PER_SECOND;
+  }
+
   /** The time until the next `frame` call is not counted. */
   pause(): void {
     this.last = null;

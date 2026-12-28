@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CAT_WIDTH } from "../src/game/collide";
 import { CATCH_RADIUS, CHASE_SPEED, CLOSING, FULL_LEAD } from "../src/game/dot";
+import { initialState, step } from "../src/game/sim";
 import { apartment, ROOMS, type Furniture } from "../src/levels/apartment";
 import { LEVELS } from "../src/shared/levels";
 import { score } from "../src/shared/score";
@@ -132,5 +133,25 @@ it("the level rules allow every one of these runs", () => {
   for (const run of [fast, chasing, ...fastCrowd, ...chasingCrowd]) {
     expect(seconds(run) * 1000).toBeGreaterThan(rules.minTimeMs);
     expect(run.end.dot.catches).toBeLessThanOrEqual(rules.maxCatches);
+  }
+});
+
+it("somebody who takes half a second to react gets over everything purple by holding on, then leaping", () => {
+  const purple = furniture.filter((o) => o.clingable);
+  expect(purple.length).toBeGreaterThan(2);
+  for (const { x, look } of purple) {
+    // From further or nearer than this, the cat passes under the coats instead, which hang a metre up.
+    for (let distance = 0.6; distance <= 2.85; distance += 0.2) {
+      let s = { ...initialState(), x: x - 8, vx: 6 };
+      let leapt = false;
+      while (s.x < x + 2 && s.tick < 2400) {
+        const near: boolean = !leapt && s.x + 0.6 > x - distance;
+        const ready = leapt && s.phaseTicks === 60;
+        s = step(s, near ? ["leap"] : ready && s.phase === "wall" ? ["claw"] : ready && s.phase === "cling" ? ["leap"] : [], apartment);
+        leapt ||= near;
+        expect(s.phase, `${look} at ${x}, leaping ${distance.toFixed(1)} m before it`).not.toBe("stumble");
+      }
+      expect(s.y, `${look} at ${x}`).toBeGreaterThan(1.6);
+    }
   }
 });

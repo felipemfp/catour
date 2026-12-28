@@ -10,11 +10,11 @@ const ESCAPING = 4;
 /** The cat catches the dot when it is this close to the middle of its body. */
 export const CATCH_RADIUS = 0.6;
 
-/** Where the dot is, or null once it is past the end of the level. */
+/** Where the dot is, or null where it has no route: before its start, and past the end of the level. */
 export function dotPosition(lead: number, catX: number, level: Level): Point | null {
   const x = catX + lead;
   const route = level.dotRoute;
-  if (x > level.length) return null;
+  if (x > level.length || x < (route[0]?.x ?? 0)) return null;
   const next = route.findIndex((p) => p.x >= x);
   if (next < 0) return null;
   const b = route[next]!;

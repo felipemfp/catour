@@ -593,6 +593,26 @@ Every task ends with a working game, passing checks and its own pull request.
 
 ### Checkpoint: MVP complete
 
-- [ ] Every item under "In" in the one-pager works on the public address
-- [ ] Felipe confirms the final deploy
+- [x] Every item under "In" in the one-pager works on the public address (checked in a browser on 2026-12-28)
+- [x] Felipe confirms the final deploy
 - [ ] Friends play it, and the run count on their finish screens shows restarts nobody asked for
+
+## Phase 6: Ready to share
+
+A friend who gets only the link understands the game, finishes the training and starts a real run without asking anything.
+
+### Task 25: Get ready for other people
+
+**Acceptance criteria:**
+- [x] Chakra Petch is the font everywhere, served from our own address
+- [x] A start menu and a pause menu work by touch, mouse and keyboard
+- [x] The training teaches all four moves, the wall kick, climbing purple things and the dot, and is never scored
+- [x] Arrows work like WASD
+- [x] Shared links have a title, a text and a picture
+- [ ] The preview picture shows up in a real chat after the deploy
+
+**Verification:**
+- [x] `npm run check` passes
+- [ ] A friend who has never played finishes the training and the apartment without help
+
+**Files:** `src/ui/menu.ts`, `src/ui/lesson.ts`, `src/game/coach.ts`, `src/levels/training.ts`, `art/pictures.ts`, `index.html`
