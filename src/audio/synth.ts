@@ -19,13 +19,13 @@ export interface Voice {
 const VOICES: Record<Sound, Voice[]> = {
   // A light upward swish.
   leap: [
-    { wave: "sine", from: 280, to: 620, length: 0.15, loud: 0.42 },
-    { wave: "noise", from: 900, to: 3000, length: 0.1, loud: 0.12 },
+    { wave: "sine", from: 480, to: 1150, length: 0.15, loud: 0.34 },
+    { wave: "noise", from: 1500, to: 5000, length: 0.12, loud: 0.2 },
   ],
   // Soft paws: a low thud, but not so low that a phone's speaker leaves it out.
   land: [
     { wave: "sine", from: 360, to: 130, length: 0.11, loud: 0.45 },
-    { wave: "noise", from: 1400, to: 300, length: 0.07, loud: 0.35 },
+    { wave: "noise", from: 2200, to: 400, length: 0.08, loud: 0.45 },
   ],
   // A bump, then an offended "mrow".
   stumble: [

@@ -66,6 +66,8 @@ class FakeContext {
   sampleRate = 8000;
   destination = {};
   started = 0;
+  stops: number[] = [];
+  filters: { type: string; frequency: ReturnType<typeof param> }[] = [];
   gains: { gain: ReturnType<typeof param>; to: unknown }[] = [];
   constructor() { FakeContext.made.push(this); }
   async resume() {
@@ -75,9 +77,9 @@ class FakeContext {
   createGain() { const g = { gain: param(), to: null as unknown, connect: (to: unknown) => (g.to = to) }; this.gains.push(g); return g; }
   createOscillator() { return { ...this.source(), type: "", frequency: param() }; }
   createBufferSource() { return { ...this.source(), buffer: null }; }
-  createBiquadFilter() { return { type: "", frequency: param(), connect: (to: unknown) => to }; }
+  createBiquadFilter() { const f = { type: "", frequency: param(), connect: (to: unknown) => to }; this.filters.push(f); return f; }
   createBuffer(_: number, length: number) { return { getChannelData: () => new Float32Array(length) }; }
-  private source() { return { connect: (to: unknown) => to, start: () => { this.started++; }, stop() {} }; }
+  private source() { return { connect: (to: unknown) => to, start: () => { this.started++; }, stop: (at: number) => void this.stops.push(at) }; }
 }
 /** Remembers its changes, and takes the value of the last one. */
 const param = () => {
@@ -150,7 +152,8 @@ describe("playing them", () => {
       expect(end!.value).toBeLessThan(0.001);
     }
     const loudest = voices.reduce((sum, v) => sum + v[1]!.value, 0) * volume();
-    expect(loudest).toBeGreaterThan(0.1);
+    expect(loudest).toBeGreaterThan(0.3); // well above any note of the music
+    expect(context().stops).toEqual(voices.map((v) => v.at(-1)!.at)); // neither cut short nor left running
     expect(loudest).toBeLessThan(1);
   });
   it("muting fades within a moment instead of cutting off with a click", async () => {
@@ -188,7 +191,7 @@ describe("playing them", () => {
     expect(none).toHaveLength(0);
     expect([music!.to, master!.to]).toEqual([master, context().destination]);
     const steps = new Map<number, number>();
-    for (let now = 0; now < 40; now += 0.1) { // more than the whole song
+    for (let now = 0; now < 40; now += 0.016) { // more than the whole song
       context().currentTime = now;
       const before = context().gains.length;
       sounds.keepMusicUp();
@@ -248,7 +251,16 @@ it("a held note keeps its strength until just before its end; others fade from t
     playVoices(context as unknown as AudioContext, {} as AudioNode, [{ wave: "sawtooth", from: 440, to: 440, length: 1, loud: 0.2, hold }], 3);
     return context.gains[0]!.gain.changes;
   };
-  expect(shape(true).filter((c) => c.value === 0.2 && c.at > 3.8 && c.at < 4)).toHaveLength(1);
+  expect(shape(true).filter((c) => c.value === 0.2 && c.at > 3.8 && c.at < 3.97)).toHaveLength(1);
   expect(shape(false).filter((c) => c.value === 0.2 && c.at > 3.1)).toHaveLength(0);
   for (const changes of [shape(true), shape(false)]) expect(changes.at(-1)).toEqual({ value: 0.0001, at: 4 });
+});
+
+it("a dull tone goes through a filter, a plain one does not", () => {
+  const cutoffs = (dull?: number) => {
+    const context = new FakeContext();
+    playVoices(context as unknown as AudioContext, {} as AudioNode, [{ wave: "sawtooth", from: 440, to: 440, length: 1, loud: 0.2, dull }], 0);
+    return context.filters.map((f) => [f.type, f.frequency.value]);
+  };
+  expect([cutoffs(900), cutoffs()]).toEqual([[["lowpass", 900]], []]);
 });

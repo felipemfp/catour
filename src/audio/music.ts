@@ -93,17 +93,18 @@ function voicesFor(bar: Bar, index: number, step: number): Voice[] {
     voices.push({ wave: "sawtooth", from: hz / 2, to: hz / 2, length: steps * STEP, loud: 0.07, hold: true, dull: 1200 });
   }
   if (section === "climb" && on(LUNGE)) {
-    // Brass stabs and big drums on every lunge.
-    for (const note of high) voices.push({ wave: "sawtooth", from: pitch(note), to: pitch(note), length: 0.16, loud: 0.09, dull: 2000 });
+    // Brass stabs and big drums on every lunge, louder from bar to bar.
+    const loud = 0.12 + 0.012 * (index - BARS.findIndex((b) => b.section === "climb"));
+    for (const note of high) voices.push({ wave: "sawtooth", from: pitch(note), to: pitch(note), length: 0.2, loud, dull: 2600 });
     voices.push({ wave: "sine", from: 210, to: 90, length: 0.2, loud: 0.3 });
   }
-  if (on(section === "chase" ? KICK : HEARTBEAT)) {
+  if (on(section === "hunt" ? HEARTBEAT : KICK)) {
     voices.push({ wave: "sine", from: 170, to: 48, length: 0.18, loud: 0.45 });
     voices.push({ wave: "noise", from: 2500, to: 300, length: 0.03, loud: 0.15 });
   }
-  if (section !== "climb" && on(SNARE) && (section === "chase" || index >= 4)) voices.push(...snare(0.2));
+  if (!last && on(SNARE) && (section !== "hunt" || index >= 4)) voices.push(...snare(0.2));
   // The roll into the next round, louder with every stroke.
-  if (last) voices.push(...snare(0.04 + 0.01 * step));
+  if (last) voices.push(...snare(0.1 + 0.012 * step));
   if (on(EIGHTHS)) voices.push({ wave: "hiss", from: 7000, to: 7000, length: 0.04, loud: step % 4 ? 0.07 : 0.04 });
   if (step === 0 && (index === 0 || section !== BARS[index - 1]!.section)) {
     voices.push({ wave: "hiss", from: 5000, to: 5000, length: 0.5, loud: 0.16 });

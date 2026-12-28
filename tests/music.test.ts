@@ -30,6 +30,14 @@ it("the song is whole bars, never silent for a beat, and no note is held into th
   });
 });
 
+it("the brass tune fills its bars without gaps, one note at a time", () => {
+  const starts = SONG.flatMap((voices, i) => voices.filter((v) => v.hold).map((v) => ({ i, steps: v.length / (60 / 160 / 4) })));
+  expect(starts.length).toBeGreaterThan(20);
+  const ends = new Map(starts.map(({ i, steps }) => [i, i + steps]));
+  const at = [...ends.keys()];
+  at.slice(1).forEach((next, n) => expect(ends.get(at[n]!)).toBeCloseTo(next, 6));
+});
+
 describe("keeping time", () => {
   it("plays every step in order, evenly, and loops without a gap", () => {
     const heard = listen(new Music(), every(16, 0, 80));

@@ -19,7 +19,7 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
 }
 
 const MUTED = "catour.muted";
-const VOLUME = 0.7;
+const VOLUME = 0.6;
 /** Quiet enough for the sounds of the run to stand out. */
 const MUSIC_VOLUME = 0.5;
 /** Seconds. Muting faster than this is heard as a click. */
