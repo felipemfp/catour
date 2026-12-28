@@ -1,3 +1,5 @@
+import { recall, remember } from "../storage";
+
 interface Device {
   touch: boolean;
   canFullscreen: boolean;
@@ -15,23 +17,6 @@ export function promptFor(device: Device): "fullscreen" | "home-screen" | null {
 }
 
 const HINT_KEY = "catour.home-screen-hint";
-
-/** Storage can be blocked, for example in private browsing. The hint then just shows again. */
-function hintSeen(): boolean {
-  try {
-    return localStorage.getItem(HINT_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function rememberHint(): void {
-  try {
-    localStorage.setItem(HINT_KEY, "1");
-  } catch {
-    // Nothing to do: the hint shows again next time.
-  }
-}
 
 async function goFullscreen(): Promise<void> {
   try {
@@ -55,7 +40,7 @@ export class StartScreen {
     });
     document.getElementById("start-page")!.addEventListener("click", () => {
       this.root.hidden = true;
-      if (this.root.dataset.prompt === "home-screen") rememberHint();
+      if (this.root.dataset.prompt === "home-screen") remember(HINT_KEY, "1");
     });
     // Leaving full screen, often by an accidental gesture, pauses the run and offers it again.
     document.addEventListener("fullscreenchange", () => {
@@ -76,7 +61,7 @@ export class StartScreen {
       alreadyFull:
         Boolean(document.fullscreenElement) ||
         matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches,
-      hintSeen: hintSeen(),
+      hintSeen: recall(HINT_KEY) !== null,
     });
     this.root.hidden = prompt === null;
     if (prompt) this.root.dataset.prompt = prompt;

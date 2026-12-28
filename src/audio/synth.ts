@@ -1,0 +1,97 @@
+import type { Sound } from "./sfx";
+
+/** One tone or puff of noise that slides from one pitch to another and fades out. */
+interface Voice {
+  wave: OscillatorType | "noise";
+  /** In hertz. For noise, everything above this pitch is cut off. */
+  from: number;
+  to: number;
+  /** Seconds after the sound begins. */
+  at?: number;
+  length: number;
+  loud: number;
+}
+
+const VOICES: Record<Sound, Voice[]> = {
+  // A light upward swish.
+  leap: [
+    { wave: "sine", from: 280, to: 620, length: 0.13, loud: 0.3 },
+    { wave: "noise", from: 900, to: 3000, length: 0.1, loud: 0.12 },
+  ],
+  // Soft paws: a low thud, but not so low that a phone's speaker leaves it out.
+  land: [
+    { wave: "sine", from: 360, to: 130, length: 0.11, loud: 0.45 },
+    { wave: "noise", from: 1400, to: 300, length: 0.07, loud: 0.35 },
+  ],
+  // A bump, then an offended "mrow".
+  stumble: [
+    { wave: "noise", from: 1400, to: 150, length: 0.16, loud: 0.6 },
+    { wave: "triangle", from: 420, to: 640, at: 0.05, length: 0.12, loud: 0.3 },
+    { wave: "triangle", from: 620, to: 250, at: 0.13, length: 0.26, loud: 0.35 },
+  ],
+  // Two bright notes, high above everything else.
+  catch: [
+    { wave: "triangle", from: 1319, to: 1319, length: 0.12, loud: 0.3 },
+    { wave: "triangle", from: 1976, to: 1976, at: 0.07, length: 0.3, loud: 0.3 },
+  ],
+  // Four rising notes.
+  finish: [
+    { wave: "triangle", from: 523, to: 523, length: 0.2, loud: 0.3 },
+    { wave: "triangle", from: 659, to: 659, at: 0.11, length: 0.2, loud: 0.3 },
+    { wave: "triangle", from: 784, to: 784, at: 0.22, length: 0.2, loud: 0.3 },
+    { wave: "triangle", from: 1047, to: 1047, at: 0.33, length: 0.6, loud: 0.35 },
+  ],
+};
+
+/** A start or stop faster than this is heard as a click. */
+const ATTACK = 0.005;
+const SILENT = 0.0001;
+
+const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
+/** Half a second of noise, longer than any puff above. */
+function noise(context: BaseAudioContext): AudioBuffer {
+  let buffer = noises.get(context);
+  if (!buffer) {
+    buffer = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    noises.set(context, buffer);
+  }
+  return buffer;
+}
+
+export function synthesize(context: BaseAudioContext, output: AudioNode, sound: Sound): void {
+  for (const { wave, from, to, at = 0, length, loud } of VOICES[sound]) {
+    const start = context.currentTime + at;
+    const end = start + length;
+    const slide = (pitch: AudioParam) => {
+      pitch.setValueAtTime(from, start);
+      pitch.exponentialRampToValueAtTime(to, end);
+    };
+
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(loud, start + ATTACK);
+    envelope.gain.exponentialRampToValueAtTime(SILENT, end);
+    envelope.connect(output);
+
+    let source: AudioScheduledSourceNode;
+    if (wave === "noise") {
+      const puff = context.createBufferSource();
+      puff.buffer = noise(context);
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      slide(filter.frequency);
+      puff.connect(filter).connect(envelope);
+      source = puff;
+    } else {
+      const tone = context.createOscillator();
+      tone.type = wave;
+      slide(tone.frequency);
+      tone.connect(envelope);
+      source = tone;
+    }
+    source.start(start);
+    source.stop(end);
+  }
+}

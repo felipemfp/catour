@@ -185,3 +185,48 @@ it("letters typed during the next run do not reach the finish screen", async () 
   press("z", "Enter");
   expect([$("finish").hidden, sent.length]).toEqual([true, 0]);
 });
+
+describe("sound", () => {
+  const muted = () => $("mute").getAttribute("aria-pressed");
+  beforeEach(() => wait(500));
+
+  it("the run plays its sounds as they happen, and the finish once", async () => {
+    const { Sounds } = await import("../src/audio/sfx"); // the copy this page uses
+    const heard = vi.spyOn(Sounds.prototype, "play");
+    press("Escape");
+    await wait(500);
+    press("r");
+    await wait(500);
+    press("w");
+    await wait(50);
+    expect(heard.mock.calls).toEqual([["leap"]]);
+    await wait(1000);
+    expect(heard.mock.calls).toEqual([["leap"], ["land"]]);
+    await finishRun();
+    expect(heard.mock.calls.filter(([sound]) => sound === "finish")).toHaveLength(1);
+  });
+  it("M mutes, except while it is a letter for the initials", async () => {
+    press("m");
+    expect([slots(), muted()]).toEqual(["M", "false"]);
+    press("Escape");
+    await wait(500);
+    press("m");
+    expect(muted()).toBe("true");
+    press("m");
+    expect(muted()).toBe("false");
+  });
+  it("the button shows after a reload that the sound is off", async () => {
+    localStorage.setItem("catour.muted", "1");
+    vi.resetModules();
+    await import("../src/play");
+    expect(muted()).toBe("true");
+  });
+  it("the button mutes without restarting, and later keys do not press it again", async () => {
+    press("Escape");
+    await wait(500);
+    press("r");
+    click($("mute"));
+    press("Enter");
+    expect([muted(), text("run")]).toEqual(["true", "Run 2"]);
+  });
+});

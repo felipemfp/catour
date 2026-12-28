@@ -63,8 +63,23 @@
         background: #ff2b3d;
         box-shadow: 0 0 0.5rem #ff2b3d;
       }
-      #restart {
+      #mute {
+        display: grid;
+        place-items: center;
         margin-left: auto;
+        padding: 0;
+      }
+      #mute svg {
+        width: 1.5rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #mute[aria-pressed="true"] .waves,
+      #mute[aria-pressed="false"] .cross {
+        display: none;
       }
       button {
         min-width: 48px;
@@ -243,6 +258,13 @@
       <span id="timer">0.00</span>
       <span id="catch-count"><span class="dot"></span><span id="catches" aria-label="Catches">0</span></span>
       <span id="run"></span>
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />
+          <path class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+          <path class="cross" d="M17 9.5l5 5M22 9.5l-5 5" />
+        </svg>
+      </button>
       <button id="restart" type="button" aria-label="Restart the run">Restart</button>
     </div>
     <div id="finish" hidden>

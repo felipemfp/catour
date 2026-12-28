@@ -1,3 +1,4 @@
+import { Sounds, soundsFor } from "./audio/sfx";
 import { RunClock } from "./game/clock";
 import { initialState, step } from "./game/sim";
 import type { Move } from "./game/types";
@@ -25,6 +26,7 @@ let pending: Move[] = [];
 let run = 0;
 let lastFrame = 0;
 
+const sounds = new Sounds();
 const start = new StartScreen();
 const paused = () => document.hidden || heldUpright.matches || start.open;
 
@@ -36,6 +38,12 @@ function restart(): void {
   scene.reset();
   hud.showRun(++run);
   finish.hide();
+}
+
+function toggleMute(): void {
+  if (finish.busy) return; // M is then a letter for the initials
+  sounds.toggleMute();
+  hud.showMuted(sounds.muted);
 }
 
 function onMove(move: Move): void {
@@ -54,6 +62,7 @@ function frame(now: number): void {
     previous = state;
     state = step(state, pending, level);
     pending = [];
+    for (const sound of soundsFor(previous, state)) sounds.play(sound);
     if (state.phase === "finished") {
       previous = state;
       finish.show(state, run);
@@ -64,7 +73,8 @@ function frame(now: number): void {
   hud.update(state);
 }
 
-const hud = new Hud(restart);
+const hud = new Hud(restart, toggleMute);
+hud.showMuted(sounds.muted);
 const finish = new FinishScreen(level.id, restart);
 hud.showRun(++run);
 listenToKeyboard(onMove);
