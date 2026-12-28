@@ -116,7 +116,9 @@
         z-index: 1;
         padding: 0 1rem max(0.25rem, env(safe-area-inset-bottom));
         color: #fff;
-        font-size: 0.75rem;
+        font-size: min(0.75rem, 1.75vw); /* one line, below the buttons of the finish screen */
+        font-weight: 400;
+        white-space: nowrap;
         text-align: center;
         pointer-events: none;
       }

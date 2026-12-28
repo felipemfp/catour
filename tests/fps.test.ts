@@ -17,6 +17,9 @@ describe("measuring frames", () => {
   it("counts whole-millisecond clocks, which alternate between 16 and 17, as smooth", () => {
     expect(measure(Array.from({ length: 300 }, (_, i) => (i % 3 ? 17 : 16))).smooth).toBe(100);
   });
+  it("a frame of 17.5 ms is late", () => {
+    expect(measure(times(100, 17.5)).smooth).toBe(0);
+  });
   it("6 slow frames in 100 miss the target of 95%, 5 meet it", () => {
     expect(measure([...times(94, 16.7), ...times(6, 33.4)]).smooth).toBe(94);
     expect(measure([...times(95, 16.7), ...times(5, 33.4)]).smooth).toBe(95);

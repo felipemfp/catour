@@ -267,3 +267,12 @@ it("a dull tone goes through a filter, a plain one does not", () => {
   };
   expect([cutoffs(900), cutoffs()]).toEqual([[["lowpass", 900]], []]);
 });
+
+it("notes share a filter only when it is the same one", () => {
+  const context = new FakeContext();
+  const output = {} as AudioNode;
+  const tone = (dull: number) => ({ wave: "sawtooth" as const, from: 440, to: 440, length: 1, loud: 0.2, dull });
+  const hiss = { wave: "hiss" as const, from: 900, to: 900, length: 1, loud: 0.2 };
+  playVoices(context as unknown as AudioContext, output, [tone(900), tone(1800), tone(900), hiss], 0);
+  expect(context.filters.map((f) => [f.type, f.frequency.value])).toEqual([["lowpass", 900], ["lowpass", 1800], ["highpass", 900]]);
+});

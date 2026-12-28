@@ -1,8 +1,9 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { initialState } from "../src/game/sim";
 import { apartment } from "../src/levels/apartment";
 import { drawSolid, type View } from "../src/render/apartment";
 import { LaserDot } from "../src/render/dot";
+import { Scene } from "../src/render/scene";
 
 /** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
 function fakeCanvas() {
@@ -70,4 +71,18 @@ it("the glow grows smoothly as the dot comes onto the screen", () => {
   }
   expect(sizes.at(-1)! / sizes[0]!).toBeGreaterThan(1.5);
   sizes.forEach((size, i) => i && expect(size / sizes[i - 1]!).toBeLessThan(1.1));
+});
+
+it("the canvas is as sharp as the screen, up to 2 pixels per CSS pixel", () => {
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({}, { get: (_, key) => (String(key).startsWith("create") ? () => gradient : () => {}), set: () => true });
+  const size = (ratio: number) => {
+    vi.stubGlobal("window", { devicePixelRatio: ratio });
+    const canvas = { clientWidth: 800, clientHeight: 400, width: 0, height: 0, getContext: () => ctx };
+    const state = initialState();
+    new Scene(canvas as unknown as HTMLCanvasElement, [{ name: "living room", from: 0 }]).draw(apartment, state, state, 0, 0.016);
+    vi.unstubAllGlobals();
+    return [canvas.width, canvas.height];
+  };
+  expect([1, 1.5, 2, 3].map(size)).toEqual([[800, 400], [1200, 600], [1600, 800], [1600, 800]]);
 });

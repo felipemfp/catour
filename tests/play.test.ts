@@ -293,5 +293,28 @@ describe("?fps", () => {
     $("start").hidden = true;
     await wait(1000);
     expect(readout()!.textContent).toContain("slowest 16 ms");
+
+    // A hidden page gets no frames at all until it is shown again.
+    const real = window.requestAnimationFrame;
+    const held: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => held.push(frame));
+    await wait(20);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait(5000);
+    vi.stubGlobal("requestAnimationFrame", real);
+    held.forEach((frame) => real(frame));
+    await wait(1000);
+    expect(readout()!.textContent).toContain("slowest 16 ms");
   });
+});
+
+it("the counter follows the catches, back to zero for a new run", async () => {
+  const { Hud } = await import("../src/ui/hud");
+  const { initialState } = await import("../src/game/sim");
+  const hud = new Hud(() => {}, () => {}, () => {});
+  const shown = (catches: number) => {
+    hud.update({ ...initialState(), dot: { lead: 5, catches } });
+    return text("catches");
+  };
+  expect([shown(1), shown(1), shown(2), shown(0)]).toEqual(["1", "1", "2", "0"]);
 });
