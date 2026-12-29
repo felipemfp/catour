@@ -15,7 +15,7 @@ const [BACK, BOARD] = ["#46669a", "#3e5c8e"];
 const GOODS = ["#587db2", "#6086ba", "#527399", "#6a8abf"];
 const COLD = "#86a9d8";
 const CEILING = "#34507f";
-/** Pillars on this side. */
+/** Pillars along the back wall, and the front wall. */
 const PILLAR = "#45629a";
 /** Lines on dark things that need more than one shade. */
 const [DIM, PALE] = ["#1d2549", "#46538c"];
@@ -25,7 +25,7 @@ const FAR = 0.55;
 const BAY = 3.6;
 const ROOF = 4.5;
 
-type Bay = "window" | "fruit" | "tins" | "cold" | "cartons" | "bottles" | "loaves";
+type Bay = "window" | "shutter" | "news" | "fruit" | "tins" | "cold" | "cartons" | "bottles" | "loaves";
 /** The departments: up to so many metres along the level, these come in turn along the back wall. */
 const DEPARTMENTS: readonly [to: number, ...bays: Bay[]][] = [
   [62, "fruit", "window", "fruit"],
@@ -34,7 +34,7 @@ const DEPARTMENTS: readonly [to: number, ...bays: Bay[]][] = [
   [262, "cartons", "cartons", "window"],
   [318, "bottles", "cold", "bottles", "window"],
   [350, "loaves", "loaves", "window"],
-  [Infinity, "window", "tins"],
+  [Infinity, "shutter", "news"],
 ];
 const bayAt = (i: number): Bay => {
   const [, ...bays] = DEPARTMENTS.find(([to]) => (i * BAY) / FAR < to)!;
@@ -55,6 +55,7 @@ function drawBackWall(ctx: CanvasRenderingContext2D, view: View): void {
   const from = Math.floor(shift / BAY) - 1;
   const to = Math.ceil((shift + width / scale) / BAY);
   for (let i = from; i <= to; i++) drawBay(ctx, box, i, bayAt(i), at, py, scale);
+  for (let i = from; i <= to; i++) if (i % 3 === 0) drawPillar(ctx, box, i, at, py, scale);
   // The ceiling, with lamps on wires. Few of them are on at night.
   ctx.fillStyle = CEILING;
   ctx.fillRect(0, 0, width, Math.max(0, py(ROOF)));
@@ -81,7 +82,7 @@ function drawBackWall(ctx: CanvasRenderingContext2D, view: View): void {
 /** One piece of the back wall: a window to the street, or shelves with what this department sells. */
 function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, kind: Bay, at: (x: number) => number, py: (y: number) => number, scale: number): void {
   const x = i * BAY;
-  if (kind === "window") {
+  if (kind === "window" || kind === "shutter") {
     ctx.fillStyle = "#3f5c90";
     box(x + 0.2, 0.75, 3.2, 2.6);
     ctx.fillStyle = "#93aaea";
@@ -93,6 +94,12 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, kind: Bay, 
     ctx.fillStyle = "#3f5c90";
     box(x + 1.77, 0.85, 0.07, 2.4);
     box(x + 0.3, 2.65, 3, 0.06);
+    if (kind === "shutter") { // half down, because the shop is closed
+      ctx.fillStyle = "#5876ae";
+      box(x + 0.3, 1.9 + dice(i, 6, 3) * 0.2, 3, 1.4 - dice(i, 6, 3) * 0.2);
+      ctx.fillStyle = BOARD;
+      for (let y = 1.9 + dice(i, 6, 3) * 0.2; y < 3.25; y += 0.2) box(x + 0.3, y, 3, 0.04);
+    }
     ctx.fillStyle = BACK;
     box(x + 0.1, 0.65, 3.4, 0.12);
     box(x + 0.1, 0, 3.4, 0.4);
@@ -120,7 +127,7 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, kind: Bay, 
     }
     return;
   }
-  const [rows, rise] = kind === "cartons" ? [3, 1] : kind === "fruit" ? [4, 0.75] : [5, 0.6];
+  const [rows, rise] = kind === "cartons" ? [3, 1] : kind === "fruit" || kind === "news" ? [4, 0.75] : [5, 0.6];
   for (let row = 0; row < rows; row++) {
     const y = 0.12 + row * rise;
     ctx.fillStyle = BOARD;
@@ -139,6 +146,14 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, kind: Bay, 
       }
     } else if (kind === "loaves") {
       for (let k = 0; k < 6; k++) { if (!dice(i * 6 + k, 35 + row, 6)) continue; goods(k, row); box(x + 0.18 + k * 0.56, y, 0.46, 0.15); box(x + 0.24 + k * 0.56, y + 0.15, 0.34, 0.07); }
+    } else if (kind === "news") {
+      for (let k = 0; k < 6; k++) {
+        goods(k, row);
+        box(x + 0.2 + k * 0.55, y, 0.44, 0.6);
+        ctx.fillStyle = BACK;
+        box(x + 0.26 + k * 0.55, y + 0.43, 0.32, 0.09);
+        if (dice(i * 6 + k, 45 + row, 2)) box(x + 0.26 + k * 0.55, y + 0.08, 0.32, 0.27);
+      }
     } else { // trays of fruit
       for (let tray = 0; tray < 3; tray++) {
         goods(tray, row);
@@ -156,81 +171,84 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, kind: Bay, 
   }
 }
 
-/** What hangs or stands along the way only for the looks. */
-interface Extra { x: number; kind: "sign" | "poster" | "clock" }
-const EXTRAS = ["sign", "poster", "sign", "clock"] as const;
-/** Something every few metres, but not where an obstacle, the shelves or the way out is. */
-function extras(solids: readonly Solid[], length: number): Extra[] {
-  const found: Extra[] = [];
+/** Stands where two cases meet, with a clock or an advertisement for milk on it. */
+function drawPillar(ctx: CanvasRenderingContext2D, box: Box, i: number, at: (x: number) => number, py: (y: number) => number, scale: number): void {
+  const x = i * BAY - 0.5;
+  ctx.fillStyle = PILLAR;
+  box(x, 0, 1, ROOF);
+  ctx.fillStyle = BOARD;
+  box(x, 0, 0.05, ROOF);
+  box(x + 0.95, 0, 0.05, ROOF);
+  box(x, 0, 1, 0.16);
+  if (i % 6 === 0) { // ten past three
+    for (const [colour, radius] of [[DECOR, 0.33], ["#a9bbf2", 0.26]] as const) {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.arc(at(x + 0.5), py(2.5), radius * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = DECOR;
+    ctx.lineWidth = 0.05 * scale;
+    ctx.beginPath();
+    ctx.moveTo(at(x + 0.67), py(2.47));
+    ctx.lineTo(at(x + 0.5), py(2.5));
+    ctx.lineTo(at(x + 0.68), py(2.61));
+    ctx.stroke();
+    return;
+  }
+  ctx.fillStyle = "#3d5390";
+  box(x + 0.15, 1.6, 0.7, 1);
+  ctx.fillStyle = "#8fa3e0";
+  box(x + 0.36, 1.72, 0.28, 0.5);
+  box(x + 0.42, 2.22, 0.16, 0.1);
+  box(x + 0.44, 2.32, 0.12, 0.13);
+}
+
+/** Where a sign hangs: every few metres, but not where an obstacle, the shelves or the way out is. */
+function signs(solids: readonly Solid[], length: number): number[] {
+  const found: number[] = [];
   for (let x = -8; x < length + 40; x += 1.7) {
     if (x > length - 8.5 && x < length + 7.5) continue;
-    const last = found.at(-1);
-    if (last && x - last.x < 6.5) continue;
-    if (solids.some((o) => o.x < x + 2.4 && o.x + o.w > x - 1)) continue;
-    found.push({ x, kind: EXTRAS[found.length % EXTRAS.length]! });
+    if (x - (found.at(-1) ?? -Infinity) < 10) continue;
+    if (!solids.some((o) => o.x < x + 2.4 && o.x + o.w > x - 1)) found.push(x);
   }
   return found;
 }
 
-function drawExtra(ctx: CanvasRenderingContext2D, { x, kind }: Extra, view: View): void {
+/** Hangs from the ceiling and shows what is sold here. */
+function drawSign(ctx: CanvasRenderingContext2D, x: number, view: View): void {
   const { box, disc, line, shape } = pen(ctx, { x, y: 0, w: 0, h: 0 }, view);
-  if (kind === "sign") { // hangs from the ceiling and shows what is sold here
-    ctx.fillStyle = DECOR;
-    box(0.2, 3.1, 0.03, 7);
-    box(1.27, 3.1, 0.03, 7);
-    box(0, 2.5, 1.5, 0.62);
-    ctx.fillStyle = ctx.strokeStyle = "#8fa3e0";
-    if (x < 62) { // apples
-      for (const dx of [0.5, 0.75, 1]) { disc(dx, 2.77, 0.13); box(dx, 2.88, 0.03, 0.12); }
-    } else if (x < 138) { // tins of fish, the cat's favourite
-      ctx.beginPath();
-      ctx.ellipse(view.px(x + 0.66), view.py(2.81), 0.3 * view.scale, 0.15 * view.scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      shape(0.9, 2.81, 1.14, 2.97, 1.14, 2.65);
-    } else if (x < 190) { // frozen
-      ctx.lineWidth = 0.05 * view.scale;
-      for (const [dx, dy] of [[0.22, 0], [0.11, 0.19], [-0.11, 0.19]] as const) line(0.75 - dx, 2.81 - dy, 0.75 + dx, 2.81 + dy);
-    } else if (x < 262) { // cartons
-      box(0.42, 2.6, 0.3, 0.24);
-      box(0.78, 2.6, 0.3, 0.24);
-      box(0.6, 2.87, 0.3, 0.18);
-    } else if (x < 318) { // bottles
-      for (const dx of [0.45, 0.69, 0.93]) { box(dx, 2.58, 0.13, 0.28); box(dx + 0.04, 2.86, 0.05, 0.16); }
-    } else if (x < 350) { // bread
-      for (const dx of [0.3, 0.62, 0.94]) shape(dx, 2.62, dx + 0.1, 2.62, dx + 0.28, 3, dx + 0.18, 3);
-    } else { // the way to the tills
-      box(0.35, 2.76, 0.5, 0.1);
-      shape(0.8, 2.6, 0.8, 3.02, 1.15, 2.81);
-    }
-    return;
-  }
-  // A pillar, up to beyond the top of the screen.
-  ctx.fillStyle = PILLAR;
-  box(0, 0, 1.3, 11);
-  ctx.fillStyle = BOARD;
-  box(0, 0, 0.06, 11);
-  box(1.24, 0, 0.06, 11);
-  box(0, 0, 1.3, 0.16);
-  ctx.fillStyle = ctx.strokeStyle = DECOR;
-  if (kind === "clock") { // ten past three
-    disc(0.65, 2.3, 0.36);
-    ctx.fillStyle = "#a9bbf2";
-    disc(0.65, 2.3, 0.29);
+  ctx.fillStyle = DECOR;
+  box(0.2, 3.1, 0.03, 7);
+  box(1.27, 3.1, 0.03, 7);
+  box(0, 2.5, 1.5, 0.62);
+  ctx.fillStyle = ctx.strokeStyle = "#8fa3e0";
+  if (x < 62) { // apples
+    for (const dx of [0.5, 0.75, 1]) { disc(dx, 2.77, 0.13); box(dx, 2.88, 0.03, 0.12); }
+  } else if (x < 138) { // tins of fish, the cat's favourite
+    ctx.beginPath();
+    ctx.ellipse(view.px(x + 0.66), view.py(2.81), 0.3 * view.scale, 0.15 * view.scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    shape(0.9, 2.81, 1.14, 2.97, 1.14, 2.65);
+  } else if (x < 190) { // frozen
     ctx.lineWidth = 0.05 * view.scale;
-    line(0.65, 2.3, 0.82, 2.27);
-    line(0.65, 2.3, 0.84, 2.42);
-    return;
+    for (const [dx, dy] of [[0.22, 0], [0.11, 0.19], [-0.11, 0.19]] as const) line(0.75 - dx, 2.81 - dy, 0.75 + dx, 2.81 + dy);
+  } else if (x < 262) { // cartons
+    box(0.42, 2.6, 0.3, 0.24);
+    box(0.78, 2.6, 0.3, 0.24);
+    box(0.6, 2.87, 0.3, 0.18);
+  } else if (x < 318) { // bottles
+    for (const dx of [0.45, 0.69, 0.93]) { box(dx, 2.58, 0.13, 0.28); box(dx + 0.04, 2.86, 0.05, 0.16); }
+  } else if (x < 350) { // bread
+    for (const dx of [0.3, 0.62, 0.94]) shape(dx, 2.62, dx + 0.1, 2.62, dx + 0.28, 3, dx + 0.18, 3);
+  } else { // the way to the tills
+    box(0.35, 2.76, 0.5, 0.1);
+    shape(0.8, 2.6, 0.8, 3.02, 1.15, 2.81);
   }
-  // Special offer: milk.
-  box(0.2, 1.15, 0.9, 1.25);
-  ctx.fillStyle = "#8fa3e0";
-  box(0.49, 1.3, 0.32, 0.55);
-  shape(0.49, 1.85, 0.57, 2, 0.73, 2, 0.81, 1.85);
-  box(0.57, 2, 0.16, 0.12);
 }
 
-function drawShopFloor(ctx: CanvasRenderingContext2D, view: View, things: readonly Extra[]): void {
-  for (const thing of things) if (thing.x > view.left - 2 && thing.x < view.right + 1) drawExtra(ctx, thing, view);
+function drawShopFloor(ctx: CanvasRenderingContext2D, view: View, hanging: readonly number[]): void {
+  for (const x of hanging) if (x > view.left - 2 && x < view.right + 1) drawSign(ctx, x, view);
   const { px, py, left, right, scale, width, pixels } = view;
   if (py(0) >= pixels) return;
   ctx.fillStyle = FLOOR;
@@ -294,7 +312,7 @@ function drawDoor(ctx: CanvasRenderingContext2D, view: View, x: number, floor: n
 
 function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
   const { w, h } = o;
-  const { box, line, disc, round } = pen(ctx, o, view);
+  const { box, line, disc } = pen(ctx, o, view);
   ctx.fillStyle = ctx.strokeStyle = DECOR;
   ctx.lineWidth = 0.05 * view.scale;
   switch ((o as ShopThing).look) {
@@ -317,14 +335,20 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
         disc(x + (i - 2) * 0.05, h + tall, 0.075);
       }
       break;
-    case "till": // the screen, and the bar between two people's shopping
-      box(w - 0.75, h, 0.08, 0.38);
-      box(w - 0.98, h + 0.32, 0.55, 0.36);
+    case "till": { // its number, hung well above the cat
+      const y = h + 1.65;
+      for (const x of [w / 2 - 0.25, w / 2 + 0.22]) box(x, y + 0.6, 0.03, 7);
+      box(w / 2 - 0.4, y, 0.8, 0.62);
       ctx.fillStyle = "#8fa3e0";
-      box(w - 0.92, h + 0.38, 0.43, 0.24);
+      if (o.x < 365) { box(w / 2 - 0.02, y + 0.1, 0.09, 0.42); box(w / 2 - 0.1, y + 0.43, 0.09, 0.09); }
+      else {
+        for (const up of [0.1, 0.27, 0.44]) box(w / 2 - 0.13, y + up, 0.27, 0.08);
+        box(w / 2 + 0.05, y + 0.27, 0.09, 0.25);
+        box(w / 2 - 0.13, y + 0.1, 0.09, 0.25);
+      }
       break;
-    case "deli": box(w - 0.7, h, 0.45, 0.1); box(w - 0.5, h + 0.1, 0.05, 0.14); round(w - 0.8, h + 0.22, 0.65, 0.07, 0.03); break; // scales
-    case "cart": for (const x of [0.25, w - 0.25]) disc(x, -0.1, 0.1); box(w - 0.12, h - 0.02, 0.05, 0.3); break;
+    }
+    case "cart": for (const x of [0.25, w - 0.25]) disc(x, -0.1, 0.1); break;
     case "pallets": for (const x of [0.15, w / 2 - 0.1, w - 0.35]) box(x, -0.2, 0.2, 0.22); break;
     case "bread": case "papers": case "sweets": // on wheels
       for (const x of [0.16, w - 0.16]) { box(x - 0.03, -0.12, 0.06, 0.14); disc(x, -0.13, 0.07); }
@@ -333,13 +357,14 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       for (const x of [0.08, w - 0.18]) box(x, -0.2, 0.1, 0.22);
       break;
     case "banner": box(-0.1, h - 0.02, w + 0.2, 0.06); break;
-    case "shelf": { // what holds it up, with cartons on the board below it
-      for (const x of [0.12, w / 2 - 0.04, w - 0.2]) box(x, -o.y, 0.08, o.y);
-      box(0.12, -1.05, w - 0.24, 0.06);
-      ctx.fillStyle = "#4a5e9b"; // paler, or they look like something to bump into
-      for (let x = 0.3, i = Math.round(o.x); x + 0.7 < w - 0.1; x += 0.85, i++) if (dice(i, 60, 4)) box(x, -0.99, 0.7, 0.35 + dice(i, 61, 4) * 0.1);
-      line(0.16, -2.6, w / 2, -1.1);
-      line(w - 0.16, -2.6, w / 2, -1.1);
+    case "shelf": { // a girder on two posts, with price tags. Below it the way is open, also over what stands there.
+      for (const x of [0.12, w - 0.2]) box(x, -o.y, 0.08, o.y);
+      box(0.12, -0.36, w - 0.24, 0.05);
+      ctx.lineWidth = 0.035 * view.scale;
+      const n = Math.round((w - 0.3) / 0.6);
+      for (let k = 0; k < n; k++) line(0.15 + (k * (w - 0.3)) / n, k % 2 ? 0 : -0.33, 0.15 + ((k + 1) * (w - 0.3)) / n, k % 2 ? -0.33 : 0);
+      ctx.fillStyle = "#8fa3e0";
+      for (let x = 0.9; x < w - 0.6; x += 1.5) box(x, -0.42, 0.26, 0.16);
       break;
     }
   }
@@ -509,11 +534,11 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
 
 /** Between the shelves of a small shop. */
 export function inTheShop({ solids, length }: Pick<Level, "solids" | "length">): Scenery {
-  const things = extras(solids, length);
+  const hanging = signs(solids, length);
   return {
     background: drawBackWall,
     goal: drawDoor,
-    floor: (ctx, view) => drawShopFloor(ctx, view, things),
+    floor: (ctx, view) => drawShopFloor(ctx, view, hanging),
     behind: drawBehind,
     solid: drawThing,
   };

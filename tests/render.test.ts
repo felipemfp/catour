@@ -86,6 +86,8 @@ it("shop: decoration keeps clear of the obstacles, the shelves and the way out",
   inTheShop(shop).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: 0 });
   const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top + r.h }]), ...points, ...circles].map(({ x, y }) => ({ x: x / M, y: -y / M }));
   expect(xs.length).toBeGreaterThan(200);
+  // What moves as fast as the obstacles hangs high. Whatever reaches the floor belongs to the back wall.
+  expect(xs.filter((p) => p.y > 0.05 && p.y < 2.4)).toEqual([]);
   for (const o of shop.solids as ShopThing[]) {
     // Above an obstacle there must be room for a leap, and on the shelves for the cat.
     const near = xs.filter((p) => p.x > o.x - 0.7 && p.x < o.x + o.w + 0.7 && p.y > 0 && p.y < o.y + o.h + (o.look === "shelf" ? 1.5 : 0.5));
@@ -94,14 +96,28 @@ it("shop: decoration keeps clear of the obstacles, the shelves and the way out",
   expect(xs.filter((p) => p.x > shop.length - 6 && p.x < shop.length + 6), "at the way out").toEqual([]);
 });
 
-it("shop: what hangs under or stands behind the shelves leaves the way below them open", () => {
+it("shop: nothing stands in the way of a cat that runs over things or below the shelves", () => {
   const M = 100;
-  for (const o of shop.solids as ShopThing[]) {
-    if (o.look !== "shelf") continue;
-    const { ctx, rects } = fakeCanvas();
-    inTheShop(shop).behind(ctx, o, { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M });
-    // Only thin posts reach down to where the cat runs.
-    for (const r of rects) if (-(r.top + r.h) / M < 1.5) expect(r.w / M, `under the shelf at ${o.x}`).toBeLessThan(0.15);
+  const scenery = inTheShop(shop);
+  const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
+  const things = shop.solids as ShopThing[];
+  for (const o of things) {
+    const { ctx, rects, circles, points } = fakeCanvas();
+    scenery.behind(ctx, o, close);
+    const drawn = [...rects.map((r) => ({ x: r.x, to: r.x + r.w, y: -(r.top + r.h), top: -r.top })), ...circles.map((c) => ({ x: c.x - c.radius, to: c.x + c.radius, y: -c.y - c.radius, top: -c.y + c.radius })), ...points.map((q) => ({ x: q.x, to: q.x, y: -q.y, top: -q.y }))]
+      .map((r) => ({ x: r.x / M, to: r.to / M, y: r.y / M, top: r.top / M }));
+    if (o.look === "shelf") {
+      // Only thin posts reach down to where the cat runs, and none where something stands: it can go under that or over it.
+      const others = things.filter((t) => t.y < 1 && t.look !== "banner" && t.x < o.x + o.w && t.x + t.w > o.x);
+      for (const r of drawn) {
+        if (r.y > 2.25) continue;
+        expect(r.to - r.x, `under the shelf at ${o.x}`).toBeLessThan(0.15);
+        for (const t of others) expect(r.to < t.x || r.x > t.x + t.w, `${r.x} is at the ${t.look} below the shelf at ${o.x}`).toBe(true);
+      }
+    } else if (o.w >= 2) {
+      const top = o.y + o.h;
+      expect(drawn.filter((r) => r.top > top + 0.15 && r.y < top + 1.2), `on the ${o.look} at ${o.x}`).toEqual([]);
+    }
   }
 });
 

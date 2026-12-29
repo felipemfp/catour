@@ -672,7 +672,7 @@ Previews and local servers offer all of them; the live site waits until each is 
 ### Task 31: Corner shop drawn
 
 **Acceptance criteria:**
-- [x] The inside of a small shop: the back wall changes with the departments (fruit, tins, freezers, stockroom, drinks, bread, tills), twenty kinds of things; the finish is the open door to the street
+- [x] The inside of a small shop: the back wall changes with the departments (fruit, tins, freezers, stockroom, drinks, bread, tills), 21 kinds of things; the finish is the open door to the street
 - [x] Every solid is drawn as exactly its collision box; the level itself is unchanged
 - [x] The other levels look exactly as before, and a frame takes no more than 1.3 times as long as in the apartment
 - [ ] Felipe has seen it on a phone
