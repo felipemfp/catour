@@ -3,11 +3,13 @@ import { initialState, step } from "../src/game/sim";
 import { CHOICES } from "../src/levels";
 import { apartment } from "../src/levels/apartment";
 import { rooftops } from "../src/levels/rooftops";
-import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
+import { drawBackground, drawSolid, drawVacuum, indoors } from "../src/render/apartment";
 import type { Level, Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
+import { neighbour } from "../src/levels/neighbour";
 import { shop } from "../src/levels/shop";
 import { stairwell } from "../src/levels/stairwell";
+import { nextDoor, type HomeThing } from "../src/render/nextdoor";
 import { inTheShop, type ShopThing } from "../src/render/shop";
 import { upTheStairs, type StairThing } from "../src/render/stairwell";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
@@ -38,7 +40,7 @@ function fakeCanvas() {
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop.solid, shop.solids]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop.solid, shop.solids], ["next door", nextDoor(neighbour).solid, neighbour.solids], ["vacuums", drawVacuum, neighbour.vacuums!]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
@@ -58,9 +60,9 @@ it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing
 });
 
 /** What the cat stands on, or climbs. */
-const WAYS = ["roof", "plank", "floor", "board", "rug", "shelf", "banner"];
-it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids], ["shop", shop.solids]])("%s: no two obstacles in a row look the same", (_, solids) => {
-  const looks = (solids as (RoofThing | StairThing | ShopThing)[]).map((o) => o.look);
+const WAYS = ["roof", "plank", "floor", "board", "rug", "shelf", "banner", "carpet"];
+it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids], ["shop", shop.solids], ["next door", neighbour.solids]])("%s: no two obstacles in a row look the same", (_, solids) => {
+  const looks = (solids as (RoofThing | StairThing | ShopThing | HomeThing)[]).map((o) => o.look);
   expect(looks.every(Boolean)).toBe(true);
   const obstacles = looks.filter((look) => !WAYS.includes(look));
   obstacles.forEach((look, i) => expect(look, `obstacle ${i}`).not.toBe(obstacles[i - 1]));
@@ -81,27 +83,28 @@ it("stairwell: decoration keeps clear of the obstacles, the walls and the places
   expect(xs.filter((p) => p.y > 20 && p.x > stairwell.length - 8 && p.x < stairwell.length + 6), "at the way out").toEqual([]);
 });
 
-it("shop: no decoration moves along with the obstacles, so none can hang or stand where the cat flies or lands", () => {
+const INSIDE: [string, Scenery, Solid[]][] = [["shop", inTheShop, shop.solids], ["next door", nextDoor(neighbour), neighbour.solids]];
+it.each(INSIDE)("%s: no decoration moves along with the obstacles, so none can hang or stand where the cat flies or lands", (_, scenery) => {
   const M = 100;
   const { ctx, rects, circles, points } = fakeCanvas();
-  inTheShop.floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: 100 });
+  scenery.floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: 100 });
   expect(rects.length).toBeGreaterThan(100);
   const above = [...rects.map((r) => r.top), ...points.map((q) => q.y), ...circles.map((c) => c.y - c.radius)].filter((top) => top < -0.05 * M);
   expect(above).toEqual([]);
 });
 
-it("shop: nothing stands in the way of a cat that runs over things or below the shelves", () => {
+it.each(INSIDE)("%s: nothing stands in the way of a cat that runs over things or below the shelves", (_, scenery, solids) => {
   const M = 100;
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
-  const things = shop.solids as ShopThing[];
+  const things = solids as (ShopThing | HomeThing)[];
   for (const o of things) {
     const { ctx, rects, circles, points } = fakeCanvas();
-    inTheShop.behind(ctx, o, close);
+    scenery.behind(ctx, o, close);
     const drawn = [...rects.map((r) => ({ x: r.x, to: r.x + r.w, y: -(r.top + r.h), top: -r.top })), ...circles.map((c) => ({ x: c.x - c.radius, to: c.x + c.radius, y: -c.y - c.radius, top: -c.y + c.radius })), ...points.map((q) => ({ x: q.x, to: q.x, y: -q.y, top: -q.y }))]
       .map((r) => ({ x: r.x / M, to: r.to / M, y: r.y / M, top: r.top / M }));
     if (o.look === "shelf") {
       // Only thin posts reach down to where the cat runs, and none where something stands: it can go under that or over it.
-      const others = things.filter((t) => t.y < 1 && t.look !== "banner" && t.x < o.x + o.w && t.x + t.w > o.x);
+      const others = things.filter((t) => t.y < 1 && !t.clingable && t.x < o.x + o.w && t.x + t.w > o.x);
       for (const r of drawn) {
         if (r.y > 2.25) continue;
         expect(r.to - r.x, `under the shelf at ${o.x}`).toBeLessThan(0.15);
@@ -111,6 +114,22 @@ it("shop: nothing stands in the way of a cat that runs over things or below the 
       const top = o.y + o.h;
       expect(drawn.filter((r) => r.top > top + 0.15 && r.y < top + 2), `on the ${o.look} at ${o.x}`).toEqual([]);
     }
+  }
+});
+
+it("next door: below the furniture that a vacuum drives under there are only thin legs, so that the gap is seen", () => {
+  const M = 100;
+  const scenery = nextDoor(neighbour);
+  const under = neighbour.solids.filter((o) => o.y > 0.3 && o.y < 0.5);
+  expect(under.length).toBeGreaterThan(12);
+  for (const o of under) {
+    const { ctx, rects, circles, points } = fakeCanvas();
+    scenery.behind(ctx, o, { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M });
+    const low = rects.filter((r) => -(r.top + r.h) < (o.y - 0.05) * M);
+    const name = `${(o as HomeThing).look} at ${o.x}`;
+    expect(low.length, name).toBeGreaterThanOrEqual(2);
+    for (const r of low) expect(r.w, name).toBeLessThanOrEqual(0.1 * M);
+    expect([...circles, ...points].filter((q) => -q.y < (o.y - 0.05) * M), name).toEqual([]);
   }
 });
 
