@@ -1,4 +1,4 @@
-import type { Level, Solid } from "../game/types";
+import type { Solid } from "../game/types";
 import { DECOR, DETAIL, dice, EDGE, fillSolid, FLOOR, FOLD, LAMP, lightSolid, pen, SOLID, type Box, type Scenery, type View } from "./scenery";
 
 /** What a solid is, so that it can be drawn. The simulation ignores `look`. */
@@ -56,6 +56,10 @@ function drawBackWall(ctx: CanvasRenderingContext2D, view: View): void {
   const to = Math.ceil((shift + width / scale) / BAY);
   for (let i = from; i <= to; i++) drawBay(ctx, box, i, bayAt(i), at, py, scale);
   for (let i = from; i <= to; i++) if (i % 3 === 0) drawPillar(ctx, box, i, at, py, scale);
+  for (let i = from; i <= to; i++) {
+    const kind = bayAt(i);
+    if (kind === "news" || (i % 2 === 0 && kind !== "window" && kind !== "shutter")) drawHeader(ctx, box, i, kind, at, py, scale);
+  }
   // The ceiling, with lamps on wires. Few of them are on at night.
   ctx.fillStyle = CEILING;
   ctx.fillRect(0, 0, width, Math.max(0, py(ROOF)));
@@ -204,51 +208,43 @@ function drawPillar(ctx: CanvasRenderingContext2D, box: Box, i: number, at: (x: 
   box(x + 0.44, 2.32, 0.12, 0.13);
 }
 
-/** Where a sign hangs: every few metres, but not where an obstacle, the shelves or the way out is. */
-function signs(solids: readonly Solid[], length: number): number[] {
-  const found: number[] = [];
-  for (let x = -8; x < length + 40; x += 1.7) {
-    if (x > length - 8.5 && x < length + 7.5) continue;
-    if (x - (found.at(-1) ?? -Infinity) < 10) continue;
-    if (!solids.some((o) => o.x < x + 2.4 && o.x + o.w > x - 1)) found.push(x);
-  }
-  return found;
-}
-
-/** Hangs from the ceiling and shows what is sold here. */
-function drawSign(ctx: CanvasRenderingContext2D, x: number, view: View): void {
-  const { box, disc, line, shape } = pen(ctx, { x, y: 0, w: 0, h: 0 }, view);
-  ctx.fillStyle = DECOR;
-  box(0.2, 3.1, 0.03, 7);
-  box(1.27, 3.1, 0.03, 7);
-  box(0, 2.5, 1.5, 0.62);
-  ctx.fillStyle = ctx.strokeStyle = "#8fa3e0";
-  if (x < 62) { // apples
-    for (const dx of [0.5, 0.75, 1]) { disc(dx, 2.77, 0.13); box(dx, 2.88, 0.03, 0.12); }
-  } else if (x < 138) { // tins of fish, the cat's favourite
+/** The board on top of a case that shows what is in it. */
+function drawHeader(ctx: CanvasRenderingContext2D, box: Box, i: number, kind: Bay, at: (x: number) => number, py: (y: number) => number, scale: number): void {
+  const x = i * BAY + BAY / 2;
+  const disc = (dx: number, y: number, radius: number) => {
     ctx.beginPath();
-    ctx.ellipse(view.px(x + 0.66), view.py(2.81), 0.3 * view.scale, 0.15 * view.scale, 0, 0, Math.PI * 2);
+    ctx.arc(at(x + dx), py(y), radius * scale, 0, Math.PI * 2);
     ctx.fill();
-    shape(0.9, 2.81, 1.14, 2.97, 1.14, 2.65);
-  } else if (x < 190) { // frozen
-    ctx.lineWidth = 0.05 * view.scale;
-    for (const [dx, dy] of [[0.22, 0], [0.11, 0.19], [-0.11, 0.19]] as const) line(0.75 - dx, 2.81 - dy, 0.75 + dx, 2.81 + dy);
-  } else if (x < 262) { // cartons
-    box(0.42, 2.6, 0.3, 0.24);
-    box(0.78, 2.6, 0.3, 0.24);
-    box(0.6, 2.87, 0.3, 0.18);
-  } else if (x < 318) { // bottles
-    for (const dx of [0.45, 0.69, 0.93]) { box(dx, 2.58, 0.13, 0.28); box(dx + 0.04, 2.86, 0.05, 0.16); }
-  } else if (x < 350) { // bread
-    for (const dx of [0.3, 0.62, 0.94]) shape(dx, 2.62, dx + 0.1, 2.62, dx + 0.28, 3, dx + 0.18, 3);
-  } else { // the way to the tills
-    box(0.35, 2.76, 0.5, 0.1);
-    shape(0.8, 2.6, 0.8, 3.02, 1.15, 2.81);
-  }
+  };
+  const shape = (...corners: number[]) => {
+    ctx.beginPath();
+    for (let k = 0; k < corners.length; k += 2) ctx.lineTo(at(x + corners[k]!), py(corners[k + 1]!));
+    ctx.fill();
+  };
+  ctx.fillStyle = "#3d5390";
+  box(x - 0.8, 3.1, 1.6, 0.44);
+  ctx.fillStyle = ctx.strokeStyle = "#8fa3e0";
+  if (kind === "fruit") for (const dx of [-0.26, 0, 0.26]) { disc(dx, 3.28, 0.1); box(x + dx - 0.015, 3.36, 0.03, 0.1); }
+  else if (kind === "tins") { // fish, the cat's favourite
+    ctx.beginPath();
+    ctx.ellipse(at(x - 0.08), py(3.32), 0.26 * scale, 0.12 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    shape(0.13, 3.32, 0.34, 3.45, 0.34, 3.19);
+  } else if (kind === "cold") {
+    ctx.lineWidth = 0.045 * scale;
+    ctx.beginPath();
+    for (const [dx, dy] of [[0.17, 0], [0.085, 0.147], [-0.085, 0.147]] as const) {
+      ctx.moveTo(at(x - dx), py(3.32 - dy));
+      ctx.lineTo(at(x + dx), py(3.32 + dy));
+    }
+    ctx.stroke();
+  } else if (kind === "cartons") for (const [dx, y] of [[-0.24, 3.16], [0.02, 3.16], [-0.11, 3.34]] as const) box(x + dx, y, 0.22, 0.15);
+  else if (kind === "bottles") for (const dx of [-0.26, -0.05, 0.16]) { box(x + dx, 3.16, 0.11, 0.2); box(x + dx + 0.035, 3.36, 0.04, 0.11); }
+  else if (kind === "loaves") for (const dx of [-0.4, -0.12, 0.16]) shape(dx, 3.18, dx + 0.09, 3.18, dx + 0.25, 3.46, dx + 0.16, 3.46);
+  else { box(x - 0.35, 3.28, 0.45, 0.08); shape(0.05, 3.16, 0.05, 3.48, 0.35, 3.32); } // the way out
 }
 
-function drawShopFloor(ctx: CanvasRenderingContext2D, view: View, hanging: readonly number[]): void {
-  for (const x of hanging) if (x > view.left - 2 && x < view.right + 1) drawSign(ctx, x, view);
+function drawShopFloor(ctx: CanvasRenderingContext2D, view: View): void {
   const { px, py, left, right, scale, width, pixels } = view;
   if (py(0) >= pixels) return;
   ctx.fillStyle = FLOOR;
@@ -336,7 +332,7 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       }
       break;
     case "till": { // its number, hung well above the cat
-      const y = h + 1.65;
+      const y = h + 2.1;
       for (const x of [w / 2 - 0.25, w / 2 + 0.22]) box(x, y + 0.6, 0.03, 7);
       box(w / 2 - 0.4, y, 0.8, 0.62);
       ctx.fillStyle = "#8fa3e0";
@@ -428,9 +424,9 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       const tall = (h - 0.1) / rows;
       for (let row = 0; row < rows; row++) for (let i = 0; i < 3 - row; i++) {
         const cw = (w - 0.1) / (3 - row);
-        paint(DETAIL);
+        paint(DIM);
         box(0.06 + i * cw, 0.07 + row * tall, cw - 0.04, tall - 0.04);
-        paint(SOLID);
+        paint(DETAIL);
         box(0.06 + i * cw + cw / 2 - 0.06, 0.07 + row * tall + tall - 0.26, 0.09, 0.22);
       }
       break;
@@ -533,13 +529,10 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
 }
 
 /** Between the shelves of a small shop. */
-export function inTheShop({ solids, length }: Pick<Level, "solids" | "length">): Scenery {
-  const hanging = signs(solids, length);
-  return {
-    background: drawBackWall,
-    goal: drawDoor,
-    floor: (ctx, view) => drawShopFloor(ctx, view, hanging),
-    behind: drawBehind,
-    solid: drawThing,
-  };
-}
+export const inTheShop: Scenery = {
+  background: drawBackWall,
+  goal: drawDoor,
+  floor: drawShopFloor,
+  behind: drawBehind,
+  solid: drawThing,
+};

@@ -37,7 +37,7 @@ function fakeCanvas() {
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop(shop).solid, shop.solids]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop.solid, shop.solids]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
@@ -80,30 +80,22 @@ it("stairwell: decoration keeps clear of the obstacles, the walls and the places
   expect(xs.filter((p) => p.y > 20 && p.x > stairwell.length - 8 && p.x < stairwell.length + 6), "at the way out").toEqual([]);
 });
 
-it("shop: decoration keeps clear of the obstacles, the shelves and the way out", () => {
+it("shop: no decoration moves along with the obstacles, so none can hang or stand where the cat flies or lands", () => {
   const M = 100;
   const { ctx, rects, circles, points } = fakeCanvas();
-  inTheShop(shop).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: 0 });
-  const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top + r.h }]), ...points, ...circles].map(({ x, y }) => ({ x: x / M, y: -y / M }));
-  expect(xs.length).toBeGreaterThan(200);
-  // What moves as fast as the obstacles hangs high. Whatever reaches the floor belongs to the back wall.
-  expect(xs.filter((p) => p.y > 0.05 && p.y < 2.4)).toEqual([]);
-  for (const o of shop.solids as ShopThing[]) {
-    // Above an obstacle there must be room for a leap, and on the shelves for the cat.
-    const near = xs.filter((p) => p.x > o.x - 0.7 && p.x < o.x + o.w + 0.7 && p.y > 0 && p.y < o.y + o.h + (o.look === "shelf" ? 1.5 : 0.5));
-    expect(near, `${o.look} at ${o.x}`).toEqual([]);
-  }
-  expect(xs.filter((p) => p.x > shop.length - 6 && p.x < shop.length + 6), "at the way out").toEqual([]);
+  inTheShop.floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: 100 });
+  expect(rects.length).toBeGreaterThan(100);
+  const above = [...rects.map((r) => r.top), ...points.map((q) => q.y), ...circles.map((c) => c.y - c.radius)].filter((top) => top < -0.05 * M);
+  expect(above).toEqual([]);
 });
 
 it("shop: nothing stands in the way of a cat that runs over things or below the shelves", () => {
   const M = 100;
-  const scenery = inTheShop(shop);
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
   const things = shop.solids as ShopThing[];
   for (const o of things) {
     const { ctx, rects, circles, points } = fakeCanvas();
-    scenery.behind(ctx, o, close);
+    inTheShop.behind(ctx, o, close);
     const drawn = [...rects.map((r) => ({ x: r.x, to: r.x + r.w, y: -(r.top + r.h), top: -r.top })), ...circles.map((c) => ({ x: c.x - c.radius, to: c.x + c.radius, y: -c.y - c.radius, top: -c.y + c.radius })), ...points.map((q) => ({ x: q.x, to: q.x, y: -q.y, top: -q.y }))]
       .map((r) => ({ x: r.x / M, to: r.to / M, y: r.y / M, top: r.top / M }));
     if (o.look === "shelf") {
@@ -116,7 +108,7 @@ it("shop: nothing stands in the way of a cat that runs over things or below the 
       }
     } else if (o.w >= 2) {
       const top = o.y + o.h;
-      expect(drawn.filter((r) => r.top > top + 0.15 && r.y < top + 1.2), `on the ${o.look} at ${o.x}`).toEqual([]);
+      expect(drawn.filter((r) => r.top > top + 0.15 && r.y < top + 2), `on the ${o.look} at ${o.x}`).toEqual([]);
     }
   }
 });

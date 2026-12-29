@@ -25,7 +25,7 @@ export const CHOICES: readonly Choice[] = [
   { level: apartment, name: "Apartment", about: "Where it began", scenery: indoors(ROOMS), drawn: true },
   { level: rooftops, name: "Rooftops", about: "Sprint, then leap the gaps", scenery: overTheRoofs(rooftops.solids), drawn: true },
   { level: stairwell, name: "Stairwell", about: "Kick and claw your way up", scenery: upTheStairs(stairwell), drawn: true },
-  { level: shop, name: "Corner shop", about: "Slip, leap, slip again", scenery: inTheShop(shop), drawn: true },
+  { level: shop, name: "Corner shop", about: "Slip, leap, slip again", scenery: inTheShop, drawn: true },
   { level: neighbour, name: "Next door", about: "Ride the robot vacuums", scenery: indoors([{ name: "study", from: 0 }]), drawn: false },
 ];
 
