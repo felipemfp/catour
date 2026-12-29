@@ -5,7 +5,9 @@ import { rooftops } from "../src/levels/rooftops";
 import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
 import type { Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
+import { shop } from "../src/levels/shop";
 import { stairwell } from "../src/levels/stairwell";
+import { inTheShop, type ShopThing } from "../src/render/shop";
 import { upTheStairs, type StairThing } from "../src/render/stairwell";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
 import { HEADROOM, Scene } from "../src/render/scene";
@@ -14,7 +16,7 @@ import type { Scenery, View } from "../src/render/scenery";
 /** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
 function fakeCanvas() {
   const rects: { x: number; top: number; w: number; h: number }[] = [];
-  const circles: { x: number; radius: number }[] = [];
+  const circles: { x: number; y: number; radius: number }[] = [];
   const glows: number[] = [];
   /** How far down each glow is. */
   const depths: number[] = [];
@@ -25,7 +27,7 @@ function fakeCanvas() {
   const nothing = () => {};
   const ctx = {
     fillRect: (x: number, top: number, w: number, h: number) => rects.push({ x, top, w, h }),
-    arc: (x: number, _y: number, radius: number) => circles.push({ x, radius }),
+    arc: (x: number, y: number, radius: number) => circles.push({ x, y, radius }),
     createRadialGradient: (x: number, y: number) => (glows.push(x), depths.push(y), { addColorStop: nothing }),
     beginPath: nothing, moveTo: point, lineTo: point, stroke: nothing, fill: nothing,
     strokeRect: corners, roundRect: corners, ellipse: nothing,
@@ -35,16 +37,16 @@ function fakeCanvas() {
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop(shop).solid, shop.solids]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
   for (const o of solids) {
-    const { ctx, rects, points } = fakeCanvas();
+    const { ctx, rects, circles, points } = fakeCanvas();
     draw(ctx, o, close);
     const name = `${(o as { look?: string }).look} at ${o.x}`;
-    const xs = [...rects.flatMap((r) => [r.x, r.x + r.w]), ...points.map((p) => p.x)];
-    const ys = [...rects.flatMap((r) => [r.top, r.top + r.h]), ...points.map((p) => p.y)];
+    const xs = [...rects.flatMap((r) => [r.x, r.x + r.w]), ...points.map((p) => p.x), ...circles.flatMap((c) => [c.x - c.radius, c.x + c.radius])];
+    const ys = [...rects.flatMap((r) => [r.top, r.top + r.h]), ...points.map((p) => p.y), ...circles.flatMap((c) => [c.y - c.radius, c.y + c.radius])];
     expect(Math.min(...xs), name).toBeGreaterThanOrEqual(o.x * M - 1e-6);
     expect(Math.max(...xs), name).toBeLessThanOrEqual((o.x + o.w) * M + 1e-6);
     expect(Math.min(...ys), name).toBeGreaterThanOrEqual(-(o.y + o.h) * M - 1e-6);
@@ -55,9 +57,9 @@ it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing
 });
 
 /** What the cat stands on, or climbs. */
-const WAYS = ["roof", "plank", "floor", "board", "rug"];
-it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids]])("%s: no two obstacles in a row look the same", (_, solids) => {
-  const looks = (solids as (RoofThing | StairThing)[]).map((o) => o.look);
+const WAYS = ["roof", "plank", "floor", "board", "rug", "shelf", "banner"];
+it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids], ["shop", shop.solids]])("%s: no two obstacles in a row look the same", (_, solids) => {
+  const looks = (solids as (RoofThing | StairThing | ShopThing)[]).map((o) => o.look);
   expect(looks.every(Boolean)).toBe(true);
   const obstacles = looks.filter((look) => !WAYS.includes(look));
   obstacles.forEach((look, i) => expect(look, `obstacle ${i}`).not.toBe(obstacles[i - 1]));
@@ -76,6 +78,31 @@ it("stairwell: decoration keeps clear of the obstacles, the walls and the places
     if (o.look !== "board") expect(near, `${o.look} at ${o.x}`).toEqual([]);
   }
   expect(xs.filter((p) => p.y > 20 && p.x > stairwell.length - 8 && p.x < stairwell.length + 6), "at the way out").toEqual([]);
+});
+
+it("shop: decoration keeps clear of the obstacles, the shelves and the way out", () => {
+  const M = 100;
+  const { ctx, rects, circles, points } = fakeCanvas();
+  inTheShop(shop).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: 0 });
+  const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top + r.h }]), ...points, ...circles].map(({ x, y }) => ({ x: x / M, y: -y / M }));
+  expect(xs.length).toBeGreaterThan(200);
+  for (const o of shop.solids as ShopThing[]) {
+    // Above an obstacle there must be room for a leap, and on the shelves for the cat.
+    const near = xs.filter((p) => p.x > o.x - 0.7 && p.x < o.x + o.w + 0.7 && p.y > 0 && p.y < o.y + o.h + (o.look === "shelf" ? 1.5 : 0.5));
+    expect(near, `${o.look} at ${o.x}`).toEqual([]);
+  }
+  expect(xs.filter((p) => p.x > shop.length - 6 && p.x < shop.length + 6), "at the way out").toEqual([]);
+});
+
+it("shop: what hangs under or stands behind the shelves leaves the way below them open", () => {
+  const M = 100;
+  for (const o of shop.solids as ShopThing[]) {
+    if (o.look !== "shelf") continue;
+    const { ctx, rects } = fakeCanvas();
+    inTheShop(shop).behind(ctx, o, { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M });
+    // Only thin posts reach down to where the cat runs.
+    for (const r of rects) if (-(r.top + r.h) / M < 1.5) expect(r.w / M, `under the shelf at ${o.x}`).toBeLessThan(0.15);
+  }
 });
 
 /** Draws the dot with a lead of 0.7 metres, then again just after it escaped. */
