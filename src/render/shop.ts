@@ -331,19 +331,6 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
         disc(x + (i - 2) * 0.05, h + tall, 0.075);
       }
       break;
-    case "till": { // its number, hung well above the cat
-      const y = h + 2.1;
-      for (const x of [w / 2 - 0.25, w / 2 + 0.22]) box(x, y + 0.6, 0.03, 7);
-      box(w / 2 - 0.4, y, 0.8, 0.62);
-      ctx.fillStyle = "#8fa3e0";
-      if (o.x < 365) { box(w / 2 - 0.02, y + 0.1, 0.09, 0.42); box(w / 2 - 0.1, y + 0.43, 0.09, 0.09); }
-      else {
-        for (const up of [0.1, 0.27, 0.44]) box(w / 2 - 0.13, y + up, 0.27, 0.08);
-        box(w / 2 + 0.05, y + 0.27, 0.09, 0.25);
-        box(w / 2 - 0.13, y + 0.1, 0.09, 0.25);
-      }
-      break;
-    }
     case "cart": for (const x of [0.25, w - 0.25]) disc(x, -0.1, 0.1); break;
     case "pallets": for (const x of [0.15, w / 2 - 0.1, w - 0.35]) box(x, -0.2, 0.2, 0.22); break;
     case "bread": case "papers": case "sweets": // on wheels
@@ -359,7 +346,6 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       ctx.lineWidth = 0.035 * view.scale;
       const n = Math.round((w - 0.3) / 0.6);
       for (let k = 0; k < n; k++) line(0.15 + (k * (w - 0.3)) / n, k % 2 ? 0 : -0.33, 0.15 + ((k + 1) * (w - 0.3)) / n, k % 2 ? -0.33 : 0);
-      ctx.fillStyle = "#8fa3e0";
       for (let x = 0.9; x < w - 0.6; x += 1.5) box(x, -0.42, 0.26, 0.16);
       break;
     }
@@ -478,6 +464,13 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       paint(DETAIL);
       box(0, h - 0.19, w, 0.05);
       for (let x = 0.1; x + 0.8 < w; x += 0.95) box(x, 0.08, 0.85, h - 0.34);
+      paint("#8fa3e0"); // its number
+      if (o.x < 365) { box(w / 2 - 0.03, 0.13, 0.06, 0.3); box(w / 2 - 0.09, 0.37, 0.06, 0.06); }
+      else {
+        for (const y of [0.13, 0.25, 0.37]) box(w / 2 - 0.1, y, 0.2, 0.06);
+        box(w / 2 + 0.04, 0.28, 0.06, 0.12);
+        box(w / 2 - 0.1, 0.16, 0.06, 0.12);
+      }
       break;
     case "fridge": { // milk behind glass doors
       const doors = Math.round(w / 1.1);
