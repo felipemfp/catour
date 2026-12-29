@@ -52,6 +52,11 @@ async function finishRun(): Promise<void> {
   expect($("finish").hidden).toBe(false);
 }
 
+it("the dot shows through the buttons that lie over the run", () => {
+  const see = /#hud button \{[^}]*background: rgb\([\d ]+\/ ([\d.]+)\)/.exec(page);
+  expect(Number(see?.[1] ?? 1)).toBeLessThanOrEqual(0.5);
+});
+
 async function openPage(): Promise<void> {
   sceneries = new Map((await import("../src/levels")).CHOICES.map((c) => [c.scenery, c.name]));
   await import("../src/play");

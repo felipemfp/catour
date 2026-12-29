@@ -154,6 +154,14 @@
         pointer-events: auto;
         touch-action: manipulation;
       }
+      /* The red dot can be behind these, and must be seen through them. */
+      #hud button {
+        background: rgb(17 19 28 / 0.4);
+        text-shadow: inherit;
+      }
+      #hud button svg {
+        filter: drop-shadow(0 1px 2px #0e1226);
+      }
       /* The music plays on, so the mute button stays, alone and above the finish screen. */
       #finish-message {
         text-wrap: balance;
