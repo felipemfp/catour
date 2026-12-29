@@ -24,7 +24,7 @@ const runs = new Map<string, Recorded[]>();
 /** A very good run. A chaser gives up some time for each catch. */
 function best(level: Level, chases: boolean): Recorded[] {
   const key = `${level.id} ${chases}`;
-  if (!runs.has(key)) runs.set(key, search(level, chases ? 100 : 0, 100));
+  if (!runs.has(key)) runs.set(key, search(level, chases ? 100 : 0, 200));
   return runs.get(key)!;
 }
 const points = (run: { seconds: number; end: { dot: { catches: number } } }) => score(Math.round(run.seconds * 1000), run.end.dot.catches);
