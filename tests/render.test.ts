@@ -8,7 +8,7 @@ import { LaserDot } from "../src/render/dot";
 import { stairwell } from "../src/levels/stairwell";
 import { upTheStairs, type StairThing } from "../src/render/stairwell";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
-import { Scene } from "../src/render/scene";
+import { HEADROOM, Scene } from "../src/render/scene";
 import type { Scenery, View } from "../src/render/scenery";
 
 /** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
@@ -173,6 +173,17 @@ it("decoration on the roofs keeps clear of the obstacles", () => {
     const roof = o.y > 1 ? 1.9 : 0; // decoration on the roof that it stands on
     const near = xs.filter((p) => p.x > o.x * M && p.x < (o.x + o.w) * M && -p.y > roof * M && -p.y < (roof + 1.8) * M);
     expect(near, `${look} at ${o.x}`).toEqual([]);
+  }
+});
+
+it("stairwell: from every floor one sees what is above it, and the dot", () => {
+  const { headroom = HEADROOM } = upTheStairs(stairwell);
+  for (const o of stairwell.solids as StairThing[]) {
+    if (o.look !== "floor" && o.look !== "board") continue;
+    const under = o.look === "floor" ? o.h : o.y - 2.7;
+    const top = Math.max(0, under - headroom) + 5; // six metres of picture, one of them below the camera
+    expect(top, `${o.look} at ${o.x}`).toBeGreaterThan(o.y + o.h + 0.3);
+    for (const dot of stairwell.dotRoute) if (dot.x >= o.x && dot.x < o.x + o.w) expect(top, `the dot at ${dot.x}`).toBeGreaterThan(dot.y + 0.3);
   }
 });
 

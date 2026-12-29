@@ -65,7 +65,7 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, storey: num
     ctx.fillStyle = "#93a7e6";
     box(x + 1.1, y + 0.7, 1.9, 2.1);
     ctx.fillStyle = "#7489cd";
-    for (let k = 0; k < 4; k++) box(x + 1.1 + k * 0.475, y + 0.7, 0.475, 0.55 + dice(i * 4 + k, storey, 7) / 10);
+    for (let k = 0; k < 4; k++) box(x + 1.1 + k * 0.475, y + 0.7, k < 3 ? 0.5 : 0.475, 0.55 + dice(i * 4 + k, storey, 7) / 10);
     ctx.fillStyle = "#fbfcff";
     for (let k = 0; k < 3; k++) box(x + 1.25 + k * 0.6, y + 2 + dice(i + k, 5 + storey, 6) / 10, 0.035, 0.035);
     ctx.fillStyle = DEEP;
@@ -137,14 +137,13 @@ function drawExtra(ctx: CanvasRenderingContext2D, { x, y, kind }: Extra, view: V
   const { box, disc } = pen(ctx, { x, y, w: 0, h: 0 }, view);
   const { px, py, scale } = view;
   if (!kind) return;
-  if (kind !== "bicycle") { // a piece of wall, up to beyond the top of the screen
-    ctx.fillStyle = NEAR_WALL;
-    box(-0.45, 0, 2, 9);
-    ctx.fillStyle = DEEP;
-    box(-0.45, 0, 0.06, 9);
-    box(1.49, 0, 0.06, 9);
-    box(-0.45, 0, 2, 0.16);
-  }
+  // A piece of wall, up to beyond the top of the screen.
+  ctx.fillStyle = NEAR_WALL;
+  box(-0.45, 0, 2, 9);
+  ctx.fillStyle = DEEP;
+  box(-0.45, 0, 0.06, 9);
+  box(1.49, 0, 0.06, 9);
+  box(-0.45, 0, 2, 0.16);
   ctx.fillStyle = ctx.strokeStyle = DECOR;
   if (kind === "door") { // the door of a flat
     box(0, 0, 0.08, 2.15);
@@ -155,16 +154,19 @@ function drawExtra(ctx: CanvasRenderingContext2D, { x, y, kind }: Extra, view: V
     box(0.25, 1.1, 0.6, 0.72);
     box(0.25, 0.22, 0.6, 0.68);
     disc(0.87, 1, 0.04);
-  } else if (kind === "bicycle") {
+  } else if (kind === "bicycle") { // hung up, out of the way of the cat
+    const [bx, by] = [x - 0.22, y + 1.3];
+    box(0.5, 2.15, 0.06, 0.2);
+    box(0.2, 2.3, 0.7, 0.05);
     ctx.lineWidth = 0.05 * scale;
     ctx.beginPath();
     for (const wheel of [0.3, 1.3]) {
-      ctx.moveTo(px(x + wheel + 0.29), py(y + 0.31));
-      ctx.arc(px(x + wheel), py(y + 0.31), 0.29 * scale, 0, Math.PI * 2);
+      ctx.moveTo(px(bx + wheel + 0.29), py(by + 0.31));
+      ctx.arc(px(bx + wheel), py(by + 0.31), 0.29 * scale, 0, Math.PI * 2);
     }
     for (const [a, b, c, d] of [[0.3, 0.31, 0.55, 0.75], [0.55, 0.75, 1.1, 0.78], [0.55, 0.75, 0.72, 0.31], [0.72, 0.31, 1.1, 0.78], [0.3, 0.31, 0.72, 0.31], [1.3, 0.31, 1.05, 0.98], [1.05, 0.98, 1.22, 1], [0.55, 0.75, 0.51, 0.88], [0.4, 0.89, 0.64, 0.89]] as const) {
-      ctx.moveTo(px(x + a), py(y + b));
-      ctx.lineTo(px(x + c), py(y + d));
+      ctx.moveTo(px(bx + a), py(by + b));
+      ctx.lineTo(px(bx + c), py(by + d));
     }
     ctx.stroke();
   } else if (kind === "notices") {
@@ -238,7 +240,7 @@ function drawWayOut(ctx: CanvasRenderingContext2D, view: View, x: number, floor:
   ctx.fillStyle = "#fff";
   disc(wide * 0.66, 1.45, 0.55);
   ctx.fillStyle = "#8ea1e0"; // the roofs outside
-  for (let k = 0; k < 6; k++) box(k * 0.6, 0, 0.6, 0.18 + dice(k, 90, 5) / 14);
+  for (let k = 0; k < 6; k++) box(k * 0.6, 0, k < 5 ? 0.63 : 0.6, 0.18 + dice(k, 90, 5) / 14);
   ctx.fillStyle = DECOR;
   for (const door of [-0.85, wide + 0.18]) { // both wings, opened to the sides
     box(door, 0, 0.67, 1.75);
@@ -274,7 +276,9 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       for (const x of [0.15, w - 0.25]) box(x, -2.7, 0.08, 2.7);
       line(0.2, -2.6, w - 0.2, -0.1);
       line(0.2, -0.1, w - 0.2, -2.6);
-      box(w * 0.55, 0.1, 0.3, 0.28);
+      box(w * 0.55 + 0.13, -0.3, 0.03, 0.3); // a bucket of paint
+      box(w * 0.55, -0.62, 0.3, 0.28);
+      box(w * 0.55 - 0.03, -0.36, 0.36, 0.05);
       break;
     case "rug": if (o.y > 0 && h < 1.9) box(-0.15, h, w + 0.3, 0.05); break;
   }
@@ -399,6 +403,7 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
 export function upTheStairs({ solids, length }: Pick<Level, "solids" | "length">): Scenery {
   const things = extras(solids as StairThing[], length);
   return {
+    headroom: 1.2, // or the boards and the dot on them would be above the screen
     background: drawFarSide,
     goal: drawWayOut,
     floor: (ctx, view) => drawGroundFloor(ctx, view, things),
