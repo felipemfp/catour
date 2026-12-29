@@ -12,7 +12,7 @@ import type { Level, SimState } from "../game/types";
 const VIEW_HEIGHT = 6; // metres visible from top to bottom
 const FLOOR_DEPTH = 1; // metres of floor below the cat
 const CAT_AT = 0.25; // how far across the screen the cat stays
-const HEADROOM = 2.4; // the camera rises once the cat is higher than this
+export const HEADROOM = 2.4; // the camera rises once the cat is higher than this, if the scenery does not say otherwise
 /** Canvas pixels per CSS pixel. Phones have up to 3, but that is over twice the work of 2 and hard to tell apart. */
 const SHARPEST = 2;
 
@@ -41,7 +41,7 @@ export class Scene {
     const scale = pixels / VIEW_HEIGHT;
     const catX = previous.x + (state.x - previous.x) * between;
     const catY = previous.y + (state.y - previous.y) * between;
-    const wanted = Math.max(0, catY - HEADROOM);
+    const wanted = Math.max(0, catY - (scenery.headroom ?? HEADROOM));
     this.cameraY += (wanted - this.cameraY) * (1 - Math.exp(-8 * seconds));
 
     const left = catX - (width / scale) * CAT_AT;

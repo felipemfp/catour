@@ -5,8 +5,10 @@ import { rooftops } from "../src/levels/rooftops";
 import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
 import type { Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
+import { stairwell } from "../src/levels/stairwell";
+import { upTheStairs, type StairThing } from "../src/render/stairwell";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
-import { Scene } from "../src/render/scene";
+import { HEADROOM, Scene } from "../src/render/scene";
 import type { Scenery, View } from "../src/render/scenery";
 
 /** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
@@ -14,6 +16,8 @@ function fakeCanvas() {
   const rects: { x: number; top: number; w: number; h: number }[] = [];
   const circles: { x: number; radius: number }[] = [];
   const glows: number[] = [];
+  /** How far down each glow is. */
+  const depths: number[] = [];
   /** Corners of lines, shapes and frames. */
   const points: { x: number; y: number }[] = [];
   const point = (x: number, y: number) => points.push({ x, y });
@@ -22,16 +26,16 @@ function fakeCanvas() {
   const ctx = {
     fillRect: (x: number, top: number, w: number, h: number) => rects.push({ x, top, w, h }),
     arc: (x: number, _y: number, radius: number) => circles.push({ x, radius }),
-    createRadialGradient: (x: number) => (glows.push(x), { addColorStop: nothing }),
+    createRadialGradient: (x: number, y: number) => (glows.push(x), depths.push(y), { addColorStop: nothing }),
     beginPath: nothing, moveTo: point, lineTo: point, stroke: nothing, fill: nothing,
     strokeRect: corners, roundRect: corners, ellipse: nothing,
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows, points };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows, depths, points };
 }
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
@@ -50,12 +54,28 @@ it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing
   }
 });
 
-it("no two obstacles in a row look the same on the roofs", () => {
-  const looks = rooftops.solids.map((o) => (o as RoofThing).look);
+/** What the cat stands on, or climbs. */
+const WAYS = ["roof", "plank", "floor", "board", "rug"];
+it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids]])("%s: no two obstacles in a row look the same", (_, solids) => {
+  const looks = (solids as (RoofThing | StairThing)[]).map((o) => o.look);
   expect(looks.every(Boolean)).toBe(true);
-  const obstacles = looks.filter((look) => look !== "roof" && look !== "plank");
+  const obstacles = looks.filter((look) => !WAYS.includes(look));
   obstacles.forEach((look, i) => expect(look, `obstacle ${i}`).not.toBe(obstacles[i - 1]));
   expect(new Set(looks).size).toBeGreaterThanOrEqual(8);
+});
+
+it("stairwell: decoration keeps clear of the obstacles, the walls and the places where the cat lands", () => {
+  const M = 100;
+  const { ctx, rects, points } = fakeCanvas();
+  upTheStairs(stairwell).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: -1000000 });
+  const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top }]), ...points].map(({ x, y }) => ({ x: x / M, y: -y / M }));
+  expect(xs.length).toBeGreaterThan(300);
+  for (const o of stairwell.solids as StairThing[]) {
+    const [from, to] = o.look === "floor" ? [o.x - 0.7, o.x + 2] : [o.x, o.x + o.w];
+    const near = xs.filter((p) => p.x > from && p.x < to && p.y > (o.from ?? o.y - 0.2) && p.y < o.y + o.h + 0.5);
+    if (o.look !== "board") expect(near, `${o.look} at ${o.x}`).toEqual([]);
+  }
+  expect(xs.filter((p) => p.y > 20 && p.x > stairwell.length - 8 && p.x < stairwell.length + 6), "at the way out").toEqual([]);
 });
 
 /** Draws the dot with a lead of 0.7 metres, then again just after it escaped. */
@@ -75,6 +95,19 @@ it("the dot darts away instead of jumping, and flashes only when it is caught", 
   expect(missed.glows[0]).toBeLessThan(start + 2);
   expect(missed.circles).toEqual([]);
   expect(escape(1).circles[0]!.x).toBeCloseTo(start);
+});
+
+it("the dot waits at the top or bottom edge while it is beyond it", () => {
+  const depth = (bottom: number) => {
+    const { ctx, depths } = fakeCanvas();
+    const from: View = { ...view, py: (y) => 600 - (y - bottom) * 100, scale: 100, pixels: 600 };
+    new LaserDot().draw(ctx, apartment, { ...initialState(), dot: { lead: 3, catches: 0 } }, 100, 0.016, from);
+    return depths[0]!;
+  };
+  expect(depth(50)).toBeCloseTo(585); // the dot is far below the picture
+  expect(depth(-50)).toBeCloseTo(15);
+  expect(depth(-2)).toBeGreaterThan(100); // in the picture: left alone
+  expect(depth(-2)).toBeLessThan(500);
 });
 
 it("a restart does not make the dot dart or flash", () => {
@@ -155,6 +188,19 @@ it("decoration on the roofs keeps clear of the obstacles", () => {
     const roof = o.y > 1 ? 1.9 : 0; // decoration on the roof that it stands on
     const near = xs.filter((p) => p.x > o.x * M && p.x < (o.x + o.w) * M && -p.y > roof * M && -p.y < (roof + 1.8) * M);
     expect(near, `${look} at ${o.x}`).toEqual([]);
+  }
+});
+
+it("stairwell: from every floor one sees what is above it, and the dot", () => {
+  const { headroom = HEADROOM } = upTheStairs(stairwell);
+  for (const o of stairwell.solids as StairThing[]) {
+    if (o.look !== "floor" && o.look !== "board") continue;
+    const under = o.look === "floor" ? o.h : o.y - 2.7; // the floor below the boards
+    const top = Math.max(0, under - headroom) + 5; // six metres of picture, one of them below the camera
+    expect(top, `${o.look} at ${o.x}`).toBeGreaterThan(o.y + o.h + 0.2);
+    for (const dot of stairwell.dotRoute) if (dot.x >= o.x && dot.x < o.x + o.w) expect(top, `the dot at ${dot.x}`).toBeGreaterThan(dot.y + 0.2);
+    // And from the boards down to the dot on the floor.
+    if (o.look === "board") expect(headroom + 1).toBeGreaterThan(o.y + o.h - under - 0.15);
   }
 });
 

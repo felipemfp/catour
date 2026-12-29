@@ -1,5 +1,5 @@
 import type { Solid } from "../game/types";
-import { DECOR, DETAIL, EDGE, fillSolid, FLOOR, lightSolid, pen, SOLID, type Scenery, type View } from "./scenery";
+import { DECOR, DETAIL, dice, EDGE, fillSolid, FLOOR, LAMP, lightSolid, pen, SOLID, type Box, type Scenery, type View } from "./scenery";
 
 /** What a solid is, so that it can be drawn. The simulation ignores `look`. */
 export type RoofLook =
@@ -7,8 +7,6 @@ export type RoofLook =
   | "sign" | "tank" | "duct" | "sheet" | "plank";
 export interface RoofThing extends Solid { look: RoofLook }
 
-/** Somebody is still awake. */
-const LAMP = "#f3dfa6";
 const [FAR, MID, NEAR] = ["#8ea1e0", "#7489cd", "#5b6db2"];
 /** Windows without light, one colour for each row of houses. */
 const [MID_DARK, NEAR_DARK] = ["#6679bd", "#4c5da0"];
@@ -17,9 +15,6 @@ const TILES = "#5365aa";
 
 /** The roofs of the nearest houses, by first letter: gable, dormer, tank, aerial. Never two alike in a row. */
 const ROOFS = "gtdagadt";
-
-/** Always the same number from 0 to n - 1 for the same place, so that nothing flickers. */
-const dice = (i: number, salt: number, n: number) => (Math.imul(i * 31 + salt * 1013 + 7, 0x9e3779b1) >>> 16) % n;
 
 /** One row of houses, further away the slower it moves. Draws from the left edge of each place. */
 function row(view: View, speed: number, every: number, draw: (i: number, x: number, py: (y: number) => number) => void): void {
@@ -127,7 +122,6 @@ function drawHouse(ctx: CanvasRenderingContext2D, i: number, x: number, py: (y: 
   }
 }
 
-type Box = (x: number, y: number, w: number, h: number) => void;
 /** For television, pointing to the right: rods across a bar. */
 function aerial(box: Box, x: number, y: number, tall: number): void {
   box(x, y, 0.045, tall);
