@@ -1,5 +1,5 @@
 import type { Solid } from "../game/types";
-import { DECOR, DETAIL, EDGE, fillSolid, FLOOR, lightSolid, pen, type Scenery, type View } from "./scenery";
+import { DECOR, DETAIL, EDGE, fillSolid, FLOOR, lightSolid, pen, SOLID, type Scenery, type View } from "./scenery";
 
 /** What a solid is, so that it can be drawn. The simulation ignores `look`. */
 export type RoofLook =
@@ -10,8 +10,10 @@ export interface RoofThing extends Solid { look: RoofLook }
 /** Somebody is still awake. */
 const LAMP = "#f3dfa6";
 const [FAR, MID, NEAR] = ["#8ea1e0", "#7489cd", "#5b6db2"];
-/** Windows without light, one for each row of houses. */
+/** Windows without light, one colour for each row of houses. */
 const [MID_DARK, NEAR_DARK] = ["#6679bd", "#4c5da0"];
+/** Rows of tiles on the nearest roofs. */
+const TILES = "#5365aa";
 
 /** The roofs of the nearest houses, by first letter: gable, dormer, tank, aerial. Never two alike in a row. */
 const ROOFS = "gtdagadt";
@@ -41,15 +43,14 @@ function drawSky(ctx: CanvasRenderingContext2D, view: View): void {
     const size = Math.max(1, (0.02 + dice(i, 2, 3) * 0.008) * scale);
     ctx.fillRect(x, py(2.8 + dice(i, 1, 24) / 10), size, size);
   });
-  row(view, 0.01, 1000, (i, x, py) => {
-    if (i) return;
-    for (const [radius, alpha] of [[1.05, 0.14], [0.8, 0.2], [0.55, 1]] as const) {
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x + width * 0.56, py(3.95), radius * scale, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
+  // So far away that it stays put, between the score and the buttons.
+  const camera = (view.py(0) - pixels) / scale + 1;
+  for (const [radius, alpha] of [[1.05, 0.14], [0.8, 0.2], [0.55, 1]] as const) {
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(width * 0.47, pixels - (4.95 - camera * 0.01) * scale, radius * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Thin clouds, some across the moon.
   ctx.globalAlpha = 0.28;
   ctx.fillStyle = "#dfe7ff";
@@ -85,10 +86,10 @@ function drawCity(ctx: CanvasRenderingContext2D, view: View): void {
   row(view, 0.6, 4.4, (i, x, py) => drawHouse(ctx, i, x, py, view));
 }
 
-/** A house of the nearest row: one of four kinds of roof, windows, and something on top. */
+/** A house of the nearest row, so low that the cat looks out over its roof: one of four kinds, with something on top. */
 function drawHouse(ctx: CanvasRenderingContext2D, i: number, x: number, py: (y: number) => number, { scale, pixels }: View): void {
-  const top = 1.15 + dice(i, 10, 8) / 10;
-  const box = (bx: number, y: number, w: number, h: number) => ctx.fillRect(x + bx * scale, py(y + h), w * scale, h * scale);
+  const top = 0.1 + dice(i, 10, 5) / 10;
+  const box = (bx: number, y: number, w: number, h: number) => ctx.fillRect(x + bx * scale, py(top + y + h), w * scale, h * scale);
   const shape = (...corners: number[]) => {
     ctx.beginPath();
     for (let k = 0; k < corners.length; k += 2) ctx.lineTo(x + corners[k]! * scale, py(top + corners[k + 1]!));
@@ -98,60 +99,77 @@ function drawHouse(ctx: CanvasRenderingContext2D, i: number, x: number, py: (y: 
   ctx.fillRect(x, py(top), 4.44 * scale, pixels - py(top));
   const kind = ROOFS.charAt(i & 7);
   if (kind === "g") { // a gable and a chimney
-    shape(-0.15, 0, 2.2, 1.1, 4.55, 0, 4.4, -0.1, 0, -0.1);
-    box(3, top + 0.4, 0.4, 0.75);
-  } else if (kind === "d") { // a steep roof with a dormer window
-    shape(-0.1, 0, 0.5, 0.95, 3.9, 0.95, 4.5, 0, 4.4, -0.1, 0, -0.1);
-    box(0.9, top + 0.9, 0.35, 0.5);
-    shape(2, 0.9, 2.6, 1.35, 3.2, 0.9);
-    ctx.fillStyle = dice(i, 12, 2) ? LAMP : NEAR_DARK;
-    box(2.4, top + 0.3, 0.42, 0.5);
+    box(3, 0.4, 0.4, 0.95);
+    box(2.95, 1.3, 0.5, 0.07);
+    shape(-0.15, 0, 2.2, 1.3, 4.55, 0, 4.4, -0.1, 0, -0.1);
+    ctx.fillStyle = TILES;
+    for (const [y, half] of [[0.28, 1.65], [0.58, 1.15], [0.88, 0.62]] as const) box(2.2 - half, y, half * 2, 0.03);
+  } else if (kind === "d") { // a steep roof with a window in it
+    box(0.9, 0.9, 0.35, 0.6);
+    shape(-0.1, 0, 0.5, 1.05, 3.9, 1.05, 4.5, 0, 4.4, -0.1, 0, -0.1);
+    ctx.fillStyle = TILES;
+    for (const [y, from] of [[0.27, 0.12], [0.54, 0.28], [0.81, 0.44]] as const) box(from, y, 4.4 - from * 2, 0.03);
+    ctx.fillStyle = NEAR;
+    box(2.15, 0.2, 0.9, 0.95);
+    shape(1.98, 1.1, 2.6, 1.55, 3.22, 1.1);
+    ctx.fillStyle = dice(i, 12, 3) ? NEAR_DARK : LAMP;
+    box(2.38, 0.42, 0.44, 0.5);
   } else if (kind === "t") { // a flat roof with a water tank
-    box(-0.05, top - 0.1, 4.5, 0.22);
-    box(1, top + 0.12, 0.07, 0.5);
-    box(1.9, top + 0.12, 0.07, 0.5);
-    box(0.9, top + 0.55, 1.15, 0.75);
+    box(-0.05, -0.1, 4.5, 0.2);
+    box(1, 0, 0.07, 0.6);
+    box(1.9, 0, 0.07, 0.6);
+    box(0.9, 0.55, 1.15, 0.75);
     shape(0.8, 1.27, 1.475, 1.65, 2.15, 1.27);
   } else { // a flat roof with an aerial
-    box(-0.05, top - 0.1, 4.5, 0.22);
-    box(3.1, top, 0.05, 1.3);
-    box(2.75, top + 1.15, 0.75, 0.04);
-    box(2.85, top + 0.95, 0.55, 0.04);
-    box(0.6, top, 0.9, 0.45);
-  }
-  for (let k = 0; k < 3; k++) {
-    ctx.fillStyle = dice(i, 30 + k, 5) === 0 ? LAMP : NEAR_DARK;
-    box(0.55 + k * 1.3, top - 0.8, 0.5, 0.58);
+    box(-0.05, -0.1, 4.5, 0.2);
+    box(0.6, 0, 0.9, 0.5);
+    aerial(box, 3.1, 0, 1.3);
   }
 }
 
-/** The low roofs that everything stands on. */
+type Box = (x: number, y: number, w: number, h: number) => void;
+/** For television, pointing to the right: rods across a bar. */
+function aerial(box: Box, x: number, y: number, tall: number): void {
+  box(x, y, 0.045, tall);
+  box(x - 0.35, y + tall - 0.14, 0.8, 0.035);
+  for (const [k, rod] of [0.42, 0.34, 0.28, 0.22].entries()) box(x - 0.35 + k * 0.25, y + tall - 0.12 - rod / 2, 0.03, rod);
+}
+
+function railing(box: Box, x: number, y: number): void {
+  for (let k = 0; k <= 4; k++) box(x + k * 0.6, y, 0.04, 0.6);
+  box(x, y + 0.58, 2.44, 0.05);
+  box(x, y + 0.3, 2.44, 0.03);
+}
+
+/** One floor of windows below the edge of a roof. */
+function facade(ctx: CanvasRenderingContext2D, box: Box, from: number, to: number, y: number, tall: number, every: number, seed: number): void {
+  for (let i = Math.ceil(from / every); i * every + 0.65 < to; i++) {
+    const x = i * every;
+    ctx.fillStyle = dice(i + seed, 60, 5) === 0 ? LAMP : DETAIL;
+    box(x, y, 0.65, tall);
+    ctx.fillStyle = SOLID;
+    box(x + 0.3, y, 0.05, tall);
+    box(x, y + tall * 0.56, 0.65, 0.05);
+  }
+}
+
+/** The low roofs that everything stands on, with the windows of the top floor below the edge. */
 function drawRoofFloor(ctx: CanvasRenderingContext2D, view: View): void {
   const { px, py, left, right, scale, width, pixels } = view;
   ctx.fillStyle = DECOR;
-  const box = (x: number, y: number, w: number, h: number) => ctx.fillRect(px(x), py(y + h), w * scale, h * scale);
+  const box: Box = (x, y, w, h) => ctx.fillRect(px(x), py(y + h), w * scale, h * scale);
   for (let i = Math.floor(left / 9) - 1; i * 9 < right + 1; i++) {
     const x = i * 9 + dice(i, 40, 30) / 10;
-    if (dice(i, 41, 3)) { // a railing
-      for (let k = 0; k <= 5; k++) box(x + k * 0.6, 0, 0.04, 0.7);
-      box(x, 0.68, 3.04, 0.05);
-      box(x, 0.36, 3.04, 0.03);
-    } else { // an aerial, lower than the high roofs, or its tip would show above them
-      box(x, 0, 0.05, 1.8);
-      box(x - 0.4, 1.68, 0.85, 0.04);
-      box(x - 0.3, 1.45, 0.65, 0.04);
-      box(x - 0.2, 1.22, 0.45, 0.04);
-    }
+    if (dice(i, 41, 3)) railing(box, x, 0);
+    else aerial(box, x, 0, 1.7); // lower than the high roofs, or its tip would show above them
   }
   if (py(0) >= pixels) return;
   ctx.fillStyle = FLOOR;
   ctx.fillRect(0, py(0), width, pixels - py(0));
-  // Rows of tiles.
-  ctx.fillStyle = "#1a2142";
-  for (const [y, odd] of [[-0.35, 0], [-0.7, 0.5]] as const) {
-    ctx.fillRect(0, py(y), width, 0.025 * scale);
-    for (let x = Math.floor(left) + odd; x < right; x++) box(x, y, 0.025, 0.33);
-  }
+  ctx.fillStyle = DETAIL;
+  ctx.fillRect(0, py(-0.13), width, 0.06 * scale);
+  for (let x = Math.floor(left / 0.4) * 0.4; x < right; x += 0.4) box(x, -0.27, 0.1, 0.1);
+  facade(ctx, box, left - 1, right + 1, -1.35, 0.9, 1.9, 0);
   ctx.globalAlpha = 0.5;
   ctx.fillStyle = EDGE;
   ctx.fillRect(0, py(0), width, Math.max(1, 0.02 * scale));
@@ -194,6 +212,10 @@ function drawHome(ctx: CanvasRenderingContext2D, view: View, x: number, floor: n
   box(-0.7, tall, wide + 1.4, 0.1);
 }
 
+const KIND_EVERY = 3;
+/** Neighbouring roofs of the level get different numbers from 0 to 3. */
+const roofKind = (o: Solid) => Math.floor(o.x / KIND_EVERY) % 4;
+
 function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
   const { w, h } = o;
   const { box, shape, round, disc } = pen(ctx, o, view);
@@ -230,13 +252,16 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
         else box(x + 0.05, -0.8, 0.5, 0.5);
       }
       break;
-    case "roof":
-      for (let x = 0.4; x + 7 < w && o.x + x < view.right; x += 17) {
-        for (let k = 0; k < 5; k++) box(x + k * 0.6, h, 0.04, 0.55);
-        box(x, h + 0.53, 2.44, 0.05);
-        box(x + 6.4, h, 0.05, 1.7);
-        box(x + 6, h + 1.55, 0.85, 0.04);
-        box(x + 6.15, h + 1.3, 0.55, 0.04);
+    case "roof": // nothing near its edge, where the cat lands
+      for (let x = 5, i = roofKind(o); x + 4 < w && o.x + x < view.right + 1; x += 17, i++) {
+        if (i % 4 === 0) aerial(box, x + 0.5, h, 1.6);
+        else if (i % 4 === 1) railing(box, x, h);
+        else if (i % 4 === 2) for (const [k, tall] of [0.55, 0.8, 0.45].entries()) { box(x + k * 0.5, h, 0.1, tall); box(x + k * 0.5 - 0.06, h + tall, 0.22, 0.07); }
+        else { // a dish
+          box(x + 1, h, 0.06, 0.7);
+          shape(x + 0.72, h + 0.45, x + 0.62, h + 0.75, x + 0.8, h + 1.05, x + 1.1, h + 1.2, x + 1.13, h + 1.08);
+          box(x + 0.72, h + 0.95, 0.04, 0.2);
+        }
       }
       break;
   }
@@ -256,18 +281,12 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
   fillSolid(ctx, o, view);
   switch ((o as RoofThing).look) {
     case "roof": {
+      const kind = roofKind(o);
       box(0, h - 0.22, w, 0.05);
-      const from = Math.max(0, Math.floor((view.left - o.x) / 1.6) - 1);
-      for (let i = from; 0.5 + i * 1.6 < w - 0.8 && o.x + i * 1.6 < view.right; i++) {
-        const lit = dice(i + Math.round(o.x), 60, 5) === 0;
-        ctx.fillStyle = lit ? LAMP : DETAIL;
-        box(0.5 + i * 1.6, 0.5, 0.65, 0.8);
-        ctx.fillStyle = "#131830";
-        box(0.5 + i * 1.6 + 0.3, 0.5, 0.05, 0.8);
-        box(0.5 + i * 1.6, 0.95, 0.65, 0.05);
-        ctx.fillStyle = DETAIL;
-        box(0.42 + i * 1.6, 0.42, 0.81, 0.06);
-      }
+      if (kind % 2) for (let x = Math.max(0.1, Math.floor((view.left - o.x) / 0.4) * 0.4 + 0.1); x < w - 0.1 && o.x + x < view.right; x += 0.4) box(x, h - 0.36, 0.1, 0.1);
+      const from = Math.max(0.45, view.left - o.x - 1);
+      const to = Math.min(w - 0.2, view.right - o.x + 1);
+      facade(ctx, box, from, to, 0.45, [0.8, 0.95, 0.65, 0.85][kind]!, [1.6, 2.1, 1.3, 1.8][kind]!, Math.round(o.x));
       break;
     }
     case "parapet": bricks(0.25); break;
@@ -285,8 +304,12 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       const panes = Math.round(w / 0.75);
       const wide = (w - 0.2) / panes;
       for (let i = 0; i < panes; i++) {
-        ctx.fillStyle = i % 2 ? "#cdb47a" : LAMP;
-        box(0.1 + i * wide + 0.04, 0.14, wide - 0.08, h - 0.28);
+        // Dark glass with the moon in it. A lit one would look like the windows that the cat runs past.
+        const x = 0.14 + i * wide;
+        ctx.fillStyle = DETAIL;
+        box(x, 0.12, wide - 0.08, h - 0.24);
+        ctx.fillStyle = "#5d6fb3";
+        shape(x + 0.1, 0.12, x + 0.2, 0.12, x + 0.42, h - 0.12, x + 0.32, h - 0.12);
       }
       break;
     }
@@ -307,13 +330,19 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       ctx.ellipse(px(o.x + x), py(o.y + y), 0.45 * scale, 0.24 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
       shape(x + 0.36, y, x + 0.72, y + 0.25, x + 0.72, y - 0.25);
-      ctx.fillStyle = "#131830";
+      ctx.fillStyle = SOLID;
       disc(x - 0.24, y + 0.06, 0.045);
       ctx.fillStyle = DETAIL;
       box(w / 2 - 0.5, 0.26, 1, 0.07);
       break;
     }
-    case "tank": for (let x = 0.2; x < w; x += 0.2) line(x, 0.03, x, h); for (const y of [0.35, 0.95, 1.5]) box(0, y, w, 0.06); break;
+    case "tank":
+      ctx.strokeStyle = "#1b2243";
+      for (let x = 0.32; x < w - 0.1; x += 0.32) line(x, 0.03, x, h);
+      for (const y of [0.3, 1.4]) box(0, y, w, 0.05);
+      box(w - 0.4, 0.45, 0.05, 0.85); // how full it is
+      box(w - 0.46, 0.8, 0.17, 0.05);
+      break;
     case "duct": for (let x = 0.3; x < w; x += 0.45) box(x, 0, 0.07, h); line(0, h * 0.72, w, h * 0.72); break;
     case "sheet": for (let x = 0.13; x < w; x += 0.18) line(x, 0.04, x + 0.03, h); line(0, 0.2, w, 0.2); break;
   }

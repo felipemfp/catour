@@ -128,6 +128,18 @@ it("draws the vacuum where it is now, and the end of a level at the height of it
   vi.unstubAllGlobals();
 });
 
+it("high roofs in a row look different, and nothing stands where the cat lands on them", () => {
+  const roofs = rooftops.solids.filter((o) => (o as RoofThing).look === "roof");
+  const drawn = roofs.map((o) => {
+    const { ctx, rects, points } = fakeCanvas();
+    OVER_THE_ROOFS.behind(ctx, o, view);
+    const xs = [...rects.map((r) => r.x), ...points.map((p) => p.x)].map((x) => x - o.x);
+    expect(Math.min(...xs), `roof at ${o.x}`).toBeGreaterThan(4);
+    return xs.slice(0, 4).map((x) => x.toFixed(2)).join();
+  });
+  drawn.forEach((roof, i) => expect(roof, `roof ${i}`).not.toBe(drawn[i - 1]));
+});
+
 it("the wall has windows at every height the cat climbs to", () => {
   const frames = (up: number) => {
     let count = 0;
