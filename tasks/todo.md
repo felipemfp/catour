@@ -678,3 +678,13 @@ Previews and local servers offer all of them; the live site waits until each is 
 - [ ] Felipe has seen it on a phone
 
 **Files:** `src/render/shop.ts`, `src/levels/shop.ts`
+
+### Task 33: The dot never goes inside anything
+
+**Acceptance criteria:**
+- [x] In every level, the dot takes the nearest free height where its line runs through a solid or a waiting vacuum; it is caught where it is drawn
+- [x] It slides up and down the sides of things instead of jumping
+- [x] In every level, chasing the dot still gets at least 2 more catches, costs time, and is worth about as much as a fast run
+- [ ] Felipe has played it
+
+**Files:** `src/game/dot.ts`, `src/render/dot.ts`, `src/levels/neighbour.ts`

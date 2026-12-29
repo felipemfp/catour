@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { advanceDot, dotPosition, FULL_LEAD } from "../src/game/dot";
 import { initialState, step } from "../src/game/sim";
+import { CHOICES } from "../src/levels";
+import { graybox } from "../src/levels/graybox";
+import { training } from "../src/levels/training";
 import type { Level } from "../src/game/types";
 
 const withRoute = (y: number, length = 1000): Level => ({
@@ -113,4 +116,45 @@ it("does not exist before its route begins", () => {
   const late: Level = { id: "test", length: 100, solids: [], dotRoute: [{ x: 50, y: 0.15 }, { x: 100, y: 0.15 }] };
   expect([dotPosition(9, 40, late), dotPosition(11, 40, late)?.x]).toEqual([null, 51]);
   expect(advanceDot({ lead: 0.5, catches: 0 }, 20, 0.15, 6, late).catches).toBe(0);
+});
+
+describe("the dot never goes inside anything", () => {
+  const along = (solids: Level["solids"], y = 0.15): Level => ({ ...floor, solids, dotRoute: [{ x: 0, y }, { x: 1000, y }] });
+  const height = (level: Level, x = 50) => dotPosition(1, x - 1, level)!.y;
+
+  it("goes over what stands on the floor, however tall", () => {
+    expect(height(along([{ x: 49, y: 0, w: 2, h: 0.4 }]))).toBeCloseTo(0.55);
+    expect(height(along([{ x: 49, y: 0, w: 2, h: 1.9 }]))).toBeCloseTo(2.05);
+  });
+  it("goes over or under what hangs, whichever is nearer", () => {
+    const rack = { x: 49, y: 0.42, w: 2, h: 2.4 };
+    expect(height(along([rack], 1.5))).toBeCloseTo(0.32);
+    expect(height(along([rack], 2.5))).toBeCloseTo(2.97);
+  });
+  it("keeps its line below a rack that it already fits under", () => {
+    expect(height(along([{ x: 49, y: 0.2, w: 2, h: 1.75 }]))).toBe(0.15);
+  });
+  it("does not leave one thing only to end up in another", () => {
+    // A crate on a roof, below a tank: over the crate is inside the tank, so it goes over both.
+    expect(height(along([{ x: 0, y: 0, w: 100, h: 1.9 }, { x: 49, y: 1.9, w: 2, h: 0.5 }, { x: 49, y: 2.5, w: 2, h: 0.6 }], 2.1))).toBeCloseTo(3.25);
+  });
+  it("goes over a vacuum that waits", () => {
+    const level = { ...along([]), vacuums: [{ x: 49, y: 0, w: 1.8, h: 0.22, to: 90 }] };
+    expect(height(level)).toBeCloseTo(0.37);
+    expect(height(level, 70)).toBe(0.15);
+  });
+  it("is caught where it is seen", () => {
+    const level = along([{ x: 49, y: 0, w: 4, h: 0.8 }]);
+    expect(advanceDot({ lead: 0.3, catches: 0 }, 50, 0.95, 6, level).catches).toBe(1);
+    expect(advanceDot({ lead: 0.3, catches: 0 }, 50, 0.15, 6, level).catches).toBe(0);
+  });
+
+  it.each([...CHOICES.map((c) => c.level), training, graybox].map((level) => [level.id, level] as const))("%s", (_, level) => {
+    for (let x = level.dotRoute[0]?.x ?? 0; x <= level.length; x += 0.02) {
+      const at = dotPosition(0, x, level);
+      if (!at) continue;
+      const inside = [...level.solids, ...level.vacuums ?? []].filter((o) => x > o.x && x < o.x + o.w && at.y > o.y && at.y < o.y + o.h);
+      expect(inside, `${at.y.toFixed(2)} high at ${x.toFixed(2)}`).toEqual([]);
+    }
+  });
 });

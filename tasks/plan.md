@@ -127,6 +127,7 @@ When building a level, leave at least 0.5 metres of open floor after a low gap, 
 ### Dot rules
 
 - Distances are measured from the centre of the cat's box. The dot sits on `dotRoute` at `x = catCentreX + lead`.
+- The dot never goes inside anything. Where its route runs through a solid or a waiting vacuum, it takes the nearest free height: 0.15 metres above something, or 0.1 metres below it.
 - A run starts with a lead of 12 metres.
 - At 5.4 metres per second or faster, the lead shrinks by 2 metres per second. Below that, it grows by 4 metres per second, up to 12.
 - **Catch:** the dot is within 0.6 metres of the cat's centre. The catch count rises by one and the lead returns to 12.

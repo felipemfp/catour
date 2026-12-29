@@ -145,6 +145,22 @@ it("the dot waits at the top or bottom edge while it is beyond it", () => {
   expect(depth(-2)).toBeLessThan(500);
 });
 
+it("the dot slides up the front of a thing and down behind it instead of jumping", () => {
+  const level = { id: "t", length: 100, solids: [{ x: 20, y: 0, w: 4, h: 1 }], dotRoute: [{ x: 0, y: 0.15 }, { x: 100, y: 0.15 }] };
+  const dot = new LaserDot();
+  const heights: number[] = [];
+  for (let x = 15; x < 26; x += 0.1) {
+    const { ctx, depths } = fakeCanvas();
+    dot.draw(ctx, level, { ...initialState(), dot: { lead: 2, catches: 0 } }, x, 1 / 60, { ...view, py: (y) => 50 - y, pixels: 100 });
+    heights.push(50 - depths[0]!);
+  }
+  expect(Math.max(...heights)).toBeCloseTo(1.15, 1);
+  expect(heights.at(-1)).toBeCloseTo(0.15, 1);
+  heights.forEach((h, i) => i && expect(Math.abs(h - heights[i - 1]!)).toBeLessThan(0.45));
+  // It is quick, or it would lag behind the place where it can be caught.
+  expect(heights.filter((h) => h > 0.2 && h < 1.1).length).toBeLessThan(16);
+});
+
 it("a restart does not make the dot dart or flash", () => {
   const { glows, circles } = escape(1, true);
   expect(glows[0]).toBeCloseTo(100 + 0.25 + 12);

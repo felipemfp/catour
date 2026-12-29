@@ -53,7 +53,8 @@ export const neighbour: Level = {
   vacuums: [vacuum(28, 80), vacuum(124, 188), vacuum(247, 315), vacuum(350, 408)],
   dotRoute: route(
     LENGTH,
-    // After the first ride it runs so high that only a leap reaches it.
-    [0, 0.15], [30, 0.4], [82, 0.15], [93, 2.95], [112, 0.15], [126, 1.5], [190, 0.15], [202, 2.95], [222, 0.15], [249, 1.5], [317, 0.15], [352, 1.5], [410, 0.15],
+    // After the first ride it runs so high that only a leap reaches it. On the third it passes over the furniture
+    // that the cat ducks under, or a run without any detour would catch it there.
+    [0, 0.15], [30, 0.4], [82, 0.15], [93, 2.95], [112, 0.15], [126, 1.5], [190, 0.15], [202, 2.95], [222, 0.15], [249, 1.7], [317, 0.15], [352, 1.5], [410, 0.15],
   ),
 };
