@@ -36,7 +36,7 @@ export const neighbour: Level = {
     as("trunks", block(233, 3, 1.9)),
     // The third ride, quicker.
     as("toolbox", bar(262)),
-    as("paint", bar(271)),
+    as("fan", bar(271)),
     as("workshelf", beam(281, 3)),
     as("radio", bar(293)),
     as("spools", beam(302)),

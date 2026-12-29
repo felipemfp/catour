@@ -4,7 +4,7 @@ import { DECOR, DETAIL, dice, EDGE, farWall, fillSolid, FLOOR, FOLD, LAMP, light
 /** What a solid is, so that it can be drawn. The simulation ignores `look`. */
 export type HomeLook =
   | "pouf" | "books" | "globe" | "parcel" | "shoes" // to leap over, on foot
-  | "planter" | "amp" | "drum" | "toolbox" | "paint" | "radio" | "toaster" | "bottles" | "scales" // to leap over from a vacuum
+  | "planter" | "amp" | "drum" | "toolbox" | "fan" | "radio" | "toaster" | "bottles" | "scales" // to leap over from a vacuum
   | "aquarium" | "speakers" | "records" | "workshelf" | "spools" | "china" | "spices" // to duck under on a vacuum
   | "oven" | "coats" // to slip under
   | "trunks" | "counter"
@@ -98,6 +98,9 @@ function drawBay({ ctx, box, at, py, scale }: FarWall, i: number, kind: Bay): vo
   };
   const goods = (k: number, row: number) => paint([PALE, PALER, SHADE, PALE][dice(i * 40 + k, 5 + row, 4)]!);
 
+  /** Bare wall again, without the panels, which would show through what stands here. */
+  const clear = (dx: number, w: number) => { paint(ROOMS[roomAt(i)]![1]); box(x + dx, -1, w, 2.07); };
+
   switch (kind) {
     case "window": { // tall, with a round top
       const arch = (grow: number) => {
@@ -118,7 +121,7 @@ function drawBay({ ctx, box, at, py, scale }: FarWall, i: number, kind: Bay): vo
       if (dice(i, 3, 2)) box(x + 1 + dice(i, 4, 2) * 0.6, 1.42, 0.12, 0.15);
       paint("#46589a");
       box(x + 1.67, 1.3, 0.06, 2.4);
-      box(x + 0.8, 2.76, 1.8, 0.07);
+      box(x + 0.8, 2.3, 1.8, 0.07); // not at the height of the shelves that the cat runs on
       box(x + 0.6, 1.16, 2.2, 0.1);
       paint("rgba(214, 226, 255, 0.13)"); // moonlight on the wall below
       shape(0.8, 1.16, 2.6, 1.16, 1.67, -1, -0.13, -1);
@@ -141,6 +144,7 @@ function drawBay({ ctx, box, at, py, scale }: FarWall, i: number, kind: Bay): vo
       }
       break;
     case "fish": // a tank on a sideboard
+      clear(0.35, 2.7);
       paint(DEEP);
       box(x + 0.35, -1, 2.7, 2.2);
       paint(PALE);
@@ -161,6 +165,7 @@ function drawBay({ ctx, box, at, py, scale }: FarWall, i: number, kind: Bay): vo
       box(x + 0.42, 2.4, 2.56, 0.12);
       break;
     case "books":
+      clear(0.1, 3.2);
       paint(SHADE);
       box(x + 0.1, -1, 3.2, 5);
       paint(DEEP);
@@ -172,7 +177,7 @@ function drawBay({ ctx, box, at, py, scale }: FarWall, i: number, kind: Bay): vo
         for (let k = 0; k < 18; k++) {
           if (!dice(i * 18 + k, 15 + row, 9)) continue;
           goods(k >> 1, row);
-          box(x + 0.21 + k * 0.166 + (k > 8 ? 0.05 : 0), y, 0.13, 0.34 + dice(k + i, 22 + row, 4) * 0.05);
+          box(x + 0.21 + k * 0.166 + (k > 8 ? 0.06 : 0), y, 0.12, 0.34 + dice(k + i, 22 + row, 4) * 0.05);
         }
       }
       paint(DEEP);
@@ -385,7 +390,7 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
     case "scales": legs(); box(w / 2 - 0.03, h, 0.06, 0.08); box(0.06, h + 0.08, w - 0.12, 0.05); break;
     case "toaster": legs(); for (const x of [0.11, 0.28]) box(x, h, 0.12, 0.09); break;
     case "toolbox": legs(); box(0.14, h + 0.08, w - 0.28, 0.04); box(0.14, h, 0.04, 0.1); box(w - 0.18, h, 0.04, 0.1); break;
-    case "paint": legs(); line(0.3, h, 0.38, h + 0.2); break;
+    case "fan": legs(); break;
     case "amp": case "aquarium": case "speakers": case "records": case "spools": case "china": case "spices": legs(); break;
     case "workshelf": legs(); box(w / 2 - 0.03, -o.y, 0.06, o.y + 0.02); break;
     case "oven": case "coats": for (const x of [0.08, w - 0.18]) box(x, -0.2, 0.1, 0.22); break;
@@ -433,7 +438,15 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
     case "amp": box(0.05, h - 0.12, w - 0.1, 0.06); paint(SOFT); for (const x of [0.1, 0.2, 0.3]) box(x, h - 0.105, 0.03, 0.03); paint(DETAIL); disc(w / 2, 0.16, 0.13); paint(SOLID); disc(w / 2, 0.16, 0.06); break;
     case "drum": box(0, 0.03, w, 0.05); box(0, h - 0.11, w, 0.05); for (let i = 0; i < 3; i++) { const x = 0.04 + i * 0.14; line(x, 0.08, x + 0.07, h - 0.11); line(x + 0.07, h - 0.11, x + 0.14, 0.08); } break;
     case "toolbox": box(0, h * 0.55, w, 0.05); paint(SOFT); box(w / 2 - 0.06, h * 0.55 - 0.05, 0.12, 0.1); paint(DETAIL); box(0.06, 0.06, w - 0.12, 0.1); break;
-    case "paint": box(0, h - 0.08, w, 0.04); paint(SOFT); box(0.07, 0.08, w - 0.14, 0.18); paint(SOLID); box(0.13, 0.14, w - 0.26, 0.06); paint(SOFT); box(0.32, 0.2, 0.05, 0.19); break;
+    case "fan": // three blades behind a round guard
+      disc(w / 2, h / 2, 0.2);
+      paint(SOLID);
+      disc(w / 2, h / 2, 0.17);
+      paint(SOFT);
+      for (const turn of [0.5, 2.6, 4.7]) shape(w / 2, h / 2, w / 2 + 0.16 * Math.cos(turn), h / 2 + 0.16 * Math.sin(turn), w / 2 + 0.16 * Math.cos(turn + 0.9), h / 2 + 0.16 * Math.sin(turn + 0.9));
+      paint("#8fa3e0");
+      disc(w / 2, h / 2, 0.04);
+      break;
     case "radio": for (let y = 0.07; y < 0.3; y += 0.06) box(0.05, y, 0.22, 0.03); disc(w - 0.12, 0.14, 0.07); paint("#8fa3e0"); box(0.06, h - 0.12, w - 0.12, 0.05); break;
     case "toaster": round(0.05, 0.07, w - 0.1, h - 0.16, 0.08); paint(SOFT); box(w - 0.12, 0.12, 0.05, 0.14); paint(SOLID); box(0.12, 0.16, 0.18, 0.04); break;
     case "bottles": for (let i = 1; i < 3; i++) box((w * i) / 3 - 0.02, 0.04, 0.04, h - 0.1); box(0, 0.16, w, 0.09); break;
