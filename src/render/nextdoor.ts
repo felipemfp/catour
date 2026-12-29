@@ -155,7 +155,9 @@ function drawBay({ ctx, box, at, py, scale }: FarWall, i: number, kind: Bay): vo
       box(x + 0.5, 1.2, 2.4, 0.14);
       for (const dx of [0.8, 1.02, 2.5]) box(x + dx, 1.3, 0.05, 0.45 + dice(i + Math.round(dx * 9), 13, 4) * 0.12);
       paint("#4f76ac");
-      for (const [dx, y, way] of [[1.35, 1.95, 1], [2.05, 1.65, -1], [2.3, 2.12, 1]] as const) {
+      for (let k = 0; k < 4; k++) {
+        if (dice(i * 4 + k, 54, 4) === 0) continue; // behind the weeds
+        const [dx, y, way] = [0.85 + k * 0.52 + dice(i * 4 + k, 51, 4) * 0.05, 1.55 + dice(i * 4 + k, 52, 5) * 0.15, dice(i * 4 + k, 53, 2) * 2 - 1];
         ctx.beginPath();
         ctx.ellipse(at(x + dx), py(y), 0.13 * scale, 0.07 * scale, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -365,14 +367,14 @@ function drawMoonWindow(ctx: CanvasRenderingContext2D, view: View, x: number, fl
   box(wide - 0.75, 0, 0.05, side + 1.5); // its frame
   box(0.7, 0, 0.05, side + 1.5);
   // The other cat sits and looks this way.
-  const cat = 2.55;
+  const cat = 2.4;
   ctx.beginPath();
-  ctx.ellipse(px(x - 1.5 + cat), py(floor + 0.21), 0.16 * scale, 0.22 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(px(x - 1.5 + cat), py(floor + 0.15), 0.115 * scale, 0.16 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
-  disc(cat - 0.05, 0.5, 0.125);
-  shape(cat - 0.17, 0.53, cat - 0.15, 0.71, cat - 0.05, 0.6);
-  shape(cat + 0.07, 0.53, cat + 0.05, 0.71, cat - 0.05, 0.6);
-  box(cat + 0.05, 0, 0.42, 0.07);
+  disc(cat - 0.035, 0.36, 0.09);
+  shape(cat - 0.122, 0.38, cat - 0.108, 0.51, cat - 0.035, 0.43);
+  shape(cat + 0.05, 0.38, cat + 0.036, 0.51, cat - 0.035, 0.43);
+  box(cat + 0.035, 0, 0.3, 0.05);
 }
 
 function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
@@ -394,7 +396,14 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
     case "amp": case "aquarium": case "speakers": case "records": case "spools": case "china": case "spices": legs(); break;
     case "workshelf": legs(); box(w / 2 - 0.03, -o.y, 0.06, o.y + 0.02); break;
     case "oven": case "coats": for (const x of [0.08, w - 0.18]) box(x, -0.2, 0.1, 0.22); break;
-    case "globe": disc(w / 2, h + 0.1, 0.2); break;
+    case "globe": // on its stand, with land on it
+      box(w / 2 - 0.12, h, 0.24, 0.04);
+      box(w / 2 - 0.02, h, 0.04, 0.1);
+      disc(w / 2, h + 0.27, 0.19);
+      ctx.fillStyle = "#6a7fc2";
+      shape(w / 2 - 0.13, h + 0.35, w / 2 - 0.03, h + 0.41, w / 2 + 0.01, h + 0.32, w / 2 - 0.06, h + 0.18, w / 2 - 0.09, h + 0.27);
+      shape(w / 2 + 0.05, h + 0.36, w / 2 + 0.13, h + 0.33, w / 2 + 0.12, h + 0.23, w / 2 + 0.07, h + 0.19);
+      break;
     case "parcel": disc(w / 2 - 0.08, h + 0.03, 0.07); disc(w / 2 + 0.08, h + 0.03, 0.07); break;
     case "carpet": box(-0.12, h - 0.02, w + 0.24, 0.06); break;
     case "shelf": // hangs on brackets, on posts down to the floor
@@ -422,7 +431,13 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
   };
   fillSolid(ctx, o, view);
   switch ((o as HomeThing).look) {
-    case "pouf": for (let x = 0.1; x < w - 0.05; x += 0.125) line(x, 0.05, x, h - 0.14); box(0, h - 0.12, w, 0.05); break;
+    case "pouf": // a cushion with buttons, on a low box
+      round(0.03, h * 0.42, w - 0.06, h * 0.52, 0.09);
+      paint(SOLID);
+      for (const x of [0.2, 0.5, 0.8]) disc(w * x, h * 0.68, 0.028);
+      paint(DETAIL);
+      box(0.05, 0.05, w - 0.1, 0.07);
+      break;
     case "books":
       for (const [k, [x, wide]] of ([[0.03, 0.6], [0.09, 0.56], [0.05, 0.5], [0.12, 0.52]] as const).entries()) {
         paint(k % 2 ? SOFT : DETAIL);
