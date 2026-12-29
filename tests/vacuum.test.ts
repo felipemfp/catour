@@ -127,7 +127,7 @@ describe("a robot vacuum", () => {
       while (s.phase !== "finished") {
         if (s.tick > 60 * 120) expect.fail(`run ${run} stuck at ${s.x} in ${s.phase}`);
         s = step(s, random() < 0.06 ? [(["leap", "slip", "pounce", "claw"] as const)[Math.floor(random() * 4)]!] : [], level);
-        expect(s.y).toBeGreaterThanOrEqual(0);
+        if (s.y < 0) expect.fail(`run ${run} is in the floor at ${s.x}`); // expect() itself is slow here
       }
     }
   });

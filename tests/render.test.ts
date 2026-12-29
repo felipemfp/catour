@@ -33,7 +33,7 @@ function fakeCanvas() {
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell.solids).solid, stairwell.solids]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
@@ -65,7 +65,7 @@ it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids]])("%s: n
 it("stairwell: decoration keeps clear of the obstacles, the walls and the places where the cat lands", () => {
   const M = 100;
   const { ctx, rects, points } = fakeCanvas();
-  upTheStairs(stairwell.solids).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: -1000000 });
+  upTheStairs(stairwell).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: -1000000 });
   const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top }]), ...points].map(({ x, y }) => ({ x: x / M, y: -y / M }));
   expect(xs.length).toBeGreaterThan(300);
   for (const o of stairwell.solids as StairThing[]) {
@@ -73,6 +73,7 @@ it("stairwell: decoration keeps clear of the obstacles, the walls and the places
     const near = xs.filter((p) => p.x > from && p.x < to && p.y > (o.from ?? o.y - 0.2) && p.y < o.y + o.h + 0.5);
     if (o.look !== "board") expect(near, `${o.look} at ${o.x}`).toEqual([]);
   }
+  expect(xs.filter((p) => p.y > 20 && p.x > stairwell.length - 8 && p.x < stairwell.length + 6), "at the way out").toEqual([]);
 });
 
 /** Draws the dot with a lead of 0.7 metres, then again just after it escaped. */

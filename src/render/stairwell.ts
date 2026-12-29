@@ -1,4 +1,4 @@
-import type { Solid } from "../game/types";
+import type { Level, Solid } from "../game/types";
 import { DECOR, DETAIL, dice, EDGE, fillSolid, FLOOR, FOLD, LAMP, lightSolid, pen, SOLID, type Box, type Scenery, type View } from "./scenery";
 
 /** What a solid is, so that it can be drawn. The simulation ignores `look` and `from`. */
@@ -14,11 +14,18 @@ export interface StairThing extends Solid {
 const WALL = "#6466a6";
 /** The other side of the stairwell: its floors and stairs, what hangs there, and its railings. */
 const [SHADE, DEEP, RAIL] = ["#585a98", "#4c4e89", "#4f518f"];
+/** Lit, but pale: it can come as low as the cat, and must not look like something in the way. */
+const DIM = "#7276b8";
+/** Pieces of wall on this side. Doors and pictures need something to hang on. */
+const NEAR_WALL = "#5557a0";
 /** The other side is further away, so it moves slower, also upwards. */
 const FAR = 0.55;
 /** From one floor to the next, on the other side and inside the house. */
 const STOREY = 3.3;
 const BAY = 4.6;
+const STOREYS = 5;
+/** How thick a floor of the gallery is. It hangs below its storey. */
+const SLAB = 0.3;
 
 function drawFarSide(ctx: CanvasRenderingContext2D, view: View): void {
   const { left, scale, width, pixels } = view;
@@ -32,16 +39,23 @@ function drawFarSide(ctx: CanvasRenderingContext2D, view: View): void {
   const first = Math.floor(shift / BAY) - 1;
   const last = Math.ceil((shift + width / scale) / BAY);
   const lowest = Math.max(0, Math.floor((camera * FAR - 1) / STOREY));
-  for (let storey = lowest; storey * STOREY < camera * FAR + 5; storey++) {
+  for (let storey = lowest; storey < STOREYS && storey * STOREY - SLAB < camera * FAR + 5; storey++) {
     const y = storey * STOREY;
     for (let i = first; i <= last; i++) drawBay(ctx, box, i, storey, i * BAY, y, at, py, scale);
     // The gallery in front of them.
     ctx.fillStyle = SHADE;
-    ctx.fillRect(0, py(y), width, 0.3 * scale);
+    ctx.fillRect(0, py(y), width, SLAB * scale);
     ctx.fillStyle = RAIL;
     ctx.fillRect(0, py(y + 0.82), width, 0.07 * scale);
     for (let x = Math.floor(shift / 0.46) * 0.46; x < shift + width / scale; x += 0.46) box(x, y, 0.05, 0.8);
   }
+  // Under the roof.
+  const roof = py(STOREYS * STOREY - SLAB);
+  if (roof <= 0) return;
+  ctx.fillStyle = SHADE;
+  ctx.fillRect(0, 0, width, roof);
+  ctx.fillStyle = DEEP;
+  ctx.fillRect(0, roof - 0.12 * scale, width, 0.12 * scale);
 }
 
 /** One piece of the far wall: a door, a window, stairs to the next floor, or the number of the floor. */
@@ -59,19 +73,16 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, storey: num
     box(x + 1, y + 0.62, 2.1, 0.09);
     for (const bar of [1, 2.02, 3.01]) box(x + bar, y + 0.65, 0.09, 2.2);
     box(x + 1, y + 2, 2.1, 0.06);
-  } else if (kind === 2) { // the front door of a flat, and a lamp
+  } else if (kind === 2) { // the front door of a flat
     ctx.fillStyle = DEEP;
     box(x + 1.4, y, 1.15, 2.35);
     ctx.fillStyle = SHADE;
     box(x + 1.52, y, 0.91, 1.95);
-    ctx.fillStyle = dice(i, 70 + storey, 3) ? "#7276b8" : LAMP;
+    ctx.fillStyle = dice(i, 70 + storey, 3) ? SHADE : "#8d91cf";
     box(x + 1.52, y + 2.03, 0.91, 0.22);
     ctx.fillStyle = DEEP;
     box(x + 1.65, y + 1.05, 0.65, 0.7);
     box(x + 1.65, y + 0.2, 0.65, 0.65);
-    box(x + 3.2, y + 1.75, 0.08, 0.2);
-    ctx.fillStyle = LAMP;
-    box(x + 3.13, y + 1.93, 0.22, 0.24);
   } else if (kind === 1) { // stairs
     ctx.fillStyle = SHADE;
     ctx.beginPath();
@@ -94,7 +105,7 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, storey: num
     }
     ctx.stroke();
   } else { // which floor this is
-    ctx.fillStyle = "#8489cb";
+    ctx.fillStyle = DIM;
     ctx.font = `700 ${1.7 * scale}px "Chakra Petch", sans-serif`;
     ctx.textAlign = "center";
     ctx.fillText(String(storey + 1), at(x + 2.2), py(y + 1.05));
@@ -102,16 +113,19 @@ function drawBay(ctx: CanvasRenderingContext2D, box: Box, i: number, storey: num
 }
 
 /** What stands or hangs along the way only for the looks. */
-interface Extra { x: number; y: number; kind: number }
-/** In this order: door, lamp, pictures, lamp, bicycle, door, notice board, lamp, pictures. */
-const EXTRAS = [0, 1, 4, 1, 2, 0, 3, 1, 4];
-/** Something every few metres on each floor, but not near its ends, where the cat lands or meets a wall, nor where an obstacle is. */
-function extras(solids: readonly StairThing[]): Extra[] {
+interface Extra { x: number; y: number; kind: (typeof EXTRAS)[number] }
+/** In this order, with nothing in between. */
+const EXTRAS = ["door", "", "pictures", "bicycle", "notices", "", "pictures", ""] as const;
+/** Something every few metres on each floor, but not near its ends, where the cat lands or meets a wall, nor where an obstacle
+ * or the way out is. */
+function extras(solids: readonly StairThing[], length: number): Extra[] {
   const floors: Solid[] = [{ x: -30, y: 0, w: 30 + solids.find((o) => o.look === "floor")!.x, h: 0 }, ...solids.filter((o) => o.look === "floor")];
   const obstacles = solids.filter((o) => o.look !== "floor");
   const found: Extra[] = [];
+  const last = Math.max(...floors.map((floor) => floor.h));
   for (const floor of floors) {
     for (let x = floor.x + 2.6; x + 2.7 < floor.x + floor.w; x += 4.7) {
+      if (floor.h === last && x > length - 10 && x < length + 9) continue;
       if (obstacles.some((o) => o.y < floor.h + 2.5 && o.y + o.h > floor.h && o.x < x + 1.9 && o.x + o.w > x - 0.5)) continue;
       found.push({ x, y: floor.h, kind: EXTRAS[found.length % EXTRAS.length]! });
     }
@@ -122,8 +136,17 @@ function extras(solids: readonly StairThing[]): Extra[] {
 function drawExtra(ctx: CanvasRenderingContext2D, { x, y, kind }: Extra, view: View): void {
   const { box, disc } = pen(ctx, { x, y, w: 0, h: 0 }, view);
   const { px, py, scale } = view;
+  if (!kind) return;
+  if (kind !== "bicycle") { // a piece of wall, up to beyond the top of the screen
+    ctx.fillStyle = NEAR_WALL;
+    box(-0.45, 0, 2, 9);
+    ctx.fillStyle = DEEP;
+    box(-0.45, 0, 0.06, 9);
+    box(1.49, 0, 0.06, 9);
+    box(-0.45, 0, 2, 0.16);
+  }
   ctx.fillStyle = ctx.strokeStyle = DECOR;
-  if (kind === 0) { // the door of a flat
+  if (kind === "door") { // the door of a flat
     box(0, 0, 0.08, 2.15);
     box(1.02, 0, 0.08, 2.15);
     box(0, 2.1, 1.1, 0.09);
@@ -132,14 +155,7 @@ function drawExtra(ctx: CanvasRenderingContext2D, { x, y, kind }: Extra, view: V
     box(0.25, 1.1, 0.6, 0.72);
     box(0.25, 0.22, 0.6, 0.68);
     disc(0.87, 1, 0.04);
-  } else if (kind === 1) { // a lamp on the wall
-    box(0.5, 1.65, 0.06, 0.3);
-    box(0.36, 1.9, 0.34, 0.05);
-    ctx.fillStyle = LAMP;
-    box(0.41, 1.95, 0.24, 0.26);
-    ctx.fillStyle = DECOR;
-    box(0.36, 2.21, 0.34, 0.06);
-  } else if (kind === 2) { // a bicycle
+  } else if (kind === "bicycle") {
     ctx.lineWidth = 0.05 * scale;
     ctx.beginPath();
     for (const wheel of [0.3, 1.3]) {
@@ -151,7 +167,7 @@ function drawExtra(ctx: CanvasRenderingContext2D, { x, y, kind }: Extra, view: V
       ctx.lineTo(px(x + c), py(y + d));
     }
     ctx.stroke();
-  } else if (kind === 3) { // a notice board
+  } else if (kind === "notices") {
     box(0, 1.2, 1.1, 0.85);
     ctx.fillStyle = "#7f8fd0";
     box(0.1, 1.62, 0.26, 0.32);
@@ -159,11 +175,17 @@ function drawExtra(ctx: CanvasRenderingContext2D, { x, y, kind }: Extra, view: V
     box(0.75, 1.66, 0.25, 0.26);
     box(0.14, 1.3, 0.3, 0.2);
     box(0.72, 1.3, 0.2, 0.25);
-  } else { // pictures, hung the way people do on stairs
+  } else { // pictures, hung the way people do on stairs, and a lamp above them
+    box(0.05, 2.3, 0.3, 0.05);
+    box(0.17, 2.05, 0.06, 0.25);
+    ctx.fillStyle = LAMP;
+    box(0.1, 2.35, 0.2, 0.2);
+    ctx.fillStyle = DECOR;
+    box(0.05, 2.55, 0.3, 0.05);
     for (const [k, [w, h]] of [[0.34, 0.44], [0.42, 0.32], [0.3, 0.4]].entries()) {
-      box(k * 0.52, 1.15 + k * 0.24, w!, h!);
+      box(k * 0.42 - 0.1, 0.95 + k * 0.3, w!, h!);
       ctx.fillStyle = "#6f7fc4";
-      box(k * 0.52 + 0.06, 1.21 + k * 0.24, w! - 0.12, h! - 0.12);
+      box(k * 0.42 - 0.04, 1.01 + k * 0.3, w! - 0.12, h! - 0.12);
       ctx.fillStyle = DECOR;
     }
   }
@@ -187,10 +209,17 @@ function drawGroundFloor(ctx: CanvasRenderingContext2D, view: View, things: read
 
 /** The way out onto the roof, wide open, with the moon behind it. */
 function drawWayOut(ctx: CanvasRenderingContext2D, view: View, x: number, floor: number): void {
-  if (x - 4 > view.right || x + 5 < view.left) return;
+  if (x - 5 > view.right) return;
   const { px, py, scale } = view;
   const { box, disc } = pen(ctx, { x: x - 1.5, y: floor, w: 0, h: 0 }, view);
   const wide = 3.6;
+  // The end wall of the attic, to beyond the screen, and a beam of the roof.
+  ctx.fillStyle = NEAR_WALL;
+  box(-1.4, 0, 60, 9);
+  ctx.fillStyle = DEEP;
+  box(-1.4, 0, 0.08, 9);
+  box(-1.4, 0, 60, 0.16);
+  box(-1.4, 2.72, 60, 0.1);
   const arch = (grow: number) => {
     ctx.beginPath();
     ctx.moveTo(px(x - 1.5 - grow), py(floor));
@@ -223,6 +252,10 @@ function drawWayOut(ctx: CanvasRenderingContext2D, view: View, x: number, floor:
 function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
   const { w, h } = o;
   const { box, line, round, shape } = pen(ctx, o, view);
+  ctx.fillStyle = SOLID;
+  // Or the wall shines through where two floors meet, as a thin line that flickers.
+  const { from } = o as StairThing;
+  if (from) box(-0.1, 0, 0.2, from - 0.05);
   ctx.fillStyle = ctx.strokeStyle = DECOR;
   ctx.lineWidth = 0.05 * view.scale;
   const legs = () => { for (const x of [0.1, w - 0.2]) box(x, -0.2, 0.1, 0.25); };
@@ -363,8 +396,8 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
 }
 
 /** Inside a tall house, up its stairs. */
-export function upTheStairs(solids: readonly Solid[]): Scenery {
-  const things = extras(solids as readonly StairThing[]);
+export function upTheStairs({ solids, length }: Pick<Level, "solids" | "length">): Scenery {
+  const things = extras(solids as StairThing[], length);
   return {
     background: drawFarSide,
     goal: drawWayOut,
