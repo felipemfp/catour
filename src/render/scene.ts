@@ -4,9 +4,9 @@ import { solve } from "../cat/rig";
 import { Tail } from "../cat/tail";
 import { CAT_WIDTH, height } from "../game/collide";
 import { vacuumsNow } from "../game/sim";
-import { drawBackground, drawBehind, drawFloor, drawGoal, drawSolid, drawVacuum, type Room } from "./apartment";
+import { drawVacuum } from "./apartment";
 import { LaserDot } from "./dot";
-import type { Furniture } from "../levels/apartment";
+import type { Scenery } from "./scenery";
 import type { Level, SimState } from "../game/types";
 
 const VIEW_HEIGHT = 6; // metres visible from top to bottom
@@ -23,7 +23,7 @@ export class Scene {
   private tail = new Tail();
   private dot = new LaserDot();
 
-  constructor(private canvas: HTMLCanvasElement, private rooms: readonly Room[], private showBox = false) {
+  constructor(private canvas: HTMLCanvasElement, private scenery: Scenery, private showBox = false) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
   }
 
@@ -36,7 +36,7 @@ export class Scene {
 
   /** `between` runs from 0 (previous step) to 1 (current step). */
   draw(level: Level, previous: SimState, state: SimState, between: number, seconds: number): void {
-    const { ctx } = this;
+    const { ctx, scenery } = this;
     const { width, pixels } = this.fit();
     const scale = pixels / VIEW_HEIGHT;
     const catX = previous.x + (state.x - previous.x) * between;
@@ -50,15 +50,15 @@ export class Scene {
     const py = (y: number) => pixels - (y - this.cameraY + FLOOR_DEPTH) * scale;
     const view = { px, py, left, right, scale, width, pixels };
 
-    drawBackground(ctx, view, this.rooms);
+    scenery.background(ctx, view);
     // Some levels end high up.
     const under = level.solids.filter((o) => o.y === 0 && !o.clingable && o.x <= level.length && o.x + o.w > level.length);
-    drawGoal(ctx, view, level.length, Math.max(0, ...under.map((o) => o.h)));
-    drawFloor(ctx, view);
+    scenery.goal(ctx, view, level.length, Math.max(0, ...under.map((o) => o.h)));
+    scenery.floor(ctx, view);
     // A little wider than the screen, because decoration can stick out of its solid.
     const visible = level.solids.filter((o) => o.x < right + 1 && o.x + o.w > left - 1);
-    for (const o of visible) if ("look" in o) drawBehind(ctx, o as Furniture, view);
-    for (const o of visible) drawSolid(ctx, o, view);
+    for (const o of visible) scenery.behind(ctx, o, view);
+    for (const o of visible) scenery.solid(ctx, o, view);
     const before = vacuumsNow(previous, level);
     vacuumsNow(state, level).forEach((o, i) => {
       const x = before[i]!.x + (o.x - before[i]!.x) * between;

@@ -4,7 +4,8 @@ import { POSES } from "../src/cat/poses";
 import { solve, type Pose } from "../src/cat/rig";
 import { restingTail } from "../src/cat/tail";
 import { initialState } from "../src/game/sim";
-import { drawBackground, drawFloor, type View } from "../src/render/apartment";
+import { drawBackground, drawFloor } from "../src/render/apartment";
+import type { View } from "../src/render/scenery";
 
 const FONT = "node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-italic.woff2";
 const ROOMS = [{ name: "living room", from: 0 }];

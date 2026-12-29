@@ -1,40 +1,60 @@
 import { expect, it, vi } from "vitest";
 import { initialState } from "../src/game/sim";
 import { apartment } from "../src/levels/apartment";
-import { drawBackground, drawSolid, type View } from "../src/render/apartment";
+import { rooftops } from "../src/levels/rooftops";
+import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
+import type { Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
+import { OVER_THE_ROOFS, type RoofThing } from "../src/render/rooftops";
 import { Scene } from "../src/render/scene";
+import type { Scenery, View } from "../src/render/scenery";
 
 /** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
 function fakeCanvas() {
   const rects: { x: number; top: number; w: number; h: number }[] = [];
   const circles: { x: number; radius: number }[] = [];
   const glows: number[] = [];
+  /** Corners of lines, shapes and frames. */
+  const points: { x: number; y: number }[] = [];
+  const point = (x: number, y: number) => points.push({ x, y });
+  const corners = (x: number, y: number, w: number, h: number) => (point(x, y), point(x + w, y + h));
   const nothing = () => {};
   const ctx = {
     fillRect: (x: number, top: number, w: number, h: number) => rects.push({ x, top, w, h }),
     arc: (x: number, _y: number, radius: number) => circles.push({ x, radius }),
     createRadialGradient: (x: number) => (glows.push(x), { addColorStop: nothing }),
-    beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing, fill: nothing,
-    strokeRect: nothing, roundRect: nothing, ellipse: nothing,
+    beginPath: nothing, moveTo: point, lineTo: point, stroke: nothing, fill: nothing,
+    strokeRect: corners, roundRect: corners, ellipse: nothing,
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows, points };
 }
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
-it("draws every solid as exactly its collision box, with nothing sticking out", () => {
-  for (const o of apartment.solids) {
-    const { ctx, rects } = fakeCanvas();
-    drawSolid(ctx, o, view);
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", OVER_THE_ROOFS.solid, rooftops.solids]];
+it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
+  const M = 100; // pixels in a metre, as on a small phone
+  const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
+  for (const o of solids) {
+    const { ctx, rects, points } = fakeCanvas();
+    draw(ctx, o, close);
     const name = `${(o as { look?: string }).look} at ${o.x}`;
-    const left = Math.min(...rects.map((r) => r.x));
-    const right = Math.max(...rects.map((r) => r.x + r.w));
-    expect(left, name).toBeGreaterThanOrEqual(o.x - 1e-6);
-    expect(right, name).toBeLessThanOrEqual(o.x + o.w + 1e-6);
-    expect(Math.min(...rects.map((r) => r.top)), name).toBeGreaterThanOrEqual(-(o.y + o.h) - 1e-6);
-    if (name.startsWith("plant")) continue; // a pot with leaves, not a block
-    expect(rects[0], name).toEqual({ x: o.x, top: -(o.y + o.h), w: o.w, h: o.h });
+    const xs = [...rects.flatMap((r) => [r.x, r.x + r.w]), ...points.map((p) => p.x)];
+    const ys = [...rects.flatMap((r) => [r.top, r.top + r.h]), ...points.map((p) => p.y)];
+    expect(Math.min(...xs), name).toBeGreaterThanOrEqual(o.x * M - 1e-6);
+    expect(Math.max(...xs), name).toBeLessThanOrEqual((o.x + o.w) * M + 1e-6);
+    expect(Math.min(...ys), name).toBeGreaterThanOrEqual(-(o.y + o.h) * M - 1e-6);
+    expect(Math.max(...ys), name).toBeLessThanOrEqual(-o.y * M + 1e-6);
+    if (name.startsWith("plant ")) continue; // a pot with leaves, not a block
+    expect(rects[0], name).toEqual({ x: o.x * M, top: -(o.y + o.h) * M, w: o.w * M, h: o.h * M });
   }
+});
+
+it("no two obstacles in a row look the same on the roofs", () => {
+  const looks = rooftops.solids.map((o) => (o as RoofThing).look);
+  expect(looks.every(Boolean)).toBe(true);
+  const obstacles = looks.filter((look) => look !== "roof" && look !== "plank");
+  obstacles.forEach((look, i) => expect(look, `obstacle ${i}`).not.toBe(obstacles[i - 1]));
+  expect(new Set(looks).size).toBeGreaterThanOrEqual(8);
 });
 
 /** Draws the dot with a lead of 0.7 metres, then again just after it escaped. */
@@ -80,7 +100,7 @@ it("the canvas is as sharp as the screen, up to 2 pixels per CSS pixel", () => {
     vi.stubGlobal("window", { devicePixelRatio: ratio });
     const canvas = { clientWidth: 800, clientHeight: 400, width: 0, height: 0, getContext: () => ctx };
     const state = initialState();
-    new Scene(canvas as unknown as HTMLCanvasElement, [{ name: "living room", from: 0 }]).draw(apartment, state, state, 0, 0.016);
+    new Scene(canvas as unknown as HTMLCanvasElement, indoors([{ name: "living room", from: 0 }])).draw(apartment, state, state, 0, 0.016);
     vi.unstubAllGlobals();
     return [canvas.width, canvas.height];
   };
@@ -97,7 +117,7 @@ it("draws the vacuum where it is now, and the end of a level at the height of it
   });
   vi.stubGlobal("window", { devicePixelRatio: 1 });
   const canvas = { getContext: () => ctx, clientWidth: 600, clientHeight: 600, width: 0, height: 0 } as unknown as HTMLCanvasElement;
-  const scene = new Scene(canvas, []);
+  const scene = new Scene(canvas, indoors([]));
   const level = { id: "t", length: 102, dotRoute: [], solids: [{ x: 90, y: 0, w: 50, h: 2 }], vacuums: [{ x: 10, y: 0, w: 1.8, h: 0.22, to: 200 }] };
   const at = (x: number) => ({ ...initialState(), x: 100, y: 2, vacuum: { at: 0, x } });
   scene.draw(level, at(101), at(102), 0.5, 10);
