@@ -648,3 +648,13 @@ Previews and local servers offer all of them; the live site waits until each is 
 - [x] Felipe has played all four and said for each one: keep, change or drop (keep all four, 2026-12-29)
 
 **Files:** `src/levels/`, `src/game/sim.ts`, `src/ui/menu.ts`, `src/play.ts`, `src/shared/levels.ts`, `index.html`
+
+### Task 29: Rooftops drawn
+
+**Acceptance criteria:**
+- [x] Sky, city and thirteen kinds of roof things in the colours of the apartment; the finish is a lit attic window
+- [x] Every solid is drawn as exactly its collision box; the level itself is unchanged
+- [x] The other levels look exactly as before, and a frame takes no more than 1.3 times as long as in the apartment
+- [ ] Felipe has seen it on a phone
+
+**Files:** `src/render/rooftops.ts`, `src/render/scenery.ts`, `src/render/apartment.ts`, `src/levels/rooftops.ts`

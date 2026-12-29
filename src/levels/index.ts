@@ -1,5 +1,7 @@
 import type { Level } from "../game/types";
-import type { Room } from "../render/apartment";
+import { indoors } from "../render/apartment";
+import { overTheRoofs } from "../render/rooftops";
+import type { Scenery } from "../render/scenery";
 import { apartment, ROOMS } from "./apartment";
 import { neighbour } from "./neighbour";
 import { rooftops } from "./rooftops";
@@ -11,19 +13,18 @@ export interface Choice {
   name: string;
   /** What is special about it, in a few words. */
   about: string;
-  /** The rooms behind it. None is outdoors. */
-  rooms: readonly Room[];
+  scenery: Scenery;
   /** False while it is still plain boxes. */
   drawn: boolean;
 }
 
 /** Every level, in the order of the menu. */
 export const CHOICES: readonly Choice[] = [
-  { level: apartment, name: "Apartment", about: "Where it began", rooms: ROOMS, drawn: true },
-  { level: rooftops, name: "Rooftops", about: "Sprint, then leap the gaps", rooms: [], drawn: false },
-  { level: stairwell, name: "Stairwell", about: "Kick and claw your way up", rooms: [{ name: "hallway", from: 0 }], drawn: false },
-  { level: shop, name: "Corner shop", about: "Slip, leap, slip again", rooms: [{ name: "kitchen", from: 0 }], drawn: false },
-  { level: neighbour, name: "Next door", about: "Ride the robot vacuums", rooms: [{ name: "study", from: 0 }], drawn: false },
+  { level: apartment, name: "Apartment", about: "Where it began", scenery: indoors(ROOMS), drawn: true },
+  { level: rooftops, name: "Rooftops", about: "Sprint, then leap the gaps", scenery: overTheRoofs(rooftops.solids), drawn: true },
+  { level: stairwell, name: "Stairwell", about: "Kick and claw your way up", scenery: indoors([{ name: "hallway", from: 0 }]), drawn: false },
+  { level: shop, name: "Corner shop", about: "Slip, leap, slip again", scenery: indoors([{ name: "kitchen", from: 0 }]), drawn: false },
+  { level: neighbour, name: "Next door", about: "Ride the robot vacuums", scenery: indoors([{ name: "study", from: 0 }]), drawn: false },
 ];
 
 /** The levels to choose from at an address. The live site shows none that is still plain boxes. */

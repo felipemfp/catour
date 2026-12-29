@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import page from "../index.html?raw";
 import type { Entry } from "../src/shared/leaderboard";
 
-/** The levels drawn, by the rooms their scene was made for. */
-const scenes: number[] = [];
+/** The levels drawn, by the name of the choice their scenery belongs to. */
+const scenes: string[] = [];
+let sceneries = new Map<unknown, string>();
 vi.mock("../src/render/scene", () => ({
   Scene: class {
-    constructor(_: unknown, rooms: unknown[]) { scenes.push(rooms.length); }
+    constructor(_: unknown, scenery: unknown) { scenes.push(sceneries.get(scenery) ?? "Living room"); }
     draw() {}
     reset() {}
   },
@@ -51,6 +52,11 @@ async function finishRun(): Promise<void> {
   expect($("finish").hidden).toBe(false);
 }
 
+async function openPage(): Promise<void> {
+  sceneries = new Map((await import("../src/levels")).CHOICES.map((c) => [c.scenery, c.name]));
+  await import("../src/play");
+}
+
 const added: [string, EventListener][] = [];
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["performance", "requestAnimationFrame", "setTimeout", "Date"] });
@@ -73,7 +79,7 @@ beforeEach(async () => {
   });
   history.replaceState(null, "", "?level=graybox"); // shorter than the apartment
   vi.resetModules();
-  await import("../src/play");
+  await openPage();
   click($("menu-main"));
   await finishRun();
 });
@@ -345,7 +351,7 @@ async function visit(address: string): Promise<void> {
   document.body.innerHTML = page.slice(page.indexOf("<body>") + 6, page.indexOf("<script type=\"module\" src=\"/src/main.ts\"></script>\n  </body>"));
   history.replaceState(null, "", address);
   vi.resetModules();
-  await import("../src/play");
+  await openPage();
 }
 const menu = () => {
   const dialog = $("menu") as unknown as HTMLDialogElement;
@@ -551,7 +557,7 @@ describe("the training", () => {
     scenes.length = 0;
     click($("menu-main"));
     await wait(100);
-    expect([lesson(), text("lesson-how"), scenes]).toEqual(["The cat runs by itself. You choose the moves.", "", [1]]);
+    expect([lesson(), text("lesson-how"), scenes]).toEqual(["The cat runs by itself. You choose the moves.", "", ["Living room"]]);
     const { Sounds } = await import("../src/audio/sfx");
     let finished = 0;
     vi.spyOn(Sounds.prototype, "play").mockImplementation((sound) => { if (sound === "finish") finished = performance.now(); });
@@ -559,7 +565,7 @@ describe("the training", () => {
     expect(performance.now() - finished).toBeGreaterThan(1000);
     click($("menu-main"));
     await choose("Apartment");
-    expect(scenes).toEqual([1, 5]);
+    expect(scenes).toEqual(["Living room", "Apartment"]);
   });
   it("can be skipped for good, and chosen again from the menu", async () => {
     click($("menu-main"));
@@ -620,7 +626,7 @@ describe("choosing a level", () => {
     scenes.length = 0;
     click($("menu-main"));
     await choose("Rooftops");
-    expect([playing(), scenes.at(-1)]).toEqual(["run", 0]);
+    expect([playing(), scenes.at(-1)]).toEqual(["run", "Rooftops"]);
     scenes.length = 0;
     await wait(500);
     press("r");
@@ -681,7 +687,7 @@ describe("choosing a level", () => {
     click($("menu-main"));
     expect(playing()).toBe("training");
     click($("skip"));
-    expect([playing(), scenes.at(-1)]).toEqual(["run", 0]);
+    expect([playing(), scenes.at(-1)]).toEqual(["run", "Rooftops"]);
   });
   it("on the live site, levels that are not drawn yet are neither offered nor opened by address", async () => {
     vi.doMock("../src/levels", async (original) => {
@@ -702,13 +708,13 @@ describe("choosing a level", () => {
     });
     await visit("/");
     click($("menu-main"));
-    expect([menu(), text("run"), scenes.at(-1)]).toEqual([null, "Run 1", 5]);
+    expect([menu(), text("run"), scenes.at(-1)]).toEqual([null, "Run 1", "Apartment"]);
     vi.doUnmock("../src/levels");
   });
   it("?level opens one level directly", async () => {
     await visit("?level=rooftops-1");
     click($("menu-main"));
-    expect([menu(), scenes.at(-1)]).toEqual([null, 0]);
+    expect([menu(), scenes.at(-1)]).toEqual([null, "Rooftops"]);
   });
 });
 

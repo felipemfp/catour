@@ -8,6 +8,7 @@ import { listenToSwipes } from "./input/swipe";
 import { offered } from "./levels";
 import { graybox } from "./levels/graybox";
 import { training } from "./levels/training";
+import { indoors } from "./render/apartment";
 import { Scene } from "./render/scene";
 import { recall, remember } from "./storage";
 import { paintPastEdges } from "./ui/edges";
@@ -34,7 +35,7 @@ let chosen = Math.max(0, choices.findIndex((c) => c.level.id === recall(LAST_LEV
 const main = (): Level => only ?? choices[chosen]!.level;
 const choiceOf = (of: Level) => choices.find((c) => c.level === of);
 const newScene = (of: Level) =>
-  new Scene(canvas, choiceOf(of)?.rooms ?? [{ name: "living room", from: 0 }], query.has("box"));
+  new Scene(canvas, choiceOf(of)?.scenery ?? indoors([{ name: "living room", from: 0 }]), query.has("box"));
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");

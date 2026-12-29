@@ -1,27 +1,8 @@
 import type { Furniture } from "../levels/apartment";
 import type { Solid } from "../game/types";
+import { DECOR, EDGE, fillSolid, FLOOR, lightSolid, pen, SOLID, type Scenery, type View } from "./scenery";
 
-/** Turns metres into pixels for one frame. */
-export interface View {
-  px: (x: number) => number;
-  py: (y: number) => number;
-  left: number;
-  right: number;
-  scale: number;
-  width: number;
-  pixels: number;
-}
 export interface Room { name: string; from: number }
-
-// Near-black with a moonlit edge is solid. Mid-blue is decoration that the cat passes through.
-const SOLID = "#131830";
-const DETAIL = "#2b3560";
-const EDGE = "#a9bbf2";
-const DECOR = "#35437a";
-/** Purple fabric is what the cat can cling to. */
-const FABRIC = "#56305f";
-const FOLD = "#7d4c86";
-const FLOOR = "#0e1226";
 
 const WALLS: Record<string, string> = {
   "living room": "#5a6cab", hallway: "#6466a6", bedroom: "#5d69b0", kitchen: "#5476a4", study: "#6070a8",
@@ -32,6 +13,15 @@ const CITY_SPEED = 0.08;
 const WINDOW_EVERY = 6.5;
 /** Higher up, the wall and its windows come again. */
 const STOREY = 6;
+
+/** Rooms behind which the city shows through the windows. */
+export const indoors = (rooms: readonly Room[]): Scenery => ({
+  background: (ctx, view) => drawBackground(ctx, view, rooms),
+  goal: drawGoal,
+  floor: drawFloor,
+  behind: (ctx, o, view) => "look" in o && drawBehind(ctx, o as Furniture, view),
+  solid: drawSolid,
+});
 
 export function drawBackground(ctx: CanvasRenderingContext2D, view: View, rooms: readonly Room[]): void {
   drawCity(ctx, view);
@@ -234,27 +224,11 @@ export function drawVacuum(ctx: CanvasRenderingContext2D, o: Solid, view: View):
 }
 
 /** A solid, filling exactly its collision box. */
-export function drawSolid(ctx: CanvasRenderingContext2D, o: Solid | Furniture, { px, py, scale }: View): void {
+export function drawSolid(ctx: CanvasRenderingContext2D, o: Solid | Furniture, view: View): void {
+  const { px, py, scale } = view;
   const { w, h } = o;
-  // Metres from the solid's bottom-left corner.
-  const box = (x: number, y: number, bw: number, bh: number) =>
-    ctx.fillRect(px(o.x + x), py(o.y + y + bh), bw * scale, bh * scale);
-  const line = (x1: number, y1: number, x2: number, y2: number) => {
-    ctx.beginPath();
-    ctx.moveTo(px(o.x + x1), py(o.y + y1));
-    ctx.lineTo(px(o.x + x2), py(o.y + y2));
-    ctx.stroke();
-  };
-  const round = (x: number, y: number, bw: number, bh: number, radius: number) => {
-    ctx.beginPath();
-    ctx.roundRect(px(o.x + x), py(o.y + y + bh), bw * scale, bh * scale, radius * scale);
-    ctx.fill();
-  };
-  const knob = (x: number, y: number) => {
-    ctx.beginPath();
-    ctx.arc(px(o.x + x), py(o.y + y), 0.035 * scale, 0, Math.PI * 2);
-    ctx.fill();
-  };
+  const { box, line, round, disc } = pen(ctx, o, view);
+  const knob = (x: number, y: number) => disc(x, y, 0.035);
   const doors = (count: number, knobAt: number) => {
     for (let i = 1; i < count; i++) line((w * i) / count, 0.06, (w * i) / count, h - 0.06);
     for (let i = 0; i < count; i++) knob((w * (i + (i % 2 ? 0.12 : 0.88))) / count, knobAt);
@@ -278,10 +252,7 @@ export function drawSolid(ctx: CanvasRenderingContext2D, o: Solid | Furniture, {
     return;
   }
 
-  ctx.fillStyle = o.clingable ? FABRIC : SOLID;
-  box(0, 0, w, h);
-  ctx.fillStyle = ctx.strokeStyle = o.clingable ? FOLD : DETAIL;
-  ctx.lineWidth = Math.max(1, 0.03 * scale);
+  fillSolid(ctx, o, view);
 
   switch ("look" in o ? o.look : undefined) {
     case "stool": box(0, h - 0.14, w, 0.04); line(0.12, 0, 0.12, h - 0.14); line(w - 0.12, 0, w - 0.12, h - 0.14); break;
@@ -313,11 +284,5 @@ export function drawSolid(ctx: CanvasRenderingContext2D, o: Solid | Furniture, {
     case "coats": for (let i = 1; i < 3; i++) line((w * i) / 3, 0.1, (w * i) / 3, h); for (let i = 0; i < 3; i++) line((w * (i + 0.5)) / 3, h - 0.15, (w * (i + 0.8)) / 3, h - 0.7); break;
   }
 
-  // Moonlight on the top and on the side the cat runs into.
-  ctx.fillStyle = o.clingable ? "#d9a8e2" : EDGE;
-  box(0, h - 0.03, w, 0.03);
-  ctx.globalAlpha = 0.6;
-  box(0, 0, 0.025, h);
-  if (o.y > 0) box(0, 0, w, 0.025);
-  ctx.globalAlpha = 1;
+  lightSolid(ctx, o, view);
 }
