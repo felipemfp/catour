@@ -403,7 +403,7 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
 export function upTheStairs({ solids, length }: Pick<Level, "solids" | "length">): Scenery {
   const things = extras(solids as StairThing[], length);
   return {
-    headroom: 1.2, // or the boards and the dot on them would be above the screen
+    headroom: 1.8, // so that the boards are in view from the floor, and the floor from the boards
     background: drawFarSide,
     goal: drawWayOut,
     floor: (ctx, view) => drawGroundFloor(ctx, view, things),

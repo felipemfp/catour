@@ -21,10 +21,10 @@ export class LaserDot {
     this.sinceDart = this.sinceFlash = 1;
   }
 
-  /** `px` and `py` turn metres into pixels; `right` is the last visible metre. */
+  /** `px` and `py` turn metres into pixels; `right` is the last visible metre, `pixels` the height of the picture. */
   draw(
     ctx: CanvasRenderingContext2D, level: Level, state: SimState, catX: number, seconds: number,
-    view: { px: (x: number) => number; py: (y: number) => number; right: number; scale: number },
+    view: { px: (x: number) => number; py: (y: number) => number; right: number; scale: number; pixels: number },
   ): void {
     this.sinceDart += seconds;
     this.sinceFlash += seconds;
@@ -52,7 +52,9 @@ export class LaserDot {
     // Off screen, a smaller glow at the edge shows the height the dot will come in at.
     const edge = view.right - 0.15;
     const size = Math.min(1, 0.5 + Math.max(0, edge - x) / 2);
-    this.glow(ctx, view.px(Math.min(edge, x)), view.py(y), size * view.scale);
+    const margin = 0.15 * view.scale;
+    const down = Math.max(margin, Math.min(view.pixels - margin, view.py(y)));
+    this.glow(ctx, view.px(Math.min(edge, x)), down, size * view.scale);
   }
 
   private glow(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {

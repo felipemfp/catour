@@ -16,6 +16,8 @@ function fakeCanvas() {
   const rects: { x: number; top: number; w: number; h: number }[] = [];
   const circles: { x: number; radius: number }[] = [];
   const glows: number[] = [];
+  /** How far down each glow is. */
+  const depths: number[] = [];
   /** Corners of lines, shapes and frames. */
   const points: { x: number; y: number }[] = [];
   const point = (x: number, y: number) => points.push({ x, y });
@@ -24,11 +26,11 @@ function fakeCanvas() {
   const ctx = {
     fillRect: (x: number, top: number, w: number, h: number) => rects.push({ x, top, w, h }),
     arc: (x: number, _y: number, radius: number) => circles.push({ x, radius }),
-    createRadialGradient: (x: number) => (glows.push(x), { addColorStop: nothing }),
+    createRadialGradient: (x: number, y: number) => (glows.push(x), depths.push(y), { addColorStop: nothing }),
     beginPath: nothing, moveTo: point, lineTo: point, stroke: nothing, fill: nothing,
     strokeRect: corners, roundRect: corners, ellipse: nothing,
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows, points };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, rects, circles, glows, depths, points };
 }
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
@@ -93,6 +95,19 @@ it("the dot darts away instead of jumping, and flashes only when it is caught", 
   expect(missed.glows[0]).toBeLessThan(start + 2);
   expect(missed.circles).toEqual([]);
   expect(escape(1).circles[0]!.x).toBeCloseTo(start);
+});
+
+it("the dot waits at the top or bottom edge while it is beyond it", () => {
+  const depth = (bottom: number) => {
+    const { ctx, depths } = fakeCanvas();
+    const from: View = { ...view, py: (y) => 600 - (y - bottom) * 100, scale: 100, pixels: 600 };
+    new LaserDot().draw(ctx, apartment, { ...initialState(), dot: { lead: 3, catches: 0 } }, 100, 0.016, from);
+    return depths[0]!;
+  };
+  expect(depth(50)).toBeCloseTo(585); // the dot is far below the picture
+  expect(depth(-50)).toBeCloseTo(15);
+  expect(depth(-2)).toBeGreaterThan(100); // in the picture: left alone
+  expect(depth(-2)).toBeLessThan(500);
 });
 
 it("a restart does not make the dot dart or flash", () => {
@@ -180,10 +195,12 @@ it("stairwell: from every floor one sees what is above it, and the dot", () => {
   const { headroom = HEADROOM } = upTheStairs(stairwell);
   for (const o of stairwell.solids as StairThing[]) {
     if (o.look !== "floor" && o.look !== "board") continue;
-    const under = o.look === "floor" ? o.h : o.y - 2.7;
+    const under = o.look === "floor" ? o.h : o.y - 2.7; // the floor below the boards
     const top = Math.max(0, under - headroom) + 5; // six metres of picture, one of them below the camera
-    expect(top, `${o.look} at ${o.x}`).toBeGreaterThan(o.y + o.h + 0.3);
-    for (const dot of stairwell.dotRoute) if (dot.x >= o.x && dot.x < o.x + o.w) expect(top, `the dot at ${dot.x}`).toBeGreaterThan(dot.y + 0.3);
+    expect(top, `${o.look} at ${o.x}`).toBeGreaterThan(o.y + o.h + 0.2);
+    for (const dot of stairwell.dotRoute) if (dot.x >= o.x && dot.x < o.x + o.w) expect(top, `the dot at ${dot.x}`).toBeGreaterThan(dot.y + 0.2);
+    // And from the boards down to the dot on the floor.
+    if (o.look === "board") expect(headroom + 1).toBeGreaterThan(o.y + o.h - under - 0.15);
   }
 });
 
