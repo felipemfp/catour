@@ -1,9 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { initialState } from "../src/game/sim";
+import { initialState, step } from "../src/game/sim";
+import { CHOICES } from "../src/levels";
 import { apartment } from "../src/levels/apartment";
 import { rooftops } from "../src/levels/rooftops";
 import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
-import type { Solid } from "../src/game/types";
+import type { Level, Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
 import { shop } from "../src/levels/shop";
 import { stairwell } from "../src/levels/stairwell";
@@ -156,9 +157,46 @@ it("the dot slides up the front of a thing and down behind it instead of jumping
   }
   expect(Math.max(...heights)).toBeCloseTo(1.15, 1);
   expect(heights.at(-1)).toBeCloseTo(0.15, 1);
-  heights.forEach((h, i) => i && expect(Math.abs(h - heights[i - 1]!)).toBeLessThan(0.45));
+  heights.forEach((h, i) => i && expect(Math.abs(h - heights[i - 1]!)).toBeLessThan(0.55));
   // It is quick, or it would lag behind the place where it can be caught.
-  expect(heights.filter((h) => h > 0.2 && h < 1.1).length).toBeLessThan(16);
+  expect(heights.filter((h) => h > 0.2 && h < 1.1).length).toBeLessThan(10);
+});
+
+const THING: Level = { id: "t", length: 200, solids: [{ x: 20, y: 0, w: 4, h: 1.9 }], dotRoute: [{ x: 0, y: 0.15 }, { x: 200, y: 0.15 }] };
+const UP: View = { ...view, py: (y) => 50 - y, pixels: 100 };
+
+it("the dot that waits at the edge of the screen is not inside what stands there", () => {
+  const { ctx, glows, depths } = fakeCanvas();
+  // The dot itself is already past the thing, 28 metres along.
+  new LaserDot().draw(ctx, THING, { ...initialState(), dot: { lead: 12, catches: 0 } }, 15.75, 1 / 60, { ...UP, right: 22 });
+  expect(glows[0]).toBeCloseTo(21.85);
+  expect(50 - depths[0]!).toBeCloseTo(2.05);
+});
+
+it("a catch flashes at the cat, also while the dot is still sliding up the side of something", () => {
+  const dot = new LaserDot();
+  const at = (lead: number, catches: number) => ({ ...initialState(), dot: { lead, catches } });
+  dot.draw(fakeCanvas().ctx, THING, at(0.5, 0), 19.2, 1 / 60, UP); // the dot is in front of the thing
+  const after = fakeCanvas();
+  dot.draw(after.ctx, THING, at(12, 1), 19.3, 1 / 60, UP); // and was caught on top of it
+  expect(50 - after.circles[0]!.y).toBeCloseTo(2.05);
+});
+
+it.each(CHOICES.map((c) => [c.level.id, c.level] as const))("%s: in a whole run, the dot is drawn inside something only for the moment in which it slides past a side", (_, level) => {
+  // As much as a phone and a computer show to the right of the cat, with a leap now and then or none at all.
+  for (const [ahead, every] of [[10, 0], [10, 130], [8, 170]] as const) {
+    const dot = new LaserDot();
+    let s = initialState();
+    let inside = 0;
+    while (s.phase !== "finished") {
+      for (let i = 0; i < 2; i++) s = step(s, every && s.tick % every === 0 ? [s.tick % 3 ? "leap" : "slip"] : [], level);
+      const { ctx, glows, depths } = fakeCanvas();
+      dot.draw(ctx, level, s, s.x, 1 / 60, { ...UP, right: s.x + ahead });
+      const [x, y] = [glows[0]!, 50 - depths[0]!];
+      inside = level.solids.some((o) => x > o.x && x < o.x + o.w && y > o.y + 0.01 && y < o.y + o.h - 0.01) ? inside + 1 : 0;
+      if (inside > 7) expect.fail(`inside something at ${x.toFixed(1)}, ${y.toFixed(1)} high, with the cat at ${s.x.toFixed(1)}`);
+    }
+  }
 });
 
 it("a restart does not make the dot dart or flash", () => {

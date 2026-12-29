@@ -14,7 +14,7 @@ export const CATCH_RADIUS = 0.6;
 const [ABOVE, BELOW] = [0.15, 0.1];
 
 /** The height nearest to `y` that is free at `x`. The dot never goes inside anything. */
-function freeHeight(x: number, y: number, level: Level): number {
+export function freeHeight(x: number, y: number, level: Level): number {
   // A vacuum counts where it waits. Once it drives, the dot is ahead of it.
   const here = [...level.solids, ...level.vacuums ?? []].filter((o) => x > o.x && x < o.x + o.w);
   const free = (at: number) => here.every((o) => at <= o.y || at >= o.y + o.h + ABOVE - 1e-9);
