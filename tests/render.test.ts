@@ -5,6 +5,8 @@ import { rooftops } from "../src/levels/rooftops";
 import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
 import type { Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
+import { stairwell } from "../src/levels/stairwell";
+import { upTheStairs, type StairThing } from "../src/render/stairwell";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
 import { Scene } from "../src/render/scene";
 import type { Scenery, View } from "../src/render/scenery";
@@ -31,7 +33,7 @@ function fakeCanvas() {
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell.solids).solid, stairwell.solids]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
@@ -50,12 +52,27 @@ it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing
   }
 });
 
-it("no two obstacles in a row look the same on the roofs", () => {
-  const looks = rooftops.solids.map((o) => (o as RoofThing).look);
+/** What the cat stands on, or climbs. */
+const WAYS = ["roof", "plank", "floor", "board", "rug"];
+it.each([["rooftops", rooftops.solids], ["stairwell", stairwell.solids]])("%s: no two obstacles in a row look the same", (_, solids) => {
+  const looks = (solids as (RoofThing | StairThing)[]).map((o) => o.look);
   expect(looks.every(Boolean)).toBe(true);
-  const obstacles = looks.filter((look) => look !== "roof" && look !== "plank");
+  const obstacles = looks.filter((look) => !WAYS.includes(look));
   obstacles.forEach((look, i) => expect(look, `obstacle ${i}`).not.toBe(obstacles[i - 1]));
   expect(new Set(looks).size).toBeGreaterThanOrEqual(8);
+});
+
+it("stairwell: decoration keeps clear of the obstacles, the walls and the places where the cat lands", () => {
+  const M = 100;
+  const { ctx, rects, points } = fakeCanvas();
+  upTheStairs(stairwell.solids).floor(ctx, { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, pixels: -1000000 });
+  const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top }]), ...points].map(({ x, y }) => ({ x: x / M, y: -y / M }));
+  expect(xs.length).toBeGreaterThan(300);
+  for (const o of stairwell.solids as StairThing[]) {
+    const [from, to] = o.look === "floor" ? [o.x - 0.7, o.x + 2] : [o.x, o.x + o.w];
+    const near = xs.filter((p) => p.x > from && p.x < to && p.y > (o.from ?? o.y - 0.2) && p.y < o.y + o.h + 0.5);
+    if (o.look !== "board") expect(near, `${o.look} at ${o.x}`).toEqual([]);
+  }
 });
 
 /** Draws the dot with a lead of 0.7 metres, then again just after it escaped. */

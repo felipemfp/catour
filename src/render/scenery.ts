@@ -32,6 +32,13 @@ export const DECOR = "#35437a";
 export const FABRIC = "#56305f";
 export const FOLD = "#7d4c86";
 export const FLOOR = "#0e1226";
+/** Somebody is still awake. */
+export const LAMP = "#f3dfa6";
+
+/** Always the same number from 0 to n - 1 for the same place, so that nothing flickers. */
+export const dice = (i: number, salt: number, n: number) => (Math.imul(i * 31 + salt * 1013 + 7, 0x9e3779b1) >>> 16) % n;
+
+export type Box = (x: number, y: number, w: number, h: number) => void;
 
 /** Draws in metres from a solid's bottom-left corner. */
 export function pen(ctx: CanvasRenderingContext2D, o: Solid, { px, py, scale }: View) {

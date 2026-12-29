@@ -655,6 +655,16 @@ Previews and local servers offer all of them; the live site waits until each is 
 - [x] Sky, city and thirteen kinds of roof things in the colours of the apartment; the finish is a lit attic window
 - [x] Every solid is drawn as exactly its collision box; the level itself is unchanged
 - [x] The other levels look exactly as before, and a frame takes no more than 1.3 times as long as in the apartment
-- [ ] Felipe has seen it on a phone
+- [x] Merged and live (2026-12-29)
 
 **Files:** `src/render/rooftops.ts`, `src/render/scenery.ts`, `src/render/apartment.ts`, `src/levels/rooftops.ts`
+
+### Task 30: Stairwell drawn
+
+**Acceptance criteria:**
+- [x] The inside of a tall house: a gallery across the shaft with numbered floors, the house cut open below the cat, eleven kinds of things; the finish is an open door to the roof
+- [x] Every solid is drawn as exactly its collision box; the level itself is unchanged
+- [x] The other levels look exactly as before, and a frame takes no more than 1.3 times as long as in the apartment
+- [ ] Felipe has seen it on a phone
+
+**Files:** `src/render/stairwell.ts`, `src/levels/stairwell.ts`
