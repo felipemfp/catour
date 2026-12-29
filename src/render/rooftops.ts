@@ -153,14 +153,27 @@ function facade(ctx: CanvasRenderingContext2D, box: Box, from: number, to: numbe
   }
 }
 
+interface LowThing { x: number; rails: boolean }
+/** What stands on the low roofs only for the looks: something every nine metres, but not where an obstacle is. */
+function lowThings(solids: readonly Solid[]): LowThing[] {
+  const obstacles = solids.filter((o) => o.y < 1 && !o.clingable);
+  const end = Math.max(...solids.map((o) => o.x + o.w));
+  const things: LowThing[] = [];
+  for (let i = -3; i * 9 < end; i++) {
+    const thing = { x: i * 9 + dice(i, 40, 30) / 10, rails: dice(i, 41, 3) > 0 };
+    if (!obstacles.some((o) => o.x < thing.x + 2.6 && o.x + o.w > thing.x - 0.5)) things.push(thing);
+  }
+  return things;
+}
+
 /** The low roofs that everything stands on, with the windows of the top floor below the edge. */
-function drawRoofFloor(ctx: CanvasRenderingContext2D, view: View): void {
+function drawRoofFloor(ctx: CanvasRenderingContext2D, view: View, things: readonly LowThing[]): void {
   const { px, py, left, right, scale, width, pixels } = view;
   ctx.fillStyle = DECOR;
   const box: Box = (x, y, w, h) => ctx.fillRect(px(x), py(y + h), w * scale, h * scale);
-  for (let i = Math.floor(left / 9) - 1; i * 9 < right + 1; i++) {
-    const x = i * 9 + dice(i, 40, 30) / 10;
-    if (dice(i, 41, 3)) railing(box, x, 0);
+  for (const { x, rails } of things) {
+    if (x > right + 1 || x < left - 3) continue;
+    if (rails) railing(box, x, 0);
     else aerial(box, x, 0, 1.7); // lower than the high roofs, or its tip would show above them
   }
   if (py(0) >= pixels) return;
@@ -253,12 +266,12 @@ function drawBehind(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
       }
       break;
     case "roof": // nothing near its edge, where the cat lands
-      for (let x = 5, i = roofKind(o); x + 4 < w && o.x + x < view.right + 1; x += 17, i++) {
+      for (let x = 5, i = roofKind(o); x + 4 < w && o.x + x < view.right + 1; x += 15.7, i++) {
         if (i % 4 === 0) aerial(box, x + 0.5, h, 1.6);
         else if (i % 4 === 1) railing(box, x, h);
         else if (i % 4 === 2) for (const [k, tall] of [0.55, 0.8, 0.45].entries()) { box(x + k * 0.5, h, 0.1, tall); box(x + k * 0.5 - 0.06, h + tall, 0.22, 0.07); }
         else { // a dish
-          box(x + 1, h, 0.06, 0.7);
+          box(x + 1, h, 0.06, 1.12);
           shape(x + 0.72, h + 0.45, x + 0.62, h + 0.75, x + 0.8, h + 1.05, x + 1.1, h + 1.2, x + 1.13, h + 1.08);
           box(x + 0.72, h + 0.95, 0.04, 0.2);
         }
@@ -350,13 +363,16 @@ function drawThing(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
 }
 
 /** Over the roofs of the city, outdoors. */
-export const OVER_THE_ROOFS: Scenery = {
-  background(ctx, view) {
-    drawSky(ctx, view);
-    drawCity(ctx, view);
-  },
-  goal: drawHome,
-  floor: drawRoofFloor,
-  behind: drawBehind,
-  solid: drawThing,
-};
+export function overTheRoofs(solids: readonly Solid[]): Scenery {
+  const things = lowThings(solids);
+  return {
+    background(ctx, view) {
+      drawSky(ctx, view);
+      drawCity(ctx, view);
+    },
+    goal: drawHome,
+    floor: (ctx, view) => drawRoofFloor(ctx, view, things),
+    behind: drawBehind,
+    solid: drawThing,
+  };
+}

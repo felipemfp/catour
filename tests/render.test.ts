@@ -5,7 +5,7 @@ import { rooftops } from "../src/levels/rooftops";
 import { drawBackground, drawSolid, indoors } from "../src/render/apartment";
 import type { Solid } from "../src/game/types";
 import { LaserDot } from "../src/render/dot";
-import { OVER_THE_ROOFS, type RoofThing } from "../src/render/rooftops";
+import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
 import { Scene } from "../src/render/scene";
 import type { Scenery, View } from "../src/render/scenery";
 
@@ -30,7 +30,8 @@ function fakeCanvas() {
 }
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", OVER_THE_ROOFS.solid, rooftops.solids]];
+const roofs = overTheRoofs(rooftops.solids);
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };
@@ -129,15 +130,32 @@ it("draws the vacuum where it is now, and the end of a level at the height of it
 });
 
 it("high roofs in a row look different, and nothing stands where the cat lands on them", () => {
-  const roofs = rooftops.solids.filter((o) => (o as RoofThing).look === "roof");
-  const drawn = roofs.map((o) => {
+  const high = rooftops.solids.filter((o) => (o as RoofThing).look === "roof");
+  const drawn = high.map((o) => {
     const { ctx, rects, points } = fakeCanvas();
-    OVER_THE_ROOFS.behind(ctx, o, view);
+    roofs.behind(ctx, o, view);
     const xs = [...rects.map((r) => r.x), ...points.map((p) => p.x)].map((x) => x - o.x);
     expect(Math.min(...xs), `roof at ${o.x}`).toBeGreaterThan(4);
     return xs.slice(0, 4).map((x) => x.toFixed(2)).join();
   });
   drawn.forEach((roof, i) => expect(roof, `roof ${i}`).not.toBe(drawn[i - 1]));
+});
+
+it("decoration on the roofs keeps clear of the obstacles", () => {
+  const M = 100;
+  const all: View = { ...view, left: -20, right: 500, px: (x) => x * M, py: (y) => -y * M, scale: M, width: 0, pixels: -1000 };
+  const { ctx, rects, points } = fakeCanvas();
+  roofs.floor(ctx, all);
+  for (const o of rooftops.solids) if ((o as RoofThing).look === "roof") roofs.behind(ctx, o, all);
+  expect(rects.length).toBeGreaterThan(100);
+  const xs = [...rects.flatMap((r) => [{ x: r.x, y: r.top }, { x: r.x + r.w, y: r.top }]), ...points];
+  for (const o of rooftops.solids) {
+    const { look } = o as RoofThing;
+    if (look === "roof" || look === "plank" || look === "sheet") continue;
+    const roof = o.y > 1 ? 1.9 : 0; // decoration on the roof that it stands on
+    const near = xs.filter((p) => p.x > o.x * M && p.x < (o.x + o.w) * M && -p.y > roof * M && -p.y < (roof + 1.8) * M);
+    expect(near, `${look} at ${o.x}`).toEqual([]);
+  }
 });
 
 it("the wall has windows at every height the cat climbs to", () => {
