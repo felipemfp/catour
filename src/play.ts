@@ -5,7 +5,7 @@ import { initialState, step } from "./game/sim";
 import type { Level, Move } from "./game/types";
 import { listenToKeyboard } from "./input/keyboard";
 import { listenToSwipes } from "./input/swipe";
-import { CHOICES } from "./levels";
+import { offered } from "./levels";
 import { graybox } from "./levels/graybox";
 import { training } from "./levels/training";
 import { Scene } from "./render/scene";
@@ -27,11 +27,12 @@ paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
 const asked = query.get("level");
+const choices = offered(location.hostname);
 /** `?level=` with the id of a level plays only that one, `graybox` being the old test level; `?box` shows the collision box; `?fps` measures the frames. */
-const only: Level | null = asked === graybox.id ? graybox : CHOICES.find((c) => c.level.id === asked)?.level ?? null;
-let chosen = Math.max(0, CHOICES.findIndex((c) => c.level.id === recall(LAST_LEVEL)));
-const main = (): Level => only ?? CHOICES[chosen]!.level;
-const choiceOf = (of: Level) => CHOICES.find((c) => c.level === of);
+const only: Level | null = asked === graybox.id ? graybox : choices.find((c) => c.level.id === asked)?.level ?? null;
+let chosen = Math.max(0, choices.findIndex((c) => c.level.id === recall(LAST_LEVEL)));
+const main = (): Level => only ?? choices[chosen]!.level;
+const choiceOf = (of: Level) => choices.find((c) => c.level === of);
 const newScene = (of: Level) =>
   new Scene(canvas, choiceOf(of)?.rooms ?? [{ name: "living room", from: 0 }], query.has("box"));
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
@@ -90,7 +91,7 @@ function startRun(): void {
 }
 
 function play(): void {
-  if (trained && !only) return menu.openLevels(chosen);
+  if (trained && !only && choices.length > 1) return menu.openLevels(chosen);
   menu.leave();
   if (trained || only === graybox) startRun();
   else begin(true);
@@ -208,7 +209,7 @@ const hud = new Hud({
   onPause: () => (menu.isPause ? menu.close() : pause()),
   onSkip: skipTraining,
 });
-const menu = new Menu({ play, choose, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound }, CHOICES);
+const menu = new Menu({ play, choose, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound }, choices);
 const finish = new FinishScreen(restart, openStart);
 showSound();
 listenToKeyboard(onMove);

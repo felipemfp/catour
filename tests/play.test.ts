@@ -683,6 +683,28 @@ describe("choosing a level", () => {
     click($("skip"));
     expect([playing(), scenes.at(-1)]).toEqual(["run", 0]);
   });
+  it("on the live site, levels that are not drawn yet are neither offered nor opened by address", async () => {
+    vi.doMock("../src/levels", async (original) => {
+      const real = await original<typeof import("../src/levels")>();
+      return { ...real, offered: () => real.CHOICES.slice(0, 2) };
+    });
+    localStorage.setItem("catour.level", "shop-1");
+    await visit("?level=shop-1");
+    click($("menu-main"));
+    expect(levels().map((b) => b.firstChild!.textContent)).toEqual(["Apartment", "Rooftops", "Back"]);
+    expect(focused()).toMatch(/^Apartment/);
+    vi.doUnmock("../src/levels");
+  });
+  it("with a single level there is nothing to choose", async () => {
+    vi.doMock("../src/levels", async (original) => {
+      const real = await original<typeof import("../src/levels")>();
+      return { ...real, offered: () => real.CHOICES.slice(0, 1) };
+    });
+    await visit("/");
+    click($("menu-main"));
+    expect([menu(), text("run"), scenes.at(-1)]).toEqual([null, "Run 1", 5]);
+    vi.doUnmock("../src/levels");
+  });
   it("?level opens one level directly", async () => {
     await visit("?level=rooftops-1");
     click($("menu-main"));

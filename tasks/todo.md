@@ -638,12 +638,13 @@ A friend who gets only the link understands the game, finishes the training and 
 
 ### Task 28: Four more levels, as plain boxes
 
-Not to be merged until Felipe has played them, and each one kept is drawn.
+Previews and local servers offer all of them; the live site waits until each is drawn (`drawn` in `src/levels/index.ts`).
 
 **Acceptance criteria:**
 - [x] Play asks which level to run; the last one is offered first
 - [x] Rooftops, stairwell, corner shop and the flat next door can be finished, forgive small mistakes and have their own top 5
 - [x] Robot vacuums carry the cat; the apartment plays exactly as before
-- [ ] Felipe has played all four and said for each one: keep, change or drop
+- [x] The live site offers only levels that are drawn, so this can be merged before they all are
+- [x] Felipe has played all four and said for each one: keep, change or drop (keep all four, 2026-12-29)
 
 **Files:** `src/levels/`, `src/game/sim.ts`, `src/ui/menu.ts`, `src/play.ts`, `src/shared/levels.ts`, `index.html`

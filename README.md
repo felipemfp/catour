@@ -45,7 +45,7 @@ Without it the game still runs, and says that the leaderboard is unavailable.
 
 `npm run check` runs the type check, the build and all tests. The game's tests also run before every commit; the leaderboard server's tests are `npm run test:worker`.
 
-A level is one file in `src/levels`, listed in `src/levels/index.ts`, with its limits for the server in `src/shared/levels.ts`. `tests/levels.test.ts` finds good runs by itself and checks that a level can be finished, forgives small mistakes and makes both speed and catches worth it.
+A level is one file in `src/levels`, listed in `src/levels/index.ts` (the live site offers it once `drawn` is true), with its limits for the server in `src/shared/levels.ts`. `tests/levels.test.ts` finds good runs by itself and checks that a level can be finished, forgives small mistakes and makes both speed and catches worth it.
 
 The icons and the picture for shared links are drawn by `art/pictures.ts` when building, with the game's own drawing code. To see them, open `/link-preview.png` on the dev server.
 

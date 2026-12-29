@@ -3,7 +3,7 @@ import { CATCH_RADIUS, CHASE_SPEED, CLOSING, FULL_LEAD } from "../src/game/dot";
 import { height, overlapsSolid } from "../src/game/collide";
 import { initialState, step } from "../src/game/sim";
 import type { Level, Move } from "../src/game/types";
-import { CHOICES } from "../src/levels";
+import { CHOICES, offered } from "../src/levels";
 import { neighbour } from "../src/levels/neighbour";
 import { rooftops } from "../src/levels/rooftops";
 import { shop } from "../src/levels/shop";
@@ -33,6 +33,14 @@ it("every level has its own id and name, and the server knows it", () => {
   expect(new Set(CHOICES.map((c) => c.level.id)).size).toBe(CHOICES.length);
   expect(new Set(CHOICES.map((c) => c.name)).size).toBe(CHOICES.length);
   for (const { level } of CHOICES) expect(LEVELS.map((rules) => rules.id)).toContain(level.id);
+});
+
+it("the live site offers only the levels that are drawn, any other address all of them", () => {
+  for (const live of ["catour.felipemfp.dev", "catour.onde-passa.workers.dev"]) {
+    expect(offered(live).every((c) => c.drawn), live).toBe(true);
+    expect(offered(live).map((c) => c.name)).toContain("Apartment");
+  }
+  for (const other of ["localhost", "192.168.0.7", "21f8d29d-catour.onde-passa.workers.dev"]) expect(offered(other), other).toEqual(CHOICES);
 });
 
 describe.each(BOXES)("%s", (id, level) => {
