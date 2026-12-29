@@ -89,3 +89,20 @@ export function lightSolid(ctx: CanvasRenderingContext2D, o: Solid, view: View):
   if (o.y > 0) box(0, 0, o.w, 0.025);
   ctx.globalAlpha = 1;
 }
+
+export interface FarWall { ctx: CanvasRenderingContext2D; box: Box; at: (x: number) => number; py: (y: number) => number; scale: number; from: number; to: number }
+
+/**
+ * For a back wall that moves at `speed` times that of the things in front, also upwards. It moves by whole
+ * pixels as one piece. Otherwise small things on it would shimmer, and lines flicker where two pieces meet.
+ */
+export function farWall(ctx: CanvasRenderingContext2D, view: View, speed: number): FarWall {
+  const { left, scale, width, pixels } = view;
+  const camera = (view.py(0) - pixels) / scale + 1;
+  const from = left * speed;
+  const [across, up] = [Math.round(from * scale), Math.round((camera * speed - 1) * scale) + pixels];
+  const at = (x: number) => Math.round(x * scale) - across;
+  const py = (y: number) => up - Math.round(y * scale);
+  const box: Box = (x, y, w, h) => ctx.fillRect(at(x), py(y + h), at(x + w) - at(x), py(y) - py(y + h));
+  return { ctx, box, at, py, scale, from, to: from + width / scale };
+}

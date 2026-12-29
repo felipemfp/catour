@@ -1,5 +1,5 @@
 import type { Solid } from "../game/types";
-import { DECOR, DETAIL, dice, EDGE, fillSolid, FLOOR, FOLD, LAMP, lightSolid, pen, SOLID, type Box, type Scenery, type View } from "./scenery";
+import { DECOR, DETAIL, dice, EDGE, farWall, fillSolid, FLOOR, FOLD, LAMP, lightSolid, pen, SOLID, type Box, type Scenery, type View } from "./scenery";
 
 /** What a solid is, so that it can be drawn. The simulation ignores `look`. */
 export type ShopLook =
@@ -42,18 +42,12 @@ const bayAt = (i: number): Bay => {
 };
 
 function drawBackWall(ctx: CanvasRenderingContext2D, view: View): void {
-  const { left, scale, width, pixels } = view;
-  const camera = (view.py(0) - pixels) / scale + 1;
-  const shift = left * FAR;
-  // The wall moves by whole pixels as one piece. Otherwise small things on it would shimmer, and lines flicker where two pieces meet.
-  const [across, up] = [Math.round(shift * scale), Math.round((camera * FAR - 1) * scale) + pixels];
-  const at = (x: number) => Math.round(x * scale) - across;
-  const py = (y: number) => up - Math.round(y * scale);
-  const box: Box = (x, y, w, h) => ctx.fillRect(at(x), py(y + h), at(x + w) - at(x), py(y) - py(y + h));
+  const { scale, width, pixels } = view;
+  const { box, at, py, from: start, to: end } = farWall(ctx, view, FAR);
   ctx.fillStyle = WALL;
   ctx.fillRect(0, 0, width, pixels);
-  const from = Math.floor(shift / BAY) - 1;
-  const to = Math.ceil((shift + width / scale) / BAY);
+  const from = Math.floor(start / BAY) - 1;
+  const to = Math.ceil(end / BAY);
   for (let i = from; i <= to; i++) drawBay(ctx, box, i, bayAt(i), at, py, scale);
   for (let i = from; i <= to; i++) if (i % 3 === 0) drawPillar(ctx, box, i, at, py, scale);
   for (let i = from; i <= to; i++) {

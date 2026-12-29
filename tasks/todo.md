@@ -679,6 +679,16 @@ Previews and local servers offer all of them; the live site waits until each is 
 
 **Files:** `src/render/shop.ts`, `src/levels/shop.ts`
 
+### Task 32: Next door drawn
+
+**Acceptance criteria:**
+- [x] A flat full of things: the back wall changes with the rooms (plants, books, music, travels, workshop, kitchen, hall), over 20 kinds of things; a green line on the floor shows how far a vacuum drives; the finish is a tall window with the moon and the neighbour's own cat
+- [x] Every solid and every vacuum is drawn as exactly its collision box; the level itself is unchanged
+- [x] The other levels look exactly as before, and a frame takes no more than 1.3 times as long as in the apartment
+- [ ] Felipe has seen it on a phone
+
+**Files:** `src/render/nextdoor.ts`, `src/levels/neighbour.ts`
+
 ### Task 33: The dot never goes inside anything
 
 **Acceptance criteria:**

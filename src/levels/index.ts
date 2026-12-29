@@ -1,5 +1,6 @@
 import type { Level } from "../game/types";
 import { indoors } from "../render/apartment";
+import { nextDoor } from "../render/nextdoor";
 import { overTheRoofs } from "../render/rooftops";
 import { inTheShop } from "../render/shop";
 import { upTheStairs } from "../render/stairwell";
@@ -26,7 +27,7 @@ export const CHOICES: readonly Choice[] = [
   { level: rooftops, name: "Rooftops", about: "Sprint, then leap the gaps", scenery: overTheRoofs(rooftops.solids), drawn: true },
   { level: stairwell, name: "Stairwell", about: "Kick and claw your way up", scenery: upTheStairs(stairwell), drawn: true },
   { level: shop, name: "Corner shop", about: "Slip, leap, slip again", scenery: inTheShop, drawn: true },
-  { level: neighbour, name: "Next door", about: "Ride the robot vacuums", scenery: indoors([{ name: "study", from: 0 }]), drawn: false },
+  { level: neighbour, name: "Next door", about: "Ride the robot vacuums", scenery: nextDoor(neighbour), drawn: true },
 ];
 
 /** The levels to choose from at an address. The live site shows none that is still plain boxes. */

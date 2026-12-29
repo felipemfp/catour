@@ -1,6 +1,6 @@
 import type { Furniture } from "../levels/apartment";
 import type { Solid } from "../game/types";
-import { DECOR, EDGE, fillSolid, FLOOR, lightSolid, pen, SOLID, type Scenery, type View } from "./scenery";
+import { DECOR, DETAIL, EDGE, fillSolid, FLOOR, lightSolid, pen, SOLID, type Scenery, type View } from "./scenery";
 
 export interface Room { name: string; from: number }
 
@@ -215,12 +215,15 @@ export function drawBehind(ctx: CanvasRenderingContext2D, o: Furniture, { px, py
 
 /** Its green lights tell it from everything else, as purple does for things to climb. Drives to the right. */
 export function drawVacuum(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
-  const { px, py, scale } = view;
+  const { box } = pen(ctx, o, view);
   ctx.fillStyle = SOLID;
-  ctx.fillRect(px(o.x), py(o.y + o.h), o.w * scale, o.h * scale);
+  box(0, 0, o.w, o.h);
+  ctx.fillStyle = DETAIL;
+  box(0, 0.07, o.w, 0.03); // the bumper, and two wheels
+  for (const x of [0.3, o.w - 0.55]) box(x, 0, 0.25, 0.05);
   ctx.fillStyle = "#5ff2b0";
-  ctx.fillRect(px(o.x), py(o.y + o.h), o.w * scale, 0.04 * scale);
-  ctx.fillRect(px(o.x + o.w - 0.12), py(o.y + 0.13), 0.12 * scale, 0.06 * scale);
+  box(0, o.h - 0.04, o.w, 0.04);
+  box(o.w - 0.12, 0.11, 0.12, 0.06);
 }
 
 /** A solid, filling exactly its collision box. */
