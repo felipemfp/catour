@@ -631,7 +631,20 @@ A friend who gets only the link understands the game, finishes the training and 
 **Acceptance criteria:**
 - [x] Effects and music have their own switches in the menu, and both are remembered
 - [x] The menus play a calm version of the chase tune
-- [ ] In Chrome on an iPhone no light grey strips around the game
+- [x] In Chrome on an iPhone no light grey strips around the game (Felipe, 2026-12-28)
 - [x] On a silenced iPhone the game is heard (Felipe, 2026-12-28)
 
 **Files:** `src/audio/`, `src/ui/menu.ts`, `src/play.ts`, `index.html`
+
+### Task 28: Four more levels, as plain boxes
+
+Previews and local servers offer all of them; the live site waits until each is drawn (`drawn` in `src/levels/index.ts`).
+
+**Acceptance criteria:**
+- [x] Play asks which level to run; the last one is offered first
+- [x] Rooftops, stairwell, corner shop and the flat next door can be finished, forgive small mistakes and have their own top 5
+- [x] Robot vacuums carry the cat; the apartment plays exactly as before
+- [x] The live site offers only levels that are drawn, so this can be merged before they all are
+- [x] Felipe has played all four and said for each one: keep, change or drop (keep all four, 2026-12-29)
+
+**Files:** `src/levels/`, `src/game/sim.ts`, `src/ui/menu.ts`, `src/play.ts`, `src/shared/levels.ts`, `index.html`

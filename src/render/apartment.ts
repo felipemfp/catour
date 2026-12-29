@@ -30,6 +30,8 @@ const WALLS: Record<string, string> = {
 const WALL_SPEED = 0.7;
 const CITY_SPEED = 0.08;
 const WINDOW_EVERY = 6.5;
+/** Higher up, the wall and its windows come again. */
+const STOREY = 6;
 
 export function drawBackground(ctx: CanvasRenderingContext2D, view: View, rooms: readonly Room[]): void {
   drawCity(ctx, view);
@@ -41,7 +43,18 @@ export function drawBackground(ctx: CanvasRenderingContext2D, view: View, rooms:
     const start = i === 0 ? 0 : Math.max(0, view.px(room.from));
     ctx.rect(start, 0, Math.min(view.width, view.px(Math.min(to, view.right + 1))) - start, view.pixels);
     ctx.clip();
-    drawWall(ctx, view, room);
+    const top = Math.floor(view.py(0) / view.scale / STOREY);
+    const bottom = Math.max(0, Math.floor((view.py(0) - view.pixels) / view.scale / STOREY));
+    for (let i = top; i >= bottom; i--) {
+      const py = (y: number) => view.py(y + i * STOREY);
+      const from = Math.max(0, Math.round(py(STOREY)));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, from, view.width, (i === bottom ? view.pixels : Math.min(view.pixels, Math.round(py(0)))) - from);
+      ctx.clip();
+      drawWall(ctx, { ...view, py }, room);
+      ctx.restore();
+    }
     ctx.restore();
   });
 }
@@ -160,7 +173,8 @@ export function drawFloor(ctx: CanvasRenderingContext2D, { py, width, pixels, sc
 }
 
 /** The open balcony doors at the end of the level, where the cat sits down in the moonlight. */
-export function drawGoal(ctx: CanvasRenderingContext2D, { px, py, left, right, scale }: View, x: number): void {
+export function drawGoal(ctx: CanvasRenderingContext2D, { px, py: up, left, right, scale }: View, x: number, floor = 0): void {
+  const py = (y: number) => up(floor + y);
   const [from, wide, tall] = [x - 1.6, 4, 4.2];
   if (from - 0.6 > right || from + wide + 0.6 < left) return;
   const box = (bx: number, y: number, w: number, h: number) => ctx.fillRect(px(bx), py(y + h), w * scale, h * scale);
@@ -207,6 +221,16 @@ export function drawBehind(ctx: CanvasRenderingContext2D, o: Furniture, { px, py
     case "coats": box(-0.2, o.y + o.h, o.w + 0.4, 0.06); break;
     case "nightstand": box(0.31, o.h, 0.06, 0.25); box(0.17, o.h + 0.25, 0.34, 0.24); break;
   }
+}
+
+/** Its green lights tell it from everything else, as purple does for things to climb. Drives to the right. */
+export function drawVacuum(ctx: CanvasRenderingContext2D, o: Solid, view: View): void {
+  const { px, py, scale } = view;
+  ctx.fillStyle = SOLID;
+  ctx.fillRect(px(o.x), py(o.y + o.h), o.w * scale, o.h * scale);
+  ctx.fillStyle = "#5ff2b0";
+  ctx.fillRect(px(o.x), py(o.y + o.h), o.w * scale, 0.04 * scale);
+  ctx.fillRect(px(o.x + o.w - 0.12), py(o.y + 0.13), 0.12 * scale, 0.06 * scale);
 }
 
 /** A solid, filling exactly its collision box. */

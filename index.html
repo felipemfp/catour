@@ -353,6 +353,50 @@
       #menu:not([data-mode="pause"]) :is(#menu-restart, #menu-quit) {
         display: none;
       }
+      #menu[data-mode="levels"] #menu-body > *,
+      #menu:not([data-mode="levels"]) #menu-levels {
+        display: none;
+      }
+      #menu[data-mode="levels"] {
+        display: grid;
+        place-content: safe center;
+        #menu-body {
+          display: contents;
+        }
+        #menu-body > :first-child {
+          display: block;
+          margin-bottom: 0.75rem;
+          :not(#menu-title) {
+            display: none;
+          }
+        }
+      }
+      #menu:not([open]) {
+        display: none !important;
+      }
+      #menu-levels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 14rem)); /* as in src/ui/menu.ts */
+        grid-auto-rows: 1fr;
+        gap: 0.5rem;
+        button {
+          min-height: 5rem;
+          padding: 0.4rem 0.5rem;
+          border: 2px solid #5b6178;
+          font-size: 1.1rem;
+          line-height: 1.2;
+        }
+        .last {
+          border-color: #d8344f;
+          background: #d8344f;
+        }
+        small {
+          display: block;
+          margin-top: 0.25rem;
+          font-size: 0.8rem;
+          text-wrap: balance;
+        }
+      }
       #menu-moves {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -376,6 +420,12 @@
       #menu-home {
         margin-top: 0.75rem !important;
         font-size: 0.85rem;
+      }
+      /* The smallest phones have no room for the moves and the steps at once. */
+      @media (max-height: 330px) {
+        #menu-moves:has(+ #menu-home:not([hidden])) {
+          display: none;
+        }
       }
       #menu-upright {
         display: none;
@@ -518,7 +568,7 @@
         #menu[data-mode] {
           background: #11131c;
         }
-        #menu-body {
+        #menu[data-mode] :is(#menu-body, #menu-levels) {
           display: none;
         }
         #menu-upright {
@@ -601,6 +651,7 @@
           <p id="menu-home" role="status" hidden>In your browser, tap Share, then Add to Home Screen. Opened from there, Catour fills the whole screen.</p>
         </div>
       </div>
+      <div id="menu-levels"></div>
       <div id="menu-upright">
         <p>Rotate your phone to play</p>
         <button id="menu-turn" type="button" hidden>Turn the screen for me</button>

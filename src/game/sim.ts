@@ -1,6 +1,6 @@
 import { CAT_HEIGHT, CAT_WIDTH, FLAT_HEIGHT, height, overlapsSolid, supported, sweepX, sweepY } from "./collide";
 import { advanceDot, FULL_LEAD } from "./dot";
-import { TICKS_PER_SECOND, type Level, type Move, type Phase, type SimState, type Solid } from "./types";
+import { TICKS_PER_SECOND, type Level, type Move, type Phase, type SimState, type Solid, type Vacuum } from "./types";
 
 const DT = 1 / TICKS_PER_SECOND;
 
@@ -26,6 +26,10 @@ const STUMBLE_SPEED = 1.5;
 const CLIMB_SPEED = 2.5;
 const CLIMB_OUT_SPEED = 2;
 const SQUEEZE_SPEED = 1.2;
+/** Faster than running and slower than a sprint, so staying on is worth it. */
+export const VACUUM_SPEED = 9;
+/** How fast the cat moves to the middle of a vacuum. */
+const SHUFFLE_SPEED = 2;
 
 // Durations in steps.
 const STUMBLE = 48;
@@ -56,6 +60,7 @@ export function initialState(): SimState {
     tick: 0, x: 0, y: 0, vx: 0, vy: 0, phase: "run", phaseTicks: 0, facing: 1,
     buffered: null, pounceRest: 0, wallX: -1, wallHits: 0, edgeGrace: 0, kicked: false,
     dot: { lead: FULL_LEAD, catches: 0 },
+    vacuum: null,
   };
 }
 
@@ -68,9 +73,39 @@ function towards(value: number, target: number, change: number): number {
   return value < target ? Math.min(target, value + change) : Math.max(target, value - change);
 }
 
+const isDriving = (s: SimState, level: Level) => s.vacuum !== null && s.vacuum.x < level.vacuums![s.vacuum.at]!.to;
+
+/** Where every vacuum of the level is now. */
+export function vacuumsNow(s: SimState, level: Level): Vacuum[] {
+  return (level.vacuums ?? []).map((o, i) => {
+    if (!s.vacuum || i > s.vacuum.at) return o;
+    return { ...o, x: i === s.vacuum.at ? s.vacuum.x : o.to };
+  });
+}
+
 /** Advances the run by one step. Pure: the same inputs always give the same result. */
 export function step(state: SimState, moves: Move[], level: Level): SimState {
   if (state.phase === "finished") return state;
+  if (!level.vacuums?.length) return advance(state, moves, level, null);
+  // A parked vacuum is a thing like any other. A driving one only catches a cat that comes down on it.
+  const driving = isDriving(state, level) ? state.vacuum!.at : -1;
+  const vacuum = driving < 0 ? state.vacuum
+    : { at: driving, x: Math.min(level.vacuums[driving]!.to, state.vacuum!.x + VACUUM_SPEED * DT) };
+  const now = vacuumsNow({ ...state, vacuum }, level);
+  const parked = { ...level, solids: [...level.solids, ...now.filter((_, i) => i !== driving)] };
+  const s = advance({ ...state, vacuum }, moves, parked, now[driving] ?? null);
+  const under = now.findIndex((o) => s.y === o.y + o.h && s.x + CAT_WIDTH > o.x && s.x < o.x + o.w);
+  const lands = under === driving ? s.phase === "air" && s.vy === 0 : ["run", "pounce", "slip", "brake"].includes(s.phase);
+  // Only one that has not driven yet sets off.
+  if (under >= 0 && lands && (under === driving || under > (s.vacuum?.at ?? -1))) {
+    s.vacuum = { at: under, x: now[under]!.x };
+    s.vx = VACUUM_SPEED;
+    enter(s, s.phase === "slip" ? "duck" : "ride");
+  }
+  return s;
+}
+
+function advance(state: SimState, moves: Move[], level: Level, driving: Vacuum | null): SimState {
   const s = {
     ...state,
     tick: state.tick + 1,
@@ -82,7 +117,8 @@ export function step(state: SimState, moves: Move[], level: Level): SimState {
   s.edgeGrace = Math.max(0, s.edgeGrace - 1);
   if (s.phase === "scramble") scramble(s, level);
   else if (s.phase === "wall" || s.phase === "cling") hold(s, level);
-  else travel(s, level);
+  else if (s.phase === "ride" || s.phase === "duck") ride(s, level, driving);
+  else travel(s, level, driving);
   if (s.vx >= 0) s.facing = 1;
   s.dot = advanceDot(s.dot, s.x + CAT_WIDTH / 2, s.y + height(s.phase) / 2, s.vx, level);
   if (s.x >= level.length) enter(s, "finished");
@@ -102,11 +138,11 @@ function act(s: SimState, moves: Move[], level: Level): void {
 function tryMove(s: SimState, move: Move, level: Level): boolean {
   const onWall = s.phase === "wall" || s.phase === "cling";
   const inAir = s.phase === "air";
-  const onGround =
-    s.phase === "run" || s.phase === "brake" ||
-    (s.phase === "slip" && !overlapsSolid(s.x, s.y, CAT_HEIGHT, level.solids));
+  const standing = !overlapsSolid(s.x, s.y, CAT_HEIGHT, level.solids);
+  const onGround = s.phase === "run" || s.phase === "brake" || (s.phase === "slip" && standing);
+  const riding = s.phase === "ride" || (s.phase === "duck" && standing);
   const pouncing = s.phase === "pounce" && supported(s.x, s.y, level.solids);
-  if (!onWall && !inAir && !onGround && !(pouncing && move === "leap")) return false;
+  if (!onWall && !inAir && !onGround && !riding && !(pouncing && move === "leap")) return false;
 
   switch (move) {
     case "leap":
@@ -124,6 +160,10 @@ function tryMove(s: SimState, move: Move, level: Level): boolean {
       return true;
     case "slip":
       if (s.phase === "slip") return false;
+      if (riding) {
+        enter(s, "duck");
+        return true;
+      }
       if (onGround) {
         enter(s, "slip");
         return true;
@@ -156,7 +196,24 @@ function hold(s: SimState, level: Level): void {
   if (s.phaseTicks >= longest) enter(s, "twist");
 }
 
-function travel(s: SimState, level: Level): void {
+/** Sits on a driving vacuum. It passes under things that the cat does not. */
+function ride(s: SimState, level: Level, driving: Vacuum | null): void {
+  const along = VACUUM_SPEED * DT;
+  const off = driving ? driving.x + (driving.w - CAT_WIDTH) / 2 - s.x - along : 0;
+  const shuffle = Math.max(-SHUFFLE_SPEED * DT, Math.min(SHUFFLE_SPEED * DT, off));
+  const { to, hit } = sweepX(s.x, s.y, height(s.phase), along + shuffle, level.solids);
+  s.x = to;
+  if (hit) {
+    s.vx = 0;
+    enter(s, "twist");
+  } else if (!driving || s.vacuum!.x >= driving.to) {
+    enter(s, s.phase === "duck" ? "slip" : "run");
+  } else if (s.phase === "duck" && s.phaseTicks >= SLIP && !overlapsSolid(s.x, s.y, CAT_HEIGHT, level.solids) && !gapAhead(s, level)) {
+    enter(s, "ride");
+  }
+}
+
+function travel(s: SimState, level: Level, driving: Vacuum | null): void {
   const { solids } = level;
   const grounded = supported(s.x, s.y, solids) && s.vy <= 0;
   const room = !overlapsSolid(s.x, s.y, CAT_HEIGHT, solids);
@@ -202,7 +259,8 @@ function travel(s: SimState, level: Level): void {
   if (across.hit) hitSide(s, across.hit, grounded, room, level);
   if (s.phase === "wall" || (s.phase as Phase) === "scramble" || (across.hit && s.phase === "twist")) return;
 
-  const down = sweepY(s.x, s.y, height(s.phase), s.vy * DT, solids);
+  const below = driving ? [...solids, driving] : solids;
+  const down = sweepY(s.x, s.y, height(s.phase), s.vy * DT, below);
   s.y = down.to;
   if (down.hit) s.vy = 0;
 }
@@ -218,6 +276,15 @@ function hitSide(s: SimState, solid: Solid, grounded: boolean, room: boolean, le
   s.vx = 0;
   if (s.phase === "squeeze" && room) enter(s, "scramble");
   if (s.phase === "twist" || s.phase === "stumble" || s.phase === "squeeze" || s.phase === "scramble") return;
+  if (impact > 0 && "to" in solid && !overlapsSolid(s.x + REACH, solid.y + solid.h, CAT_HEIGHT, level.solids)) {
+    // A vacuum is low enough to step onto, also out of a leap.
+    s.x += REACH;
+    s.y = solid.y + solid.h;
+    s.vx = impact;
+    s.vy = 0;
+    if (s.phase === "air") enter(s, "run");
+    return;
+  }
   if (grounded) {
     enter(s, room ? "stumble" : "squeeze");
     return;

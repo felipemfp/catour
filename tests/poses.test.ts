@@ -201,7 +201,7 @@ it("a leap lands on the front feet", () => {
 it("no move holds its legs still", () => {
   for (const phase of phases) {
     // Sitting, and bracing for a moment on a wall, are meant to be still.
-    if (["finished", "wall"].includes(phase)) continue;
+    if (["finished", "ride", "wall"].includes(phase)) continue;
     const seen = Array.from({ length: 18 }, (_, i) => solve(POSES[phase](sampleState(phase, i * 2, initialState()))));
     const moves = seen[0]!.legs.map((_, leg) => {
       // Relative to the body, so that turning the whole cat does not count.
@@ -251,4 +251,10 @@ it("the tail keeps its length and settles when the cat is still", () => {
   for (let i = 0; i < 200; i++) points = tail.advance(cat, -0.5, 6, 0, FRAME);
   const later = tail.advance(cat, -0.5, 6, 0, FRAME);
   later.forEach((p, i) => expect(Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y)).toBeLessThan(0.001));
+});
+
+it("the cat sits at the end of a level, also high up, unless it leaps across the line", () => {
+  const end = { ...initialState(), phase: "finished" as const };
+  expect(POSES.finished({ ...end, y: 25 })).toEqual(POSES.finished(end));
+  expect(POSES.finished({ ...end, y: 1, vy: 3 })).not.toEqual(POSES.finished(end));
 });

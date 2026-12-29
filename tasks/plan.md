@@ -51,16 +51,18 @@ World units are metres. `x` grows to the right, `y` grows upwards, and the floor
 export type Move = "leap" | "slip" | "pounce" | "claw";
 export type Phase =
   | "run" | "air" | "slip" | "pounce" | "brake" | "cling"
-  | "wall" | "twist" | "stumble" | "scramble" | "squeeze" | "finished";
+  | "wall" | "twist" | "stumble" | "scramble" | "squeeze" | "ride" | "duck" | "finished";
 
 export interface Solid { x: number; y: number; w: number; h: number; clingable?: boolean }
 export interface Point { x: number; y: number }
+export interface Vacuum extends Solid { to: number }  // carries the cat until its left side is at `to`
 
 export interface Level {
   id: string;
   length: number;        // the run finishes at x >= length
   solids: Solid[];
   dotRoute: Point[];     // sorted by x, covers 0..length
+  vacuums?: Vacuum[];    // sorted by x, never two on the same stretch
 }
 
 export interface SimState {
@@ -76,6 +78,7 @@ export interface SimState {
   edgeGrace: number;     // steps left in which a leap counts after an edge
   kicked: boolean;       // has kicked off a wall and not landed or clung since
   dot: { lead: number; catches: number };  // how far ahead the dot is, and catches so far
+  vacuum: { at: number; x: number } | null;  // the last vacuum set off: which one, and where it is
 }
 
 export const TICKS_PER_SECOND = 120;
@@ -102,6 +105,10 @@ A Leap still counts up to 83 ms after leaving an edge.
 **Speed is gained on the ground, never in the air.** A leap keeps the speed it started with, and each landing keeps half of whatever is above running speed. The one exception is a wall kick, which recovers to running speed. A leap from a standstill pushes off at 3 metres per second, so that a cat at a wall is never stuck. After three hits in a row on the same wall, the cat drops and climbs it by itself, whatever is pressed.
 
 Running speed starts at 6 metres per second. Task 9 and Gate 1 tune it.
+
+### Robot vacuums
+
+A vacuum waits until the cat lands on it or steps onto it, then drives at 9 metres per second and stops at its end. The cat sits on it (`ride`), and Leap and Slip (`duck`) work from there; Pounce and Claw do nothing. A leap comes down on it again. Hitting something knocks the cat off (`twist`) while the vacuum drives on; the cat then runs along the floor. A driving vacuum only catches a cat from above. Each one drives once a run.
 
 ### Hitting things
 

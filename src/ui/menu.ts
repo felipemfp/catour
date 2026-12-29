@@ -43,15 +43,23 @@ async function requestFullscreen(): Promise<void> {
   }
 }
 
-export type MenuMode = "start" | "pause" | "trained";
+export type MenuMode = "start" | "pause" | "trained" | "levels";
 const WORDS: Record<MenuMode, { title: string; text: string; main: string }> = {
   start: { title: "Catour", text: "Three in the morning. One cat. One red dot.", main: "Play" },
   pause: { title: "Paused", text: "", main: "Resume" },
+  levels: { title: "Choose a level", text: "", main: "" },
   trained: { title: "Well done!", text: "In a run, every dot you catch is worth 200 points.", main: "Play" },
 };
 
+/** Stops the second tap of a double tap on Play from choosing whatever has appeared below the finger. */
+const GUARD_MS = 300;
+/** As in index.html. The way back is the last of six. */
+const COLUMNS = 3;
+
 interface Actions {
+  /** Starts a run, or opens the choice of levels first. */
   play(): void;
+  choose(level: number): void;
   resume(): void;
   restart(): void;
   train(): void;
@@ -72,14 +80,24 @@ export class Menu {
     installed: matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches,
   });
   private wantsFullscreen = recall(NO_FULLSCREEN) === null;
+  private openedAt = 0;
+  /** The level that is offered first. */
+  private last = 0;
 
-  constructor(actions: Actions) {
+  constructor(actions: Actions, levels: readonly { name: string; about: string }[]) {
     const leave = (action: () => void) => () => {
-      this.close();
-      this.goFullscreen();
+      this.leave();
       action();
     };
-    const main = leave(() => (this.mode === "pause" ? actions.resume() : actions.play()));
+    const resume = leave(actions.resume);
+    const main = () => (this.mode === "pause" ? resume() : actions.play());
+    levels.forEach(({ name, about }, i) => {
+      const button = this.addLevelButton(leave(() => actions.choose(i)));
+      const what = document.createElement("small");
+      what.textContent = about;
+      button.append(name, what);
+    });
+    this.addLevelButton(actions.quit).textContent = "Back";
     find("menu-main").addEventListener("click", main);
     find("menu-restart").addEventListener("click", leave(actions.restart));
     find("menu-train").addEventListener("click", leave(actions.train));
@@ -112,7 +130,8 @@ export class Menu {
     // Escape, or the back gesture on Android. There is nothing behind the start menu to go back to.
     this.root.addEventListener("cancel", (event) => {
       event.preventDefault();
-      if (this.mode === "pause") main();
+      if (this.mode === "pause") resume();
+      else if (this.mode === "levels") actions.quit();
     });
     // Some browsers close a dialog at the second Escape, whatever the page says.
     this.root.addEventListener("close", () => {
@@ -137,12 +156,19 @@ export class Menu {
     find("menu-main").textContent = main;
     if (!this.expected) this.root.showModal();
     this.expected = true;
+    this.openedAt = performance.now();
     this.focus();
+  }
+
+  openLevels(last: number): void {
+    this.last = last;
+    this.levelButtons.forEach((button, i) => button.classList.toggle("last", i === last));
+    this.open("levels");
   }
 
   /** Browsers take the focus away from a button when turning the phone hides it. */
   focus(): void {
-    if (this.expected) find("menu-main").focus();
+    if (this.expected) (this.mode === "levels" ? this.levelButtons[this.last]! : find("menu-main")).focus();
   }
 
   close(): void {
@@ -150,6 +176,12 @@ export class Menu {
     this.root.close();
     // Or Enter, on the finish screen, could press a button that has the focus but is out of sight.
     (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** Closes the menu and goes on in the game. */
+  leave(): void {
+    this.close();
+    this.goFullscreen();
   }
 
   /** Only where it is offered and wanted. Browsers allow it only in answer to a tap or key. */
@@ -160,6 +192,20 @@ export class Menu {
   showSound({ effects, music }: Record<Kind, boolean>): void {
     find("menu-effects").textContent = `Effects: ${effects ? "on" : "off"}`;
     find("menu-music").textContent = `Music: ${music ? "on" : "off"}`;
+  }
+
+  private get levelButtons(): HTMLButtonElement[] {
+    return [...find("menu-levels").querySelectorAll("button")];
+  }
+
+  private addLevelButton(onClick: () => void): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      if (performance.now() - this.openedAt >= GUARD_MS) onClick();
+    });
+    find("menu-levels").append(button);
+    return button;
   }
 
   private offerInstall(): void {
@@ -206,10 +252,12 @@ export class Menu {
     // Holding Enter must not press the button that gets the focus next.
     if (event.repeat && ["Escape", "Enter"].includes(event.key)) event.preventDefault();
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    const levels = this.mode === "levels";
+    const row = levels ? COLUMNS : 1;
+    const by = { ArrowDown: row, ArrowRight: 1, ArrowUp: -row, ArrowLeft: -1 }[event.key];
     if (!by) return;
     event.preventDefault();
-    const buttons = [...find("menu-actions").querySelectorAll("button")].filter((b) => getComputedStyle(b).display !== "none");
+    const buttons = levels ? this.levelButtons : [...find("menu-actions").querySelectorAll("button")].filter((b) => getComputedStyle(b).display !== "none");
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     buttons[(at + by + buttons.length) % buttons.length]?.focus();
   }

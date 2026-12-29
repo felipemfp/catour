@@ -2,11 +2,13 @@ export type Move = "leap" | "slip" | "pounce" | "claw";
 
 export type Phase =
   | "run" | "air" | "slip" | "pounce" | "brake" | "cling"
-  | "wall" | "twist" | "stumble" | "scramble" | "squeeze" | "finished";
+  | "wall" | "twist" | "stumble" | "scramble" | "squeeze" | "ride" | "duck" | "finished";
 
 /** A rectangle in metres. `x`, `y` is its bottom-left corner; `y` grows upwards. */
 export interface Solid { x: number; y: number; w: number; h: number; clingable?: boolean }
 export interface Point { x: number; y: number }
+/** A robot vacuum. It waits at `x` for the cat to land on it, then drives until its left side is at `to`. */
+export interface Vacuum extends Solid { to: number }
 
 export interface Level {
   id: string;
@@ -15,6 +17,8 @@ export interface Level {
   solids: Solid[];
   /** Sorted by x, covers 0..length. */
   dotRoute: Point[];
+  /** Sorted by x, and never two on the same stretch. */
+  vacuums?: Vacuum[];
 }
 
 export interface SimState {
@@ -39,6 +43,8 @@ export interface SimState {
   kicked: boolean;
   /** The laser dot: how far ahead of the cat it is, and how often the cat has caught it. */
   dot: { lead: number; catches: number };
+  /** The last vacuum the cat set off: which one, and where it is now. */
+  vacuum: { at: number; x: number } | null;
 }
 
 export const TICKS_PER_SECOND = 120;
