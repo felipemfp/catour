@@ -5,6 +5,8 @@ import page from "../index.html?raw";
 import type { Sharpness } from "../src/render/sharpness";
 import type { Entry } from "../src/shared/leaderboard";
 
+/** What happens while a frame is drawn. */
+let drawing = () => {};
 /** What the last scene was told about the sharpness. */
 let drawnWith: Sharpness | undefined;
 /** The levels drawn, by the name of the choice their scenery belongs to. */
@@ -13,7 +15,7 @@ let sceneries = new Map<unknown, string>();
 vi.mock("../src/render/scene", () => ({
   Scene: class {
     constructor(_: unknown, scenery: unknown, _box: boolean, sharpness: Sharpness) { drawnWith = sharpness; scenes.push(sceneries.get(scenery) ?? "Living room"); }
-    draw() {}
+    draw() { drawing(); }
     reset() {}
   },
 }));
@@ -321,7 +323,8 @@ describe("?fps", () => {
     const first = frames();
     // Every frame of the run, to the last one: the test's screen shows one every 16 ms.
     expect(Math.abs(first - (parseFloat(text("finish-time")!) * 1000) / 16)).toBeLessThan(5);
-    expect(readout()!.textContent).toContain("100% within 17 ms");
+    expect(readout()!.textContent).toContain("0% late");
+    expect(readout()!.textContent).toContain("no freezes");
     await wait(1000);
     expect(frames()).toBe(first);
     press("Escape");
@@ -347,6 +350,28 @@ describe("?fps", () => {
     await wait(1000);
     expect(readout()!.textContent).toContain("slowest 16 ms");
   });
+});
+
+it("?fps tells where a freeze was, at the time on the screen, and how long the game took for that frame", async () => {
+  await visit("?level=graybox&fps");
+  click($("menu-main"));
+  await wait(3000);
+  const real = window.requestAnimationFrame;
+  const clock = performance.now.bind(performance);
+  let [late, spent] = [0, 0];
+  vi.spyOn(performance, "now").mockImplementation(() => clock() + spent);
+  vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => real((now) => frame(now + late)));
+  await wait(32);
+  drawing = () => { spent += 40; };
+  await wait(16);
+  drawing = () => {};
+  late = 300;
+  const shown = Number(text("timer"));
+  await wait(1000);
+  const [, at, x, ms, game] = /1 freeze: ([\d.]+) s, (\d+) m: (\d+) ms \(game (\d+)/.exec(document.getElementById("fps")!.textContent!)!.map(Number);
+  expect(Math.abs(at! - shown)).toBeLessThan(0.1);
+  expect(x).toBeGreaterThan(5);
+  expect([ms, game]).toEqual([316, 40]);
 });
 
 it("the counter follows the catches, back to zero for a new run", async () => {

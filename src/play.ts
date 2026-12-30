@@ -223,7 +223,7 @@ function frame(now: number): void {
   hud.update(state);
   if (!running) return sharpness.pause();
   sharpness.frame(now);
-  fps?.frame(now, performance.now() - began, state.phase === "finished");
+  fps?.frame(now, performance.now() - began, state, state.phase === "finished");
 }
 const resting = { ...initialState(), phase: "finished" as const };
 

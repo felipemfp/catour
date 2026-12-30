@@ -189,6 +189,16 @@
         white-space: nowrap;
         text-align: center;
         pointer-events: none;
+        > :first-child {
+          white-space: normal; /* four freezes need more than one line */
+          text-wrap: balance;
+        }
+      }
+      /* On a small screen the letters for the initials need the room. */
+      @media (max-height: 400px) {
+        #finish:not([hidden], [data-phase="list"]) ~ #fps > :first-child {
+          display: none;
+        }
       }
       body[data-playing="run"] #skip,
       body[data-playing="training"] :is(#timer, #run, #restart),
