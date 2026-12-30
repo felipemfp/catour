@@ -24,6 +24,8 @@ export function nightSky(high: string, low: string, horizon: number) {
       const inside = piece?.getContext("2d", { alpha: false });
       if (inside) paint(inside, WIDE, pixels);
       else piece = null;
+      // When the graphics driver restarts, the browser empties the piece and says nothing else.
+      piece?.addEventListener("contextlost", () => (piece = null));
     }
     // Older browsers, and the pictures that are drawn when building.
     if (!piece) return paint(ctx, width, pixels);
