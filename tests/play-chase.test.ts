@@ -170,6 +170,7 @@ describe("somebody new", () => {
       await wait(16);
     }
     expect([menu(), focused(), text("menu-text")]).toEqual(["trained", "menu-chase", expect.stringContaining("dog")]);
+    expect(text("menu-claw")).toContain("purple"); // what the training has just taught
     press("Enter");
     expect([menu(), playing()]).toEqual([null, "chase"]);
   });
@@ -320,7 +321,7 @@ describe("after the catch", () => {
     await wait(300);
     expect($("finish").hidden).toBe(false);
   });
-  it.each(["R", "the button", "the pause menu", "Main menu"])("%s goes to the finish screen at once, so that a run for the top 5 is not lost", async (how) => {
+  it.each(["R", "the button", "the pause menu", "Main menu", "Training"])("%s goes to the finish screen at once, so that a run for the top 5 is not lost", async (how) => {
     scores = [];
     await wait(700);
     if (how === "R") press("r");
@@ -328,7 +329,7 @@ describe("after the catch", () => {
     else {
       press("Escape");
       expect(menu()).toBe("pause");
-      click(how === "Main menu" ? "menu-quit" : "menu-restart");
+      click(how === "Main menu" ? "menu-quit" : how === "Training" ? "menu-train" : "menu-restart");
     }
     expect([menu(), playing(), text("run"), $("finish").hidden]).toEqual([null, "chase", "Run 1", false]);
     await wait(500);
@@ -340,6 +341,17 @@ describe("after the catch", () => {
     await wait(2500);
     expect([playing(), text("run"), $("finish").hidden]).toEqual(["chase", "Run 2", true]);
   });
+});
+
+it("the ending of the next chase is as long as that of the first", async () => {
+  click("menu-chase");
+  await reachFinish();
+  press("r");
+  await getCaught();
+  await wait(1400);
+  expect($("finish").hidden).toBe(true);
+  await wait(150);
+  expect($("finish").hidden).toBe(false);
 });
 
 describe("the barks of the ending", () => {
@@ -385,6 +397,15 @@ describe("what a chaser has to know", () => {
     press("r");
     await wait(500);
     expect($("lesson").hidden).toBe(true);
+  });
+  it("makes way for the ending of a very short chase", async () => {
+    vi.doMock("../src/levels/street", () => ({ street: () => ({ id: "chase-1", length: 18_000, solids: [{ x: 3, y: 0, w: 3, h: 40 }], dotRoute: [] }) }));
+    await visit();
+    click("menu-chase");
+    await getCaught();
+    await wait(50);
+    expect(Number(text("timer"))).toBeLessThan(4.4);
+    expect([$("finish").hidden, $("lesson").hidden]).toEqual([true, true]);
   });
   it("is said in its pause menu, without the purple things that no street has", async () => {
     click("menu-chase");

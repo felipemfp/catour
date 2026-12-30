@@ -155,6 +155,10 @@ describe("the chase", () => {
     expect(scores.map((s) => [s.initials, s.score])).toEqual([["BBB", 20_000], ["CCC", 9000], ["AAA", 5000]]);
     expect(await names()).toBe("");
   });
+  it("accepts the shortest one there can be", async () => {
+    // The quickest catch that a search over many streets and keys found.
+    expect((await post(run(3210), "chase-1")).status).toBe(200);
+  });
   it.each([
     ["shorter than the dog needs", run(2000)],
     ["longer than any chase", run(600_001)],

@@ -170,6 +170,11 @@ function skipTraining(): void {
   startRun();
 }
 
+function train(): void {
+  if (isEnding()) return showFinish();
+  begin(true);
+}
+
 function openStart(): void {
   if (finish.busy) return;
   if (isEnding()) {
@@ -284,7 +289,7 @@ const hud = new Hud({
   onPause: () => (menu.isPause ? menu.close() : pause()),
   onSkip: skipTraining,
 });
-const menu = new Menu({ play, chase: playChase, choose, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound }, choices, !onlyOne);
+const menu = new Menu({ play, chase: playChase, choose, resume: () => {}, restart, train, quit: openStart, toggleSound }, choices, !onlyOne);
 const finish = new FinishScreen(restart, goOn, openStart);
 showSound();
 listenToKeyboard(onMove);
