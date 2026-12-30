@@ -16,6 +16,13 @@ export interface Voice {
   dull?: number;
 }
 
+/** A hoarse voice that drops quickly, and a breath on top. */
+const woof = (at: number, pitch: number): Voice[] => [
+  { wave: "sawtooth", from: pitch, to: pitch * 0.45, at, length: 0.15, loud: 0.5, dull: 1400 },
+  { wave: "square", from: pitch * 1.52, to: pitch * 0.6, at, length: 0.09, loud: 0.16, dull: 1400 },
+  { wave: "noise", from: 2600, to: 500, at, length: 0.09, loud: 0.3 },
+];
+
 const VOICES: Record<Sound, Voice[]> = {
   // A light upward swish.
   leap: [
@@ -42,6 +49,9 @@ const VOICES: Record<Sound, Voice[]> = {
     { wave: "triangle", from: 784, to: 784, at: 0.22, length: 0.2, loud: 0.3 },
     { wave: "triangle", from: 1047, to: 1047, at: 0.33, length: 0.6, loud: 0.35 },
   ],
+  bark: woof(0, 430),
+  // The cat is up on the wall, and the dog tells it what it thinks of that.
+  caught: [...woof(0, 430), ...woof(0.28, 470), ...woof(0.95, 430), ...woof(1.2, 480)],
 };
 
 /** A start or stop faster than this is heard as a click. */

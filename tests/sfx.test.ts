@@ -3,7 +3,10 @@ import { Sounds, soundsFor, type Sound } from "../src/audio/sfx";
 import { playVoices } from "../src/audio/synth";
 import type { Level, SimState } from "../src/game/types";
 import { apartment } from "../src/levels/apartment";
+import { startChase } from "../src/game/chase";
+import { street } from "../src/levels/street";
 import { level, play } from "./helpers";
+import { flee } from "./runner";
 import { playLevel } from "./player";
 
 const heard = (states: SimState[]): Sound[] => states.slice(1).flatMap((s, i) => soundsFor(states[i]!, s));
@@ -56,6 +59,26 @@ describe("which sounds a run makes", () => {
     const count = (sound: Sound) => sounds.filter((s) => s === sound).length;
     expect(end.dot.catches).toBeGreaterThan(5);
     expect([count("catch"), count("stumble") + count("fall"), count("finish")]).toEqual([end.dot.catches, stumbles, 1]);
+  });
+});
+
+describe("which sounds a chase makes", () => {
+  const at = (gap: number, more: Partial<SimState> = {}): SimState => ({ ...startChase(), dog: { gap }, ...more });
+  it("the dog barks once each time it gets clearly nearer, and not while it falls back", () => {
+    const closing = [8, 6, 5.1, 4.9, 4, 3.1, 2.9, 2, 1.6, 1.4, 0.5].map((gap) => at(gap));
+    expect(heard(closing)).toEqual(["bark", "bark", "bark"]);
+    expect(heard([...closing].reverse())).toEqual([]);
+  });
+  it("being caught is barks, not the tune of a finish", () => {
+    expect(heard([at(0.1), at(0, { phase: "finished" })])).toEqual(["caught"]);
+  });
+  it("a whole chase of a cat that does nothing: barks, bumps, and one end", () => {
+    const { states } = flee(street(1), { misses: 1, sprints: false });
+    const sounds = heard(states);
+    expect(sounds.filter((s) => s === "bark").length).toBeGreaterThanOrEqual(3);
+    expect(sounds.filter((s) => s === "caught")).toHaveLength(1);
+    expect(sounds.at(-1)).toBe("caught");
+    expect(sounds).not.toContain("finish");
   });
 });
 
