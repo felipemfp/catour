@@ -52,6 +52,13 @@ async function finishRun(): Promise<void> {
   expect($("finish").hidden).toBe(false);
 }
 
+/** However long a run without any moves takes in this level. */
+async function reachEnd(): Promise<void> {
+  for (let i = 0; i < 150 && $("finish").hidden; i++) await wait(1000);
+  expect($("finish").hidden).toBe(false);
+  await wait(500);
+}
+
 it("the dot shows through the buttons that lie over the run", () => {
   const see = /#hud button \{[^}]*background: rgb\([\d ]+\/ ([\d.]+)\)/.exec(page);
   expect(Number(see?.[1] ?? 1)).toBeLessThanOrEqual(0.5);
@@ -693,12 +700,6 @@ describe("choosing a level", () => {
       await choose(name);
       await finishAndSkip();
     };
-    /** However long a run without any moves takes in this level. */
-    const reachEnd = async () => {
-      for (let i = 0; i < 150 && $("finish").hidden; i++) await wait(1000);
-      expect($("finish").hidden).toBe(false);
-      await wait(500);
-    };
     const finishAndSkip = async () => {
       await reachEnd();
       press("Escape");
@@ -750,7 +751,15 @@ describe("choosing a level", () => {
       await choose("Apartment");
       await wait(2000);
       press("n");
-      expect([text("run"), Number(text("timer")) > 1]).toEqual(["Run 1", true]);
+      expect([scenes.at(-1), text("run"), Number(text("timer")) > 1]).toEqual(["Apartment", "Run 1", true]);
+    });
+    it("a held N, or one with Ctrl, Cmd or Alt, does nothing", async () => {
+      await finish("Apartment");
+      const n = (how: KeyboardEventInit) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "n", code: "KeyN", bubbles: true, ...how }));
+      for (const how of [{ repeat: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }]) n(how);
+      expect([scenes.at(-1), $("finish").hidden]).toEqual(["Apartment", false]);
+      n({});
+      expect(scenes.at(-1)).toBe("Rooftops");
     });
     it("is not offered when the address asks for one level", async () => {
       await visit("?level=rooftops-1");
@@ -920,6 +929,21 @@ describe("on a phone", () => {
     turn(false);
     await wait(500);
     expect([menu(), text("timer")]).toEqual(["pause", before]);
+  });
+  it("N does not start the next level unseen while the phone is upright", async () => {
+    localStorage.setItem("catour.trained", "1");
+    await visit("/");
+    click($("menu-main"));
+    await choose("Apartment");
+    await reachEnd();
+    press("Escape");
+    await wait(500);
+    upright.matches = true;
+    press("n");
+    expect([scenes.at(-1), $("finish").hidden]).toEqual(["Apartment", false]);
+    upright.matches = false;
+    press("n");
+    expect(scenes.at(-1)).toBe("Rooftops");
   });
   it("the menu has the focus again after the phone was turned back", async () => {
     click($("menu-main"));
