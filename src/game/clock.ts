@@ -8,6 +8,9 @@ export class RunClock {
   private elapsedMs = 0;
   private last: number | null = null;
 
+  /** `stepsAt` tells how many steps belong to a time in seconds. A chase does not run at a steady pace. */
+  constructor(private stepsAt = (seconds: number) => seconds * TICKS_PER_SECOND) {}
+
   /** Returns how many steps the run should have done by `now`. */
   frame(now: number): number {
     if (this.last !== null) {
@@ -20,10 +23,10 @@ export class RunClock {
 
   /** Includes the fraction of a step, for smooth drawing between steps. */
   get exactTick(): number {
-    return (this.elapsedMs * TICKS_PER_SECOND) / 1000;
+    return this.stepsAt(this.elapsedMs / 1000);
   }
 
-  /** Time stands still at this step, and goes on from there. */
+  /** Time stands still at this step, and goes on from there. Only at a steady pace. */
   holdAt(tick: number): void {
     this.elapsedMs = (tick * 1000) / TICKS_PER_SECOND;
   }

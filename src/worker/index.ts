@@ -1,5 +1,5 @@
-import { LEVELS, type LevelRules } from "../shared/levels";
-import { score } from "../shared/score";
+import { rulesOf, type LevelRules } from "../shared/levels";
+import { scoreOf } from "../shared/score";
 import { TOP, type Entry } from "../shared/leaderboard";
 
 /** The part of Cloudflare's D1 database that is used here. */
@@ -45,10 +45,11 @@ function check(text: string, rules: LevelRules): Submission | string {
 }
 
 /** Adds the run, removes all but the best, and reads the result, as one transaction. */
-async function submit(db: Database, levelId: string, run: Submission) {
+async function submit(db: Database, rules: LevelRules, run: Submission) {
+  const levelId = rules.id;
   const [, , ranked] = await db.batch<Row>([
     db.prepare("INSERT OR IGNORE INTO scores (level_id, run_id, initials, score, time_ms, catches) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(levelId, run.runId, run.initials, score(run.timeMs, run.catches), run.timeMs, run.catches),
+      .bind(levelId, run.runId, run.initials, scoreOf(rules, run.timeMs, run.catches), run.timeMs, run.catches),
     db.prepare(`DELETE FROM scores WHERE level_id = ?1 AND id NOT IN (
       SELECT id FROM scores WHERE level_id = ?1 ORDER BY score DESC, id ASC LIMIT ${TOP})`).bind(levelId),
     db.prepare(RANKED).bind(levelId),
@@ -60,7 +61,7 @@ async function submit(db: Database, levelId: string, run: Submission) {
 export default {
   async fetch(request: Request, env: { DB?: Database }): Promise<Response> {
     const levelId = /^\/api\/levels\/([^/]+)\/scores$/.exec(new URL(request.url).pathname)?.[1];
-    const rules = LEVELS.find((level) => level.id === levelId);
+    const rules = levelId === undefined ? undefined : rulesOf(levelId);
     if (!rules) return problem(404, "Not found");
     if (request.method !== "GET" && request.method !== "POST") {
       return problem(405, "Method not allowed", { allow: "GET, POST" });
@@ -76,7 +77,7 @@ export default {
 
     try {
       if (!env.DB) throw new Error("No database is connected");
-      if (run) return reply(await submit(env.DB, rules.id, run));
+      if (run) return reply(await submit(env.DB, rules, run));
       const { results } = await env.DB.prepare(RANKED).bind(rules.id).all<Row>();
       return reply({ scores: results.map(entry) });
     } catch (error) {

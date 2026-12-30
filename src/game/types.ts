@@ -45,6 +45,8 @@ export interface SimState {
   dot: { lead: number; catches: number };
   /** The last vacuum the cat set off: which one, and where it is now. */
   vacuum: { at: number; x: number } | null;
+  /** Only in a chase: how many metres the dog is behind the cat. At 0 it has caught up. */
+  dog?: { gap: number };
 }
 
 export const TICKS_PER_SECOND = 120;
