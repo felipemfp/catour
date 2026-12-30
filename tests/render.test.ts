@@ -12,6 +12,8 @@ import { stairwell } from "../src/levels/stairwell";
 import { nextDoor, type HomeThing } from "../src/render/nextdoor";
 import { inTheShop, type ShopThing } from "../src/render/shop";
 import { upTheStairs, type StairThing } from "../src/render/stairwell";
+import { onTheStreet } from "../src/render/street";
+import { lay, PIECES } from "../src/levels/street";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
 import { HEADROOM, Scene } from "../src/render/scene";
 import type { Scenery, View } from "../src/render/scenery";
@@ -41,7 +43,7 @@ function fakeCanvas() {
 const view: View = { px: (x) => x, py: (y) => -y, left: 0, right: 500, scale: 1, width: 500, pixels: 10 };
 
 const roofs = overTheRoofs(rooftops.solids);
-const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop.solid, shop.solids], ["next door", nextDoor(neighbour).solid, neighbour.solids], ["vacuums", drawVacuum, neighbour.vacuums!]];
+const DRAWN: [string, Scenery["solid"], Solid[]][] = [["apartment", drawSolid, apartment.solids], ["rooftops", roofs.solid, rooftops.solids], ["stairwell", upTheStairs(stairwell).solid, stairwell.solids], ["shop", inTheShop.solid, shop.solids], ["next door", nextDoor(neighbour).solid, neighbour.solids], ["street", onTheStreet.solid, lay(PIECES.flat()).solids], ["vacuums", drawVacuum, neighbour.vacuums!]];
 it.each(DRAWN)("%s: draws every solid as exactly its collision box, with nothing sticking out", (_, draw, solids) => {
   const M = 100; // pixels in a metre, as on a small phone
   const close: View = { ...view, px: (x) => x * M, py: (y) => -y * M, scale: M };

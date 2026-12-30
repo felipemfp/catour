@@ -18,7 +18,7 @@ const wave = (cycle: number) => Math.sin(TAU * cycle);
 const SWEEP = 0.36;
 
 /** A foot's path while it is lifted: when (0 to 1), and where relative to the middle of the cat. */
-type Swing = readonly (readonly [when: number, x: number, y: number])[];
+export type Swing = readonly (readonly [when: number, x: number, y: number])[];
 
 /** Pushes off far behind, stays stretched, folds up under the hip and lands under the chest. */
 const HIND: Swing = [
@@ -29,10 +29,10 @@ const FRONT: Swing = [
   [0, -0.06, 0], [0.13, -0.14, 0.045], [0.3, -0.08, 0.095], [0.5, 0.09, 0.115], [0.72, 0.29, 0.13], [0.88, 0.365, 0.075], [1, 0.3, 0],
 ];
 
-/** One foot through the cycle: planted and moving back with the ground, then along its swing. */
-function paw(cycle: number, lands: number, swing: Swing, stride: number) {
+/** One foot through the cycle: planted and moving back with the ground for `sweep`, then along its swing. */
+export function paw(cycle: number, lands: number, swing: Swing, stride: number, sweep = SWEEP) {
   const t = (((cycle - lands) % 1) + 1) % 1;
-  const planted = SWEEP / stride; // share of the cycle
+  const planted = sweep / stride; // share of the cycle
   if (t < planted) return { x: swing.at(-1)![1] - t * stride, y: 0 };
   const u = (t - planted) / (1 - planted);
   // Leaves and lands at the speed of the ground, so the foot never jerks.

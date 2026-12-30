@@ -15,6 +15,8 @@ export interface View {
 export interface Scenery {
   /** The camera rises once the cat is higher than this, in metres. Lower shows more of what is above. */
   headroom?: number;
+  /** How far across the screen the cat stays. More leaves room for what comes from behind. */
+  catAt?: number;
   background(ctx: CanvasRenderingContext2D, view: View): void;
   /** Where the cat sits down at the end: at `x`, on a floor this high. */
   goal(ctx: CanvasRenderingContext2D, view: View, x: number, floor: number): void;
