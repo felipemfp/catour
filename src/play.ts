@@ -251,7 +251,6 @@ window.addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => {
   clock.pause();
   fps?.pause();
-  sharpness.pause();
   if (!document.hidden) return;
   pause();
   sounds.stopMusic();

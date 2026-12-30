@@ -5,21 +5,26 @@ const LATE_MS = 24;
 /** This share of late frames is seen as stutter. */
 const TOO_MANY = 0.08;
 const WINDOW_MS = 1000;
-/** So many bad seconds in a row, or loading something would be enough. */
-const PATIENCE = 2;
-/** Fewer pixels must make frames at least this much faster in the end. */
-const WORTH_IT = 0.85;
+/** So many bad seconds in a row before the first step down, or loading something would be enough; then fewer. */
+const PATIENCE = [3, 2, 2] as const;
+/** With so many late frames at the fewest pixels, and frames hardly faster than before, something else holds them back. */
+const HELD_BACK = 0.9;
+const HARDLY_FASTER = 0.85;
+/** Once so few are late, whatever held them back is gone. */
+const LET_GO = 0.5;
 /** One hiccup says little about the machine, however long it was. */
 const LONGEST_MS = 100;
 
 /**
  * Lowers the sharpness of the picture on a machine that cannot draw so many pixels in time, such as a laptop with
- * a big sharp screen and a weak graphics chip. If even the fewest pixels do not help, something else holds the frames
- * back, such as a battery saver, and the picture gets its sharpness back.
+ * a big sharp screen and a weak graphics chip. It never goes back up by itself, or it would go up and down forever.
+ * The exception is a battery saver, which makes every frame late: no number of pixels helps, so the picture gets
+ * its sharpness back.
  */
 export class Sharpness {
   private step = 0;
-  private settled = false;
+  /** Something other than the pixels makes every frame late. */
+  private heldBack = false;
   private last: number | null = null;
   private frames = 0;
   private late = 0;
@@ -34,7 +39,6 @@ export class Sharpness {
 
   /** `now` is when the frame began, in milliseconds. */
   frame(now: number): void {
-    if (this.settled) return;
     if (this.last !== null) {
       const gap = Math.min(LONGEST_MS, now - this.last);
       this.frames++;
@@ -45,22 +49,25 @@ export class Sharpness {
     if (this.total >= WINDOW_MS) this.judge();
   }
 
-  /** The time until the next frame is not counted. */
+  /** The time until the next frame is not counted, and bad seconds before it are forgotten. */
   pause(): void {
     this.last = null;
+    this.frames = this.late = this.total = this.bad = 0;
   }
 
   private judge(): void {
     const average = this.total / this.frames;
-    this.bad = this.late / this.frames >= TOO_MANY ? this.bad + 1 : 0;
+    const late = this.late / this.frames;
     this.frames = this.late = this.total = 0;
-    if (this.bad < PATIENCE) return;
+    if (this.heldBack && late < LET_GO) this.heldBack = false;
+    this.bad = late >= TOO_MANY && !this.heldBack ? this.bad + 1 : 0;
+    if (this.bad < PATIENCE[this.step]!) return;
     this.bad = 0;
     if (this.step === 0) this.before = average;
     if (this.step < STEPS.length - 1) this.step++;
-    else {
-      this.settled = true;
-      if (average > this.before * WORTH_IT) this.step = 0;
+    else if (late >= HELD_BACK && average > this.before * HARDLY_FASTER) {
+      this.heldBack = true;
+      this.step = 0;
     }
   }
 }

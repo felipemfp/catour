@@ -6,6 +6,7 @@ const REFRESH = 1000 / 60;
 function play(sharpness: Sharpness, seconds: number, gap: (most: number, frame: number) => number) {
   const seen: { at: number; most: number }[] = [];
   let now = 0;
+  sharpness.pause(); // the clock starts again
   for (let i = 0; now < seconds * 1000; i++) {
     sharpness.frame(now);
     seen.push({ at: now / 1000, most: sharpness.most });
@@ -51,14 +52,52 @@ it("a device that is held at 30 frames a second gets its sharpness back, for goo
   expect(seen[back]!.at).toBeLessThan(15);
   expect(seen.slice(back).every((s) => s.most === 2)).toBe(true);
 });
+/** Always the same random numbers from 0 to 1. */
+function random(seed: number) {
+  return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+}
+/** The share of frames that come one refresh late, at 2, 1.5 and 1 pixel per CSS pixel. */
+const missing = (shares: Record<number, number>, roll: () => number) => (most: number) => (roll() < shares[most]! ? 2 : 1) * REFRESH;
+const seeds = Array.from({ length: 40 }, (_, i) => i * 7919 + 1);
+
+it("the MacBook Air of 2020, with 15% late frames here and there, gets help in about 5 seconds and keeps it", () => {
+  const helped = seeds.map((seed) => {
+    const seen = play(new Sharpness(), 120, missing({ 2: 0.15, 1.5: 0.001, 1: 0.001 }, random(seed)));
+    expect(seen.at(-1)!.most).toBe(1.5);
+    return seen.find((s) => s.most < 2)!.at;
+  }).sort((a, b) => a - b);
+  expect(helped[Math.floor(seeds.length * 0.8)]).toBeLessThan(5.5);
+});
+it("a machine that fewer pixels help only partly keeps the help", () => {
+  for (const seed of seeds) {
+    const seen = play(new Sharpness(), 200, missing({ 2: 0.25, 1.5: 0.17, 1: 0.12 }, random(seed)));
+    expect(seen.at(-1)!.most).toBe(1);
+  }
+  expect(play(new Sharpness(), 60, slowed(100)).at(-1)!.most).toBe(1); // still slow, but three times as fast
+});
+it("after a battery saver was on for a while, a slow machine gets help again", () => {
+  const roll = random(5);
+  const sharpness = new Sharpness();
+  const slow = missing({ 2: 0.2, 1.5: 0, 1: 0 }, roll);
+  play(sharpness, 20, slow);
+  play(sharpness, 20, () => 2 * REFRESH);
+  expect(sharpness.most).toBe(2);
+  play(sharpness, 20, slow);
+  expect(sharpness.most).toBe(1.5);
+});
+it("a machine that is busy for a second every now and then keeps its sharpness", () => {
+  const seen = play(new Sharpness(), 120, (_, i) => (i % 240 < 60 && i % 3 === 0 ? 2 : 1) * REFRESH);
+  expect(seen.every((s) => s.most === 2)).toBe(true);
+  for (const seed of seeds) expect(play(new Sharpness(), 120, missing({ 2: 0.02, 1.5: 0, 1: 0 }, random(seed))).every((s) => s.most === 2)).toBe(true);
+});
 it("the time away does not count", () => {
   const sharpness = new Sharpness();
   let now = 0;
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 1200; i++) {
     sharpness.frame((now += REFRESH));
+    expect(sharpness.most).toBe(2);
     if (i % 5) continue;
     sharpness.pause();
     now += 5000;
   }
-  expect(sharpness.most).toBe(2);
 });
