@@ -317,25 +317,25 @@ describe("after the catch", () => {
     await wait(300);
     expect($("finish").hidden).toBe(false);
   });
-  it.each(["R", "the button", "the pause menu"])("starting over with %s forgets the old run", async (how) => {
+  it.each(["R", "the button", "the pause menu", "Main menu"])("%s goes to the finish screen at once, so that a run for the top 5 is not lost", async (how) => {
+    scores = [];
     await wait(700);
     if (how === "R") press("r");
     else if (how === "the button") click("restart");
-    else { press("Escape"); click("menu-restart"); }
-    expect([menu(), playing(), text("run")]).toEqual([null, "chase", "Run 2"]);
-    await wait(2500); // sooner than any new catch
-    expect([drawn.state.phase === "finished", $("finish").hidden, asked]).toEqual([false, true, []]);
-    await getCaught();
-    await wait(1400);
-    expect($("finish").hidden).toBe(true); // the whole moment again
-  });
-  it("Escape and Main menu lead out, and nothing comes after", async () => {
-    await wait(700);
+    else {
+      press("Escape");
+      expect(menu()).toBe("pause");
+      click(how === "Main menu" ? "menu-quit" : "menu-restart");
+    }
+    expect([menu(), playing(), text("run"), $("finish").hidden]).toEqual([null, "chase", "Run 1", false]);
+    await wait(500);
+    expect([$("finish").dataset.phase, asked]).toEqual(["entering", ["GET /api/levels/chase-1/scores"]]);
+    // The moment is over: it does not open the screen a second time.
     press("Escape");
-    expect(menu()).toBe("pause");
-    click("menu-quit");
-    await wait(5000);
-    expect([menu(), $("finish").hidden, asked]).toEqual(["start", true, []]);
+    await wait(500);
+    press("r");
+    await wait(2500);
+    expect([playing(), text("run"), $("finish").hidden]).toEqual(["chase", "Run 2", true]);
   });
 });
 

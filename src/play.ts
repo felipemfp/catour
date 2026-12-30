@@ -140,6 +140,7 @@ function choose(index: number): void {
 function restart(): void {
   if (menu.isPause) menu.close();
   if (waiting() || finish.busy) return;
+  if (isEnding()) return showFinish();
   menu.goFullscreen();
   begin(coach !== null);
   if (!coach) countRun();
@@ -170,6 +171,10 @@ function skipTraining(): void {
 
 function openStart(): void {
   if (finish.busy) return;
+  if (isEnding()) {
+    menu.close();
+    return showFinish();
+  }
   chasing = onlyChase;
   begin(false);
   menu.open("start");
@@ -225,6 +230,9 @@ function advance(target: number): void {
   }
 }
 
+/** The dog has the cat, but the finish screen is not there yet. Leaving now would lose a run for the top 5. */
+const isEnding = () => state.dog !== undefined && state.phase === "finished" && !finish.isOpen;
+
 function showFinish(): void {
   const name = state.dog ? "Chase" : choiceOf(level)?.name ?? "Test level";
   finish.show(state, runNumber(), level.id, name, nextName());
@@ -257,7 +265,7 @@ function frame(now: number): void {
     if (!running && began - finishedAt > TRAINED_MS) menu.open("trained", chasing);
   }
   // Counted in frames, so that it waits in the pause menu and while the page is hidden.
-  if (state.dog && !running && !finish.isOpen && (ending += seconds) >= CAUGHT_S) showFinish();
+  if (isEnding() && (ending += seconds) >= CAUGHT_S) showFinish();
   scene.draw(level, previous, state, Math.max(0, clock.exactTick - target), seconds);
   hud.update(state);
   if (!running) return sharpness.pause();
