@@ -1,3 +1,5 @@
+import { TICKS_PER_SECOND, type SimState } from "../game/types";
+
 /** Times are counted in steps of a tenth of a millisecond, so that a long run needs no more memory. */
 const PER_MS = 10;
 const LONGEST_MS = 1000;
@@ -7,10 +9,8 @@ const MISSED = 1.5;
 const FREEZE_MS = 100;
 /** So many freezes are told one by one. */
 const TOLD = 4;
-/** So many freezes and long tasks are remembered. */
-const REMEMBERED = 200;
 
-/** A moment without new pictures. `from` and `to` are on the clock of the browser, `at` is in seconds of the run. */
+/** A moment without new pictures. `from` and `to` are on the clock of the browser, `at` is the time of the run on the screen. */
 export interface Freeze {
   from: number;
   to: number;
@@ -20,7 +20,7 @@ export interface Freeze {
   /** How much of it the game itself needed, in milliseconds. */
   game: number;
 }
-/** A time in which the browser was busy with the page: the game, or its own work for it. */
+/** A time in which the browser was busy with the page: the game, or its own work for it. Not one in which it waited. */
 interface Busy { startTime: number; duration: number }
 
 /** Counts how long frames take: from one to the next, and the part the game itself needs. */
@@ -31,21 +31,21 @@ export class FrameMeter {
   private total = 0;
   private slowest = 0;
   private freezes: Freeze[] = [];
-  private last: { now: number; work: number; x: number } | null = null;
+  private last: { now: number; work: number; at: number; x: number } | null = null;
 
-  /** `now` is when the frame began, `work` how long the game took to make it, in milliseconds; `x` is where the cat is. */
-  frame(now: number, work: number, x: number): void {
+  /** `now` is when the frame began, `work` how long the game took to make it, in milliseconds. */
+  frame(now: number, work: number, { tick, x }: Pick<SimState, "tick" | "x">): void {
     if (this.last !== null) {
-      const { now: from, work: game, x: where } = this.last;
+      const { now: from, work: game, at, x } = this.last;
       const gap = now - from;
-      if (gap > FREEZE_MS && this.freezes.length < REMEMBERED) this.freezes.push({ from, to: now, at: this.total / 1000, x: where, game });
+      if (gap > FREEZE_MS) this.freezes.push({ from, to: now, at, x, game });
       this.frames++;
       this.total += gap;
       this.slowest = Math.max(this.slowest, gap);
       count(this.gaps, gap);
       count(this.work, work);
     }
-    this.last = { now, work, x };
+    this.last = { now, work, at: tick / TICKS_PER_SECOND, x };
   }
 
   /** The time until the next frame is not counted. */
@@ -54,7 +54,8 @@ export class FrameMeter {
   }
 
   summary() {
-    const usual = this.within(this.gaps, 0.5);
+    // Not the middle: on a slow machine most frames can be late.
+    const usual = this.within(this.gaps, 0.25);
     const late = this.gaps.subarray(Math.floor(usual * MISSED * PER_MS) + 1).reduce((sum, n) => sum + n, 0);
     return {
       frames: this.frames,
@@ -82,8 +83,8 @@ function count(counts: Uint32Array, ms: number): void {
 
 /**
  * The freezes in words. A long time in `game` means our own code. If only `page` is long, the browser was busy with the
- * page, as with clearing memory or passing on what was drawn. If neither is, it waited for the graphics or for another
- * program. `busy` is null where the browser does not tell.
+ * page, as with clearing memory. If neither is, it waited for the graphics or for another program. `page` misses what
+ * took less than 50 ms. `busy` is null where the browser does not tell.
  */
 export function tellFreezes(freezes: Freeze[], busy: Busy[] | null): string {
   if (!freezes.length) return "no freezes";
@@ -104,33 +105,38 @@ export class FpsReadout {
   private freezes = document.createElement("div");
   private line = document.createElement("div");
   private shownAt = 0;
+  private finished = false;
   private busy: Busy[] | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.root.id = "fps";
     this.root.append(this.freezes, this.line);
     document.body.append(this.root);
-    // Chrome and Edge tell when they were busy with the page for more than 50 ms, but only afterwards.
-    const type = "long-animation-frame";
+    // Chrome and Edge tell which tasks took more than 50 ms, but only afterwards. Their newer "long-animation-frame"
+    // is no use here: it also counts the time in which they only wait for the graphics.
+    const type = "longtask";
     if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes(type)) return;
     this.busy = [];
     new PerformanceObserver((list) => {
-      this.busy = [...this.busy!, ...list.getEntries()].slice(-REMEMBERED);
-      this.show();
+      this.busy!.push(...list.getEntries());
+      if (this.finished) this.show(); // or the next frames do it
     }).observe({ type });
   }
 
   restart(): void {
     this.meter = new FrameMeter();
     this.shownAt = 0;
+    this.finished = false;
+    if (this.busy) this.busy = [];
   }
 
   pause(): void {
     this.meter.pause();
   }
 
-  frame(now: number, work: number, x: number, finished: boolean): void {
-    this.meter.frame(now, work, x);
+  frame(now: number, work: number, state: Pick<SimState, "tick" | "x">, finished: boolean): void {
+    this.meter.frame(now, work, state);
+    this.finished = finished;
     // Writing on every frame would slow down what is being measured.
     if (!finished && now - this.shownAt < 500) return;
     this.shownAt = now;
