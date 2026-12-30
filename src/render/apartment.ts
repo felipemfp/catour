@@ -1,6 +1,7 @@
 import type { Furniture } from "../levels/apartment";
 import type { Solid } from "../game/types";
 import { DECOR, DETAIL, EDGE, fillSolid, FLOOR, lightSolid, pen, SOLID, type Scenery, type View } from "./scenery";
+import { nightSky } from "./sky";
 
 export interface Room { name: string; from: number }
 
@@ -13,6 +14,7 @@ const CITY_SPEED = 0.08;
 const WINDOW_EVERY = 6.5;
 /** Higher up, the wall and its windows come again. */
 const STOREY = 6;
+const sky = nightSky("#5f78cc", "#b4c6f8", 0.8);
 
 /** Rooms behind which the city shows through the windows. */
 export const indoors = (rooms: readonly Room[]): Scenery => ({
@@ -50,11 +52,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, view: View, rooms:
 }
 
 function drawCity(ctx: CanvasRenderingContext2D, { left, scale, width, pixels, py }: View): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, pixels);
-  sky.addColorStop(0, "#5f78cc");
-  sky.addColorStop(0.8, "#b4c6f8");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, pixels);
+  sky(ctx, { width, pixels });
   const shift = left * CITY_SPEED;
   ctx.fillStyle = "#fbfcff";
   const star = Math.max(1, 0.03 * scale);

@@ -576,6 +576,8 @@ Every task ends with a working game, passing checks and its own pull request.
 - [x] 95% of frames in a full apartment run take 17 ms or less (Felipe measured 95% or more on 2026-12-28; which phones was not noted)
 - [ ] The page can be played within 3 seconds of opening on a phone over 4G
 - [x] The scripted times are unchanged
+- [x] The sky is painted once instead of in every frame: without a graphics card, a frame at 2880×1800 takes half as long in the apartment and on the rooftops (2026-12-30)
+- [ ] A player's MacBook Air that was slow in Chrome runs smoothly (`?fps`)
 
 **Verification:**
 - [x] `npm run check` passes
