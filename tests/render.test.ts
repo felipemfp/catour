@@ -15,6 +15,7 @@ import { upTheStairs, type StairThing } from "../src/render/stairwell";
 import { overTheRoofs, type RoofThing } from "../src/render/rooftops";
 import { HEADROOM, Scene } from "../src/render/scene";
 import type { Scenery, View } from "../src/render/scenery";
+import type { Sharpness } from "../src/render/sharpness";
 
 /** A stand-in canvas that remembers rectangles and circles, with one pixel per metre and y up. */
 function fakeCanvas() {
@@ -247,6 +248,22 @@ it("the canvas is as sharp as the screen, up to 2 pixels per CSS pixel", () => {
     return [canvas.width, canvas.height];
   };
   expect([1, 1.5, 2, 3].map(size)).toEqual([[800, 400], [1200, 600], [1600, 800], [1600, 800]]);
+});
+
+it("the canvas gets smaller when the machine cannot keep up", () => {
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({}, { get: (_, key) => (String(key).startsWith("create") ? () => gradient : () => {}), set: () => true });
+  const canvas = { clientWidth: 800, clientHeight: 400, width: 0, height: 0, getContext: () => ctx };
+  const sharpness = { most: 2 } as Sharpness;
+  const scene = new Scene(canvas as unknown as HTMLCanvasElement, indoors([]), false, sharpness);
+  const size = (ratio: number, most: number) => {
+    vi.stubGlobal("window", { devicePixelRatio: ratio });
+    Object.assign(sharpness, { most });
+    scene.draw(apartment, initialState(), initialState(), 0, 0.016);
+    vi.unstubAllGlobals();
+    return canvas.width;
+  };
+  expect([size(2, 2), size(2, 1.5), size(2, 1), size(1.25, 1.5), size(1, 1.5)]).toEqual([1600, 1200, 800, 1000, 800]);
 });
 
 it("draws the vacuum where it is now, and the end of a level at the height of its floor", () => {

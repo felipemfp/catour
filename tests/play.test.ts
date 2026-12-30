@@ -2,14 +2,17 @@
 // The real page, game and finish screen together. Only the drawing and the server are replaced.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import page from "../index.html?raw";
+import type { Sharpness } from "../src/render/sharpness";
 import type { Entry } from "../src/shared/leaderboard";
 
+/** What the last scene was told about the sharpness. */
+let drawnWith: Sharpness | undefined;
 /** The levels drawn, by the name of the choice their scenery belongs to. */
 const scenes: string[] = [];
 let sceneries = new Map<unknown, string>();
 vi.mock("../src/render/scene", () => ({
   Scene: class {
-    constructor(_: unknown, scenery: unknown) { scenes.push(sceneries.get(scenery) ?? "Living room"); }
+    constructor(_: unknown, scenery: unknown, _box: boolean, sharpness: Sharpness) { drawnWith = sharpness; scenes.push(sceneries.get(scenery) ?? "Living room"); }
     draw() {}
     reset() {}
   },
@@ -592,6 +595,61 @@ describe("the training", () => {
     await visit("/");
     click($("menu-main"));
     expect(menu()).toBe("levels");
+  });
+});
+
+describe("on a machine that cannot keep up", () => {
+  /** Every frame takes this long, in milliseconds. */
+  let gap = 16;
+  beforeEach(async () => {
+    localStorage.setItem("catour.trained", "1");
+    gap = 16;
+    const real = window.requestAnimationFrame;
+    let [now, seen] = [0, 0];
+    // The games of earlier visits still draw as well, in the same frames.
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => real((at) => {
+      if (at !== seen) now += gap;
+      seen = at;
+      frame(now);
+    }));
+    await visit("/");
+    click($("menu-main"));
+    await choose("Apartment");
+  });
+  /** Two late frames in every ten. */
+  const struggle = async (rounds: number) => { for (let i = 0; i < rounds; i++) { gap = 34; await wait(32); gap = 16; await wait(128); } };
+
+  it("the run gets fewer pixels, and so does the next level", async () => {
+    await wait(3000);
+    expect(drawnWith!.most).toBe(2);
+    await struggle(24);
+    expect(drawnWith!.most).toBe(1.5);
+    press("p");
+    click($("menu-quit"));
+    click($("menu-main"));
+    await choose("Rooftops");
+    expect([scenes.at(-1), drawnWith!.most]).toEqual(["Rooftops", 1.5]);
+  });
+  it("frames in the menu do not count, nor does the time there", async () => {
+    press("p");
+    await struggle(60);
+    expect(drawnWith!.most).toBe(2);
+    for (let i = 0; i < 60; i++) {
+      press("p"); // goes on
+      await wait(100);
+      press("p");
+      gap = 3000;
+      await wait(48);
+      gap = 16;
+      expect(drawnWith!.most).toBe(2);
+    }
+  });
+  it("nor on the finish screen", async () => {
+    await reachEnd();
+    const counted = vi.spyOn(drawnWith!, "frame");
+    const paused = vi.spyOn(drawnWith!, "pause");
+    await struggle(60);
+    expect([counted.mock.calls.length, paused.mock.calls.length > 0, drawnWith!.most]).toEqual([0, true, 2]);
   });
 });
 
