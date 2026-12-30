@@ -26,6 +26,7 @@ export function summary({ tick, dot }: SimState, run: number) {
 
 export class FinishScreen {
   private root = find("finish");
+  private next = find<HTMLButtonElement>("finish-next");
   private saveButton = find<HTMLButtonElement>("initials-save");
   private results: Results;
   private initials = new Initials();
@@ -35,13 +36,18 @@ export class FinishScreen {
   /** The level of the run on the screen. */
   private levelId = "";
 
-  constructor(onRestart: () => void, onMenu: () => void) {
+  /** `onRestart` also comes from a tap anywhere beside the buttons. */
+  constructor(onRestart: () => void, private onNext: () => void, onMenu: () => void) {
     this.results = new Results(
       { fetch: () => fetchScores(this.levelId), submit: (run) => submitRun(this.levelId, run) },
       () => this.render(),
     );
-    if (usesTouch()) find("finish-hint").textContent = "Tap to run again";
-    this.root.addEventListener("click", onRestart);
+    if (usesTouch()) for (const key of this.root.querySelectorAll("kbd")) key.hidden = true;
+    this.root.addEventListener("click", onRestart); // the "Run again" button is part of it
+    this.next.addEventListener("click", (event) => {
+      event.stopPropagation(); // or the tap would start the new level over at once
+      onNext();
+    });
     find("finish-menu").addEventListener("click", onMenu);
 
     const panel = find("initials");
@@ -79,13 +85,16 @@ export class FinishScreen {
     return !this.root.hidden && this.results.view.phase === "entering";
   }
 
-  show(state: SimState, run: number, levelId: string, levelName: string): void {
+  /** `next` is what the button for going on says; without it there is none. */
+  show(state: SimState, run: number, levelId: string, levelName: string, next: string | null): void {
     this.levelId = levelId;
     const { points, time, catches, runs } = summary(state, run);
     find("finish-score").textContent = points;
     find("finish-time").textContent = time;
     find("finish-catches").textContent = catches;
     find("finish-runs").textContent = `${levelName} · ${runs}`;
+    this.next.hidden = next === null;
+    this.next.querySelector("span")!.textContent = next;
     this.root.hidden = false;
     this.initials = new Initials(recall(LAST_INITIALS) ?? "");
     this.changedAt = performance.now();
@@ -104,8 +113,9 @@ export class FinishScreen {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (!this.results.busy || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.repeat || this.tooSoon()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (this.isOpen && !this.busy && !this.next.hidden && event.code === "KeyN") return this.onNext();
+    if (!this.results.busy || this.tooSoon()) return;
     if (event.key === "Backspace") this.edit(() => this.initials.erase());
     else if (event.key === "Escape") this.results.skip();
     else if (event.key === "Enter") {

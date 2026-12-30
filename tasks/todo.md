@@ -700,3 +700,15 @@ Previews and local servers offer all of them; the live site waits until each is 
 - [ ] Felipe has played it
 
 **Files:** `src/game/dot.ts`, `src/render/dot.ts`, `src/levels/neighbour.ts`
+
+### Task 34: Go on to the next level
+
+A player asked for it: after a finish, the next level was three presses away.
+
+**Acceptance criteria:**
+- [x] The finish screen has buttons for the next level, another run and the menu; one press starts the next level (N on a PC)
+- [x] After the last level the button opens the choice of levels
+- [x] A run in the top 5 is not lost by pressing it too early
+- [ ] Felipe has seen it on a phone
+
+**Files:** `src/ui/finish.ts`, `src/play.ts`, `index.html`
