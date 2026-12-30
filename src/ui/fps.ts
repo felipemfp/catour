@@ -1,4 +1,5 @@
-import { TICKS_PER_SECOND, type SimState } from "../game/types";
+import type { SimState } from "../game/types";
+import { timeMs } from "./hud";
 
 /** Times are counted in steps of a tenth of a millisecond, so that a long run needs no more memory. */
 const PER_MS = 10;
@@ -34,7 +35,7 @@ export class FrameMeter {
   private last: { now: number; work: number; at: number; x: number } | null = null;
 
   /** `now` is when the frame began, `work` how long the game took to make it, in milliseconds. */
-  frame(now: number, work: number, { tick, x }: Pick<SimState, "tick" | "x">): void {
+  frame(now: number, work: number, state: Pick<SimState, "tick" | "x" | "dog">): void {
     if (this.last !== null) {
       const { now: from, work: game, at, x } = this.last;
       const gap = now - from;
@@ -45,7 +46,7 @@ export class FrameMeter {
       count(this.gaps, gap);
       count(this.work, work);
     }
-    this.last = { now, work, at: tick / TICKS_PER_SECOND, x };
+    this.last = { now, work, at: timeMs(state) / 1000, x: state.x };
   }
 
   /** The time until the next frame is not counted. */
@@ -134,7 +135,7 @@ export class FpsReadout {
     this.meter.pause();
   }
 
-  frame(now: number, work: number, state: Pick<SimState, "tick" | "x">, finished: boolean): void {
+  frame(now: number, work: number, state: Pick<SimState, "tick" | "x" | "dog">, finished: boolean): void {
     this.meter.frame(now, work, state);
     this.finished = finished;
     // Writing on every frame would slow down what is being measured.

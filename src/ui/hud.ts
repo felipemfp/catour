@@ -1,12 +1,19 @@
+import { secondsAt } from "../game/pace";
 import { TICKS_PER_SECOND, type SimState } from "../game/types";
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export const timeMs = (ticks: number) => Math.round((ticks * 1000) / TICKS_PER_SECOND);
+/** Below this many metres the dog's distance looks alarming. */
+const NEAR = 2.5;
 
-/** Rounds up, as the score does, so that the time on screen adds up to the points. */
-export function formatTime(ticks: number): string {
-  return (Math.ceil(timeMs(ticks) / 10) / 100).toFixed(2);
+/** How long a run has lasted, in milliseconds. A chase gets faster, so there the steps are not the time. */
+export const timeMs = ({ tick, dog }: Pick<SimState, "tick" | "dog">) =>
+  Math.round(dog ? secondsAt(tick) * 1000 : (tick * 1000) / TICKS_PER_SECOND);
+
+/** Rounds as the score does, so that the time on screen adds up to the points: up, but in a chase down. */
+export function formatTime(state: Pick<SimState, "tick" | "dog">): string {
+  const round = state.dog ? Math.floor : Math.ceil;
+  return (round(timeMs(state) / 10) / 100).toFixed(2);
 }
 
 /** Gives every character a cell of its own, because the digits of the font differ in width. */
@@ -23,6 +30,8 @@ function showDigits(target: HTMLElement, text: string): void {
 export class Hud {
   private timer = find("timer");
   private catches = find("catches");
+  private dog = find("dog");
+  private gap = find("gap");
 
   constructor({ onRestart, onMute, onMuteKey, onPause, onSkip }: Record<"onRestart" | "onMute" | "onMuteKey" | "onPause" | "onSkip", () => void>) {
     this.timer.textContent = "";
@@ -43,10 +52,19 @@ export class Hud {
     });
   }
 
-  update({ tick, dot }: SimState): void {
-    showDigits(this.timer, formatTime(tick));
-    const catches = String(dot.catches);
+  update(state: SimState): void {
+    showDigits(this.timer, formatTime(state));
+    if (state.dog) return this.showDog(state.dog.gap);
+    const catches = String(state.dot.catches);
     if (this.catches.textContent !== catches) this.catches.textContent = catches;
+  }
+
+  /** Rounded up: 0.0 is only for a cat that was caught. */
+  private showDog(gap: number): void {
+    const shown = (Math.ceil(gap * 10) / 10).toFixed(1);
+    if (this.gap.textContent === shown) return;
+    showDigits(this.gap, shown);
+    this.dog.classList.toggle("near", Number(shown) < NEAR);
   }
 
   showMuted(muted: boolean): void {
