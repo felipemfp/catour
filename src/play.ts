@@ -13,8 +13,8 @@ import { street } from "./levels/street";
 import { training } from "./levels/training";
 import { indoors } from "./render/apartment";
 import { Scene } from "./render/scene";
-import type { Scenery } from "./render/scenery";
 import { Sharpness } from "./render/sharpness";
+import { onTheStreet } from "./render/street";
 import { recall, remember } from "./storage";
 import { paintPastEdges } from "./ui/edges";
 import { FinishScreen } from "./ui/finish";
@@ -48,9 +48,7 @@ const choiceOf = (of: Level) => choices.find((c) => c.level === of);
 /** One for the whole visit: the next level is drawn by the same machine. */
 const sharpness = new Sharpness();
 const livingRoom = indoors([{ name: "living room", from: 0 }]);
-/** How the street of a chase looks: `onTheStreet`, once that is drawn. */
-const streetScenery = (_street: Level): Scenery => livingRoom;
-const sceneryOf = (of: Level) => (of.id === CHASE ? streetScenery(of) : choiceOf(of)?.scenery ?? livingRoom);
+const sceneryOf = (of: Level) => (of.id === CHASE ? onTheStreet : choiceOf(of)?.scenery ?? livingRoom);
 const newScene = (of: Level) => new Scene(canvas, sceneryOf(of), query.has("box"), sharpness);
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
