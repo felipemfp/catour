@@ -1,11 +1,12 @@
 import { type Canvas, createCanvas } from "@napi-rs/canvas";
 import { afterEach, expect, it, vi } from "vitest";
 import { CHOICES } from "../src/levels";
-import type { View } from "../src/render/scenery";
+import type { Scenery, View } from "../src/render/scenery";
+import { onTheStreet } from "../src/render/street";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const OUTDOORS = CHOICES.filter((c) => c.name === "Apartment" || c.name === "Rooftops");
+const OUTDOORS: { name: string; scenery: Scenery }[] = [...CHOICES.filter((c) => c.name === "Apartment" || c.name === "Rooftops"), { name: "Street", scenery: onTheStreet }];
 const viewOf = (width: number, pixels: number, left = 30): View => {
   const scale = pixels / 6;
   return { left, right: left + width / scale, scale, width, pixels, px: (x) => (x - left) * scale, py: (y) => pixels - (y + 1) * scale };
@@ -38,7 +39,7 @@ function browser() {
   };
   return { count, canvasOf, loseGraphics };
 }
-const draw = (scenery: (typeof CHOICES)[number]["scenery"], ctx: unknown, view: View) => scenery.background(ctx as CanvasRenderingContext2D, view);
+const draw = (scenery: Scenery, ctx: unknown, view: View) => scenery.background(ctx as CanvasRenderingContext2D, view);
 
 it.each(OUTDOORS)("$name: the sky is painted once, and again only for another height of the screen", ({ scenery }) => {
   const { count, canvasOf } = browser();
@@ -84,10 +85,10 @@ it.each(OUTDOORS)("$name: the sky is blue, and lighter towards the horizon", ({ 
   const { ctx } = browser().canvasOf(400, 320);
   const skies: [number, number, number][] = [];
   const paint = ctx.drawImage.bind(ctx);
-  // Right after the sky was drawn, before anything stands in front of it.
+  // Right after the sky was drawn, before anything stands in front of it. On the street it ends behind the wall.
   ctx.drawImage = ((...args: Parameters<typeof paint>) => {
     paint(...args);
-    if (!skies.length) for (const y of [0, 120, 230]) skies.push([...ctx.getImageData(5, y, 1, 1).data].slice(0, 3) as [number, number, number]);
+    if (!skies.length) for (const y of [0, 75, 145]) skies.push([...ctx.getImageData(5, y, 1, 1).data].slice(0, 3) as [number, number, number]);
   }) as typeof paint;
   draw(scenery, ctx, viewOf(400, 320));
   expect(skies).toHaveLength(3);
