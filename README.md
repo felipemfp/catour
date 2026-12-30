@@ -2,7 +2,7 @@
 
 Cat + Parkour. Play it at [catour.felipemfp.dev](https://catour.felipemfp.dev).
 
-A cat chases a laser dot at 3 a.m. The run is scored on time and catches, and the best 5 runs of each level go on its leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs, or `?level=` with a level's id to open only that one (`graybox` is the old test level). The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+A cat chases a laser dot at 3 a.m. The run is scored on time and catches, and the best 5 runs of each level go on its leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs and what froze it, or `?level=` with a level's id to open only that one (`graybox` is the old test level). The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 

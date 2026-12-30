@@ -189,6 +189,10 @@
         white-space: nowrap;
         text-align: center;
         pointer-events: none;
+        > :first-child {
+          white-space: normal; /* four freezes need more than one line */
+          text-wrap: balance;
+        }
       }
       body[data-playing="run"] #skip,
       body[data-playing="training"] :is(#timer, #run, #restart),

@@ -321,7 +321,8 @@ describe("?fps", () => {
     const first = frames();
     // Every frame of the run, to the last one: the test's screen shows one every 16 ms.
     expect(Math.abs(first - (parseFloat(text("finish-time")!) * 1000) / 16)).toBeLessThan(5);
-    expect(readout()!.textContent).toContain("100% within 17 ms");
+    expect(readout()!.textContent).toContain("0% late");
+    expect(readout()!.textContent).toContain("no freezes");
     await wait(1000);
     expect(frames()).toBe(first);
     press("Escape");
