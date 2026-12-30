@@ -1,5 +1,6 @@
 import type { Solid } from "../game/types";
 import { DECOR, DETAIL, dice, EDGE, fillSolid, FLOOR, LAMP, lightSolid, pen, SOLID, type Box, type Scenery, type View } from "./scenery";
+import { nightSky } from "./sky";
 
 /** What a solid is, so that it can be drawn. The simulation ignores `look`. */
 export type RoofLook =
@@ -26,13 +27,11 @@ function row(view: View, speed: number, every: number, draw: (i: number, x: numb
   for (let i = Math.floor(shift / every) - 1; (i - 1) * every < shift + width / scale; i++) draw(i, (i * every - shift) * scale, py);
 }
 
+const sky = nightSky("#4f68bf", "#b4c6f8", 0.75);
+
 function drawSky(ctx: CanvasRenderingContext2D, view: View): void {
   const { width, pixels, scale } = view;
-  const sky = ctx.createLinearGradient(0, 0, 0, pixels);
-  sky.addColorStop(0, "#4f68bf");
-  sky.addColorStop(0.75, "#b4c6f8");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, pixels);
+  sky(ctx, view);
   ctx.fillStyle = "#fbfcff";
   row(view, 0.03, 0.55, (i, x, py) => {
     const size = Math.max(1, (0.02 + dice(i, 2, 3) * 0.008) * scale);
