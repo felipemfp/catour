@@ -112,6 +112,24 @@ function restart(): void {
   if (!coach) countRun();
 }
 
+/** What comes after the level that was played: another one, or the choice of all of them after the last. */
+function nextName(): string | null {
+  if (only || choices.length < 2) return null;
+  const next = choices[chosen + 1];
+  return next ? `Next: ${next.name}` : "Choose a level";
+}
+
+function goOn(): void {
+  if (waiting() || finish.busy) return;
+  if (chosen + 1 < choices.length) {
+    menu.goFullscreen();
+    choose(chosen + 1);
+  } else {
+    begin(false);
+    menu.openLevels(chosen);
+  }
+}
+
 function skipTraining(): void {
   markTrained();
   startRun();
@@ -167,7 +185,7 @@ function advance(target: number): void {
       previous = state;
       finishedAt = performance.now();
       if (coach) markTrained();
-      else finish.show(state, runNumber(), level.id, choiceOf(level)?.name ?? "Test level");
+      else finish.show(state, runNumber(), level.id, choiceOf(level)?.name ?? "Test level", nextName());
     }
   }
 }
@@ -211,7 +229,7 @@ const hud = new Hud({
   onSkip: skipTraining,
 });
 const menu = new Menu({ play, choose, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound }, choices);
-const finish = new FinishScreen(restart, openStart);
+const finish = new FinishScreen(restart, goOn, openStart);
 showSound();
 listenToKeyboard(onMove);
 listenToSwipes(canvas, onMove);

@@ -686,6 +686,81 @@ describe("choosing a level", () => {
     await choose("Stairwell");
     expect(text("run")).toBe("Run 1");
   });
+  describe("going on after a finish", () => {
+    /** Plays a level to its end, and leaves the initials out. */
+    const finish = async (name: string) => {
+      click($("menu-main"));
+      await choose(name);
+      await finishAndSkip();
+    };
+    /** However long a run without any moves takes in this level. */
+    const reachEnd = async () => {
+      for (let i = 0; i < 150 && $("finish").hidden; i++) await wait(1000);
+      expect($("finish").hidden).toBe(false);
+      await wait(500);
+    };
+    const finishAndSkip = async () => {
+      await reachEnd();
+      press("Escape");
+      await wait(500);
+      expect(phase()).toBe("list");
+    };
+    const label = () => $("finish-next").firstChild!.textContent;
+
+    it.each(["button", "key"])("one press of the %s starts the next level, once", async (how) => {
+      await finish("Apartment");
+      expect(label()).toBe("Next: Rooftops");
+      scenes.length = 0;
+      if (how === "button") click($("finish-next")); else press("n");
+      expect([$("finish").hidden, menu(), text("run"), scenes]).toEqual([true, null, "Run 1", ["Rooftops"]]);
+      await finishAndSkip();
+      expect([text("finish-runs"), label()]).toEqual(["Rooftops · 1 run this session", "Next: Stairwell"]);
+    });
+    it("Run again stays in the level, and the next visit offers the level that was reached", async () => {
+      await finish("Apartment");
+      click($("finish-again"));
+      expect([$("finish").hidden, text("run")]).toEqual([true, "Run 2"]);
+      await finishAndSkip();
+      click($("finish-next"));
+      await visit("/");
+      click($("menu-main"));
+      expect(focused()).toMatch(/^Rooftops/);
+    });
+    it("after the last level it opens the choice of levels", async () => {
+      await finish("Next door");
+      expect(label()).toBe("Choose a level");
+      click($("finish-next"));
+      expect([menu(), $("finish").hidden]).toEqual(["levels", true]);
+      await choose("Corner shop");
+      expect([menu(), text("run")]).toEqual([null, "Run 1"]);
+    });
+    it("does nothing while a score can still be lost, or right after it was skipped", async () => {
+      click($("menu-main"));
+      await choose("Apartment");
+      await reachEnd();
+      press("n");
+      click($("finish-next"));
+      expect([phase(), slots(), $("finish").hidden]).toEqual(["entering", "N", false]);
+      press("Escape", "n");
+      click($("finish-next"));
+      expect([phase(), $("finish").hidden]).toEqual(["list", false]);
+    });
+    it("N does nothing during a run", async () => {
+      click($("menu-main"));
+      await choose("Apartment");
+      await wait(2000);
+      press("n");
+      expect([text("run"), Number(text("timer")) > 1]).toEqual(["Run 1", true]);
+    });
+    it("is not offered when the address asks for one level", async () => {
+      await visit("?level=rooftops-1");
+      click($("menu-main"));
+      await finishAndSkip();
+      expect($("finish-next").hidden).toBe(true);
+      press("n");
+      expect($("finish").hidden).toBe(false);
+    });
+  });
   it("somebody new who opens the address of one level still gets the training first", async () => {
     localStorage.clear();
     await visit("?level=rooftops-1");
@@ -857,7 +932,7 @@ describe("on a phone", () => {
   it("speaks of swipes and taps, not of keys", () => {
     expect($("menu-moves").textContent).toContain("Swipe up");
     expect($("menu-moves").textContent).not.toContain(" or ");
-    expect(text("finish-hint")).toBe("Tap to run again");
+    expect([...$("finish").querySelectorAll("kbd")].map((key) => key.hidden)).toEqual([true, true]);
   });
 });
 

@@ -498,7 +498,6 @@
           font-size: 1.5rem;
         }
         #finish-runs,
-        #finish-hint,
         #scores {
           display: none;
         }
@@ -561,11 +560,28 @@
         background: #11131c;
         font-size: 1.5rem;
       }
-      #finish-menu {
+      #finish-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
         margin-top: 0.75rem;
-        border: 2px solid #5b6178;
+        button {
+          border: 2px solid #5b6178;
+          white-space: nowrap;
+        }
+        #finish-next {
+          grid-column: 1 / -1;
+          border-color: #d8344f;
+          background: #d8344f;
+          font-size: 1.25rem;
+        }
+        kbd {
+          margin-left: 0.25rem;
+          border-color: currentColor;
+          font-size: 0.8em;
+        }
       }
-      #finish:not([data-phase="list"]) #finish-menu {
+      #finish:not([data-phase="list"]) #finish-actions {
         display: none;
       }
       @media (orientation: portrait) and (pointer: coarse) {
@@ -620,8 +636,11 @@
         <div id="finish-score"></div>
         <div><span id="finish-time"></span> · <span id="finish-catches"></span></div>
         <div id="finish-runs"></div>
-        <div id="finish-hint">Tap or press R to run again</div>
-        <button id="finish-menu" type="button">Main menu</button>
+        <div id="finish-actions">
+          <button id="finish-next" type="button"><span></span> <kbd>N</kbd></button>
+          <button id="finish-again" type="button">Run again <kbd>R</kbd></button>
+          <button id="finish-menu" type="button">Main menu</button>
+        </div>
       </div>
       <div id="finish-board">
         <div id="finish-message" role="status"></div>
