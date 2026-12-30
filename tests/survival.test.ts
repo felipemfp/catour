@@ -15,4 +15,4 @@ it("beginners, average and very good players last clearly different times", () =
   expect(average).toBeLessThan(120);
   expect(good).toBeGreaterThan(120);
   expect(good).toBeLessThan(300);
-}, 20_000);
+});

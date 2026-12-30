@@ -48,7 +48,7 @@ describe("the street", () => {
     expect(secondsAt(end.tick)).toBeCloseTo(LONGEST_S, 0);
     expect(street(3).solids.at(-1)!.x).toBeGreaterThan(end.x);
   });
-  // Each piece is a test of its own, and has more time than it needs, for a computer that is busy.
+  // Each piece is a test of its own.
   it.each(PIECES.flatMap((pieces, i) => pieces.map((piece, j) => [i, j, piece] as const)))("one wrong key never ends a run with the full head start: difficulty %i, piece %i", (_, __, piece) => {
     const level = lay([piece, piece]);
     const length = level.solids.at(-1)!.x;
@@ -56,7 +56,7 @@ describe("the street", () => {
       const { end } = flee(level, { sprints: false, blunder: { x, move } }, (s) => s.x > x + 25);
       expect(end.phase, `${move} at ${x} m`).not.toBe("finished");
     }
-  }, 30_000);
+  });
   it.each([0, 5, 10, 15, 20])("never traps the cat or puts it inside something, whatever keys are pressed (streets from %i)", (first) => {
     for (let run = first; run < first + 5; run++) {
       const random = randomly(run + 1);
@@ -70,5 +70,5 @@ describe("the street", () => {
       }
       expect(s.x, `run ${run}`).toBeGreaterThan(400);
     }
-  }, 30_000);
+  });
 });

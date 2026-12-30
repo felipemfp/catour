@@ -371,11 +371,16 @@ describe("the barks of the ending", () => {
 
 describe("what a chaser has to know", () => {
   const help = () => $("menu-moves").textContent;
-  it("is said at the start of the first chase of a visit, for some seconds", async () => {
+  it.each(["a street that slows the cat down", "any street"])("is said at the start of the first chase of a visit, for some seconds: %s", async (which) => {
+    if (which !== "any street") {
+      vi.doMock("../src/levels/street", () => ({ street: () => ({ id: "chase-1", length: 18_000, solids: [6, 14].map((x) => ({ x, y: 0, w: 1, h: 0.6 })), dotRoute: [] }) }));
+      await visit();
+    }
     click("menu-chase");
     await wait(500);
     expect([$("lesson").hidden, text("lesson-title")]).toEqual([false, expect.stringMatching(/mistake.*dog.*sprint/i)]);
-    await wait(6000);
+    await wait(4500);
+    if (which !== "any street") expect(drawn.state.phase).not.toBe("finished");
     expect($("lesson").hidden).toBe(true);
     press("r");
     await wait(500);

@@ -19,7 +19,7 @@ import { recall, remember } from "./storage";
 import { paintPastEdges } from "./ui/edges";
 import { FinishScreen } from "./ui/finish";
 import { FpsReadout } from "./ui/fps";
-import { Hud } from "./ui/hud";
+import { Hud, timeMs } from "./ui/hud";
 import { LessonCard } from "./ui/lesson";
 import { CHASE_RULE, Menu } from "./ui/menu";
 
@@ -33,7 +33,8 @@ const CHASE = "chase-1";
 /** How long the ending of a chase plays before the finish screen comes, in seconds. */
 const CAUGHT_S = 1.5;
 /** For the first chase of a visit. */
-const CHASE_TIP: Tip = { from: 0, to: 25, text: CHASE_RULE };
+const CHASE_TIP: Tip = { from: 0, to: Infinity, text: CHASE_RULE };
+const CHASE_TIP_MS = 4500;
 
 paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -264,7 +265,7 @@ function frame(now: number): void {
     lesson.show(coach.waiting(state) ?? training.tips.find((tip) => x >= tip.from && x < tip.to) ?? null);
     if (!running && began - finishedAt > TRAINED_MS) menu.open("trained", chasing);
   }
-  if (state.dog) lesson.show(running && runNumber() === 1 && state.x < CHASE_TIP.to ? CHASE_TIP : null);
+  if (state.dog) lesson.show(running && runNumber() === 1 && timeMs(state) < CHASE_TIP_MS ? CHASE_TIP : null);
   // Counted in frames, so that it waits in the pause menu and while the page is hidden.
   if (isEnding() && (ending += seconds) >= CAUGHT_S) showFinish();
   scene.draw(level, previous, state, Math.max(0, clock.exactTick - target), seconds);
