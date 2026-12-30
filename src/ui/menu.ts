@@ -51,6 +51,8 @@ const WORDS: Record<MenuMode, { title: string; text: string; main: string }> = {
   trained: { title: "Well done!", text: "In a run, every dot you catch is worth 200 points.", main: "Play" },
 };
 
+const CHASE_TEXT = "Now the dog is after you. How long can you get away?";
+
 /** Stops the second tap of a double tap on Play from choosing whatever has appeared below the finger. */
 const GUARD_MS = 300;
 /** As in index.html. The way back is the last of six. */
@@ -59,6 +61,7 @@ const COLUMNS = 3;
 interface Actions {
   /** Starts a run, or opens the choice of levels first. */
   play(): void;
+  chase(): void;
   choose(level: number): void;
   resume(): void;
   restart(): void;
@@ -83,8 +86,10 @@ export class Menu {
   private openedAt = 0;
   /** The level that is offered first. */
   private last = 0;
+  /** The button that has the focus first, unless a level is to be chosen. */
+  private first = "menu-main";
 
-  constructor(actions: Actions, levels: readonly { name: string; about: string }[]) {
+  constructor(actions: Actions, levels: readonly { name: string; about: string }[], private offersChase: boolean) {
     const leave = (action: () => void) => () => {
       this.leave();
       action();
@@ -99,6 +104,7 @@ export class Menu {
     });
     this.addLevelButton(actions.quit).textContent = "Back";
     find("menu-main").addEventListener("click", main);
+    find("menu-chase").addEventListener("click", actions.chase);
     find("menu-restart").addEventListener("click", leave(actions.restart));
     find("menu-train").addEventListener("click", leave(actions.train));
     find("menu-quit").addEventListener("click", actions.quit);
@@ -148,11 +154,14 @@ export class Menu {
     return this.expected && this.mode === "pause";
   }
 
-  open(mode: MenuMode): void {
+  /** `toChase` after a training that somebody did in order to play the chase. */
+  open(mode: MenuMode, toChase = false): void {
     this.mode = this.root.dataset.mode = mode;
+    find("menu-chase").hidden = !this.offersChase || mode === "pause";
+    this.first = toChase && this.offersChase ? "menu-chase" : "menu-main";
     const { title, text, main } = WORDS[mode];
     find("menu-title").textContent = title;
-    find("menu-text").textContent = text;
+    find("menu-text").textContent = toChase ? CHASE_TEXT : text;
     find("menu-main").textContent = main;
     if (!this.expected) this.root.showModal();
     this.expected = true;
@@ -168,7 +177,7 @@ export class Menu {
 
   /** Browsers take the focus away from a button when turning the phone hides it. */
   focus(): void {
-    if (this.expected) (this.mode === "levels" ? this.levelButtons[this.last]! : find("menu-main")).focus();
+    if (this.expected) (this.mode === "levels" ? this.levelButtons[this.last]! : find(this.first)).focus();
   }
 
   close(): void {
