@@ -726,9 +726,9 @@ A player asked for it: an endless run with a dog behind the cat, scored on survi
 - [x] Chase has its own button beside Play, by touch, mouse and arrow keys; the start menu fits without scrolling from 568x300 up
 - [x] The time and the dog's distance are on the screen; the time shown is the one that is saved
 - [x] Its own top 5, in seconds; the levels and their texts are unchanged
-- [ ] The street and the dog are drawn, with an ending in which the cat gets away
-- [ ] The dog can be heard
+- [x] The street and the dog are drawn, with an ending in which the cat gets away
+- [x] The dog can be heard
 - [ ] Merged and live
 - [ ] Felipe has played it on a phone and on a PC
 
-**Files:** `src/game/chase.ts`, `src/game/pace.ts`, `src/levels/street.ts`, `src/play.ts`, `src/ui/`, `index.html`
+**Files:** `src/game/chase.ts`, `src/game/pace.ts`, `src/levels/street.ts`, `src/render/street.ts`, `src/render/ending.ts`, `src/dog/`, `src/play.ts`, `src/ui/`, `index.html`

@@ -41,6 +41,12 @@ describe("the dog", () => {
     expect(states.at(-1)!.dog!.gap).toBeLessThan(HEAD_START);
     expect(states.at(-1)!.phase).not.toBe("finished");
   });
+  it("gets closer all the while that the cat falls off a wall it did not kick", () => {
+    const { states } = flee(having({ x: 15, y: 0, w: 3, h: 1.9 }), { sprints: false }, (s) => s.phase === "wall");
+    const falls = play(having({ x: 15, y: 0, w: 3, h: 1.9 }), {}, 200, states.at(-1)!).filter((s) => s.phase === "twist");
+    expect(falls.length).toBeGreaterThan(10);
+    expect(falls[0]!.dog!.gap - falls.at(-1)!.dog!.gap).toBeGreaterThan(0.2);
+  });
   it("falls back when the cat sprints, but never further than at the start", () => {
     const [before, after] = [near(3), play(empty, { 0: "pounce" }, 120, near(3)).at(-1)!];
     expect(after.dog!.gap).toBeGreaterThan(before.dog!.gap + 0.3);

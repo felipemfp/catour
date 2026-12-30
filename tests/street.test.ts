@@ -6,6 +6,8 @@ import type { Move, SimState } from "../src/game/types";
 import { lay, PIECES, shuffle, street } from "../src/levels/street";
 import { flee, randomly } from "./runner";
 
+const MOVES: Move[] = ["leap", "slip", "pounce", "claw"];
+
 describe("the street", () => {
   const long = (s: SimState) => secondsAt(s.tick) > 240;
   it("is the same for the same seed, and another one for each other", () => {
@@ -46,19 +48,27 @@ describe("the street", () => {
     expect(secondsAt(end.tick)).toBeCloseTo(LONGEST_S, 0);
     expect(street(3).solids.at(-1)!.x).toBeGreaterThan(end.x);
   });
-  it("never traps the cat or puts it inside something, whatever keys are pressed", () => {
-    const moves: Move[] = ["leap", "slip", "pounce", "claw"];
-    for (let run = 0; run < 25; run++) {
+  // Each piece is a test of its own, and has more time than it needs, for a computer that is busy.
+  it.each(PIECES.flatMap((pieces, i) => pieces.map((piece, j) => [i, j, piece] as const)))("one wrong key never ends a run with the full head start: difficulty %i, piece %i", (_, __, piece) => {
+    const level = lay([piece, piece]);
+    const length = level.solids.at(-1)!.x;
+    for (let x = 1; x < length; x += 0.5) for (const move of MOVES) {
+      const { end } = flee(level, { sprints: false, blunder: { x, move } }, (s) => s.x > x + 25);
+      expect(end.phase, `${move} at ${x} m`).not.toBe("finished");
+    }
+  }, 30_000);
+  it.each([0, 5, 10, 15, 20])("never traps the cat or puts it inside something, whatever keys are pressed (streets from %i)", (first) => {
+    for (let run = first; run < first + 5; run++) {
       const random = randomly(run + 1);
       const level = street(run);
       let s = startChase();
       while (s.phase !== "finished") {
         // The dog waits, so that the cat gets far.
-        s = chase({ ...s, dog: { gap: HEAD_START } }, random() < 0.05 ? [moves[Math.floor(random() * 4)]!] : [], level);
+        s = chase({ ...s, dog: { gap: HEAD_START } }, random() < 0.05 ? [MOVES[Math.floor(random() * 4)]!] : [], level);
         if (s.tick > 200 * 120) break;
         if (s.tick % 5 === 0) expect(overlapsSolid(s.x, s.y, height(s.phase), level.solids.filter((o) => Math.abs(o.x - s.x) < 20)), `at ${s.x}`).toBe(false);
       }
       expect(s.x, `run ${run}`).toBeGreaterThan(400);
     }
-  });
+  }, 30_000);
 });

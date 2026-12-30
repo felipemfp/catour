@@ -16,19 +16,22 @@ export interface Habits {
   misses?: number;
   sprints?: boolean;
   random?: () => number;
+  /** One wrong key, as soon as the cat is this far. */
+  blunder?: { x: number; move: Move };
 }
 
 const up = (height: number) => (8.5 - Math.sqrt(8.5 ** 2 - 56 * height)) / 28;
 const down = (height: number) => (8.5 + Math.sqrt(8.5 ** 2 - 56 * height)) / 28;
 
 /** Plays the chase as a person would, looking ahead, until the dog has the cat or `until` returns true. */
-export function flee(level: Level, { error = 0, misses = 0, sprints = true, random = () => 0.5 }: Habits = {}, until: (s: SimState) => boolean = () => false) {
+export function flee(level: Level, { error = 0, misses = 0, sprints = true, random = () => 0.5, blunder }: Habits = {}, until: (s: SimState) => boolean = () => false) {
   let s = startChase();
   const states = [s];
   const gauss = () => (error ? Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random()) : 0);
   let slip = gauss();
   let asleep = random() < misses;
   let seen = -1;
+  let blundered = false;
   let next = 0; // the street has over a thousand things, and the cat has passed most of them
   while (s.phase !== "finished" && !until(s)) {
     const front = s.x + CAT_WIDTH;
@@ -53,6 +56,7 @@ export function flee(level: Level, { error = 0, misses = 0, sprints = true, rand
       }
       if (!move && sprints && s.pounceRest === 0 && gap > 8 && s.vx > 5.5) move = "pounce";
     }
+    if (blunder && !blundered && s.x >= blunder.x) [move, blundered] = [blunder.move, true];
     s = chase(s, move ? [move] : [], level);
     states.push(s);
   }

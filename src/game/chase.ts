@@ -10,7 +10,7 @@ export const HEAD_START = 8;
 export const LONGEST_S = 590;
 
 /** How fast the dog closes in, in metres per second, while the cat does something that no thing on the way asks for. */
-const CLOSES: Partial<Record<Phase, number>> = { stumble: 4.4, twist: 4.4, scramble: 3, brake: 2.5, slip: 2.5, cling: 2.5, squeeze: 1 };
+const CLOSES: Partial<Record<Phase, number>> = { stumble: 4.4, twist: 4.4, scramble: 3, brake: 2.5, slip: 2.5, squeeze: 1 };
 /** Running pace, as in sim.ts. What the cat does faster than that wins distance. */
 const RUN_SPEED = 6;
 /** The dog sees a sprint coming, so only this share of it counts. */
