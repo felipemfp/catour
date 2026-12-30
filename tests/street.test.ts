@@ -22,9 +22,9 @@ describe("the street", () => {
       }
     }
   });
-  it("lets a precise player through any piece after any other, without a stumble", () => {
-    const all = PIECES.flat();
-    for (const first of all) for (const second of all) for (const sprints of [false, true]) {
+  // Together these take a few seconds, so each difficulty and way of running is a test of its own.
+  it.each(PIECES.flatMap((_, i) => [[i, false], [i, true]] as const))("lets a precise player through any piece after one of difficulty %i, sprinting: %s", (difficulty, sprints) => {
+    for (const first of PIECES[difficulty]!) for (const second of PIECES.flat()) {
       const level = lay([first, second]);
       const { end, stumbles } = flee(level, { sprints }, (s) => s.x > 9 + first.length + second.length);
       const names = [first, second].map((o) => o.solids.map((t) => t.look).join("+")).join(" then ");
