@@ -69,15 +69,14 @@ describe("which sounds a chase makes", () => {
     expect(heard(closing)).toEqual(["bark", "bark", "bark"]);
     expect(heard([...closing].reverse())).toEqual([]);
   });
-  it("being caught is barks, not the tune of a finish", () => {
-    expect(heard([at(0.1), at(0, { phase: "finished" })])).toEqual(["caught"]);
+  it("being caught is the cat's leap onto the wall, not the tune of a finish", () => {
+    expect(heard([at(0.1), at(0, { phase: "finished" })])).toEqual(["leap"]);
   });
   it("a whole chase of a cat that does nothing: barks, bumps, and one end", () => {
     const { states } = flee(street(1), { misses: 1, sprints: false });
     const sounds = heard(states);
     expect(sounds.filter((s) => s === "bark").length).toBeGreaterThanOrEqual(3);
-    expect(sounds.filter((s) => s === "caught")).toHaveLength(1);
-    expect(sounds.at(-1)).toBe("caught");
+    expect(sounds.at(-1)).toBe("leap");
     expect(sounds).not.toContain("finish");
   });
 });

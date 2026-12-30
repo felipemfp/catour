@@ -111,6 +111,12 @@ const BARKS = [0, 0.32];
 const ROUND = 1.1;
 const BARK_SECONDS = 0.24;
 
+/** How many barks have begun after so many seconds. */
+export function barksBy(seconds: number): number {
+  if (seconds < 0) return 0;
+  return Math.floor(seconds / ROUND) * BARKS.length + BARKS.filter((start) => seconds % ROUND >= start).length;
+}
+
 /** How far into a bark the dog is, from 0 to 1, or null between two of them. */
 export function barkAt(seconds: number): number | null {
   const t = seconds % ROUND;

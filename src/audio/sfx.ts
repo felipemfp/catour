@@ -6,7 +6,7 @@ import { Music, TUNES } from "./music";
 import { playVoices, synthesize } from "./synth";
 
 /** A stumble is running into something; a fall is a missed jump. */
-export type Sound = "leap" | "land" | "stumble" | "fall" | "catch" | "finish" | "bark" | "caught";
+export type Sound = "leap" | "land" | "stumble" | "fall" | "catch" | "finish" | "bark";
 
 /** Recordings of real cats. Where they come from is in cat/README.md. */
 const CRIES: Partial<Record<Sound, string>> = { stumble: bump, fall };
@@ -25,7 +25,7 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
   if (before.phase === "air" && (after.phase === "run" || after.phase === "ride")) sounds.push("land");
   if (entered && after.phase === "stumble") sounds.push(before.phase === "twist" ? "fall" : "stumble");
   if (after.dot.catches > before.dot.catches) sounds.push("catch");
-  if (entered && after.phase === "finished") sounds.push(after.dog ? "caught" : "finish");
+  if (entered && after.phase === "finished") sounds.push(after.dog ? "leap" : "finish"); // from the dog, onto the wall
   else if (BARKS.some((at) => before.dog && after.dog && before.dog.gap >= at && after.dog.gap < at)) sounds.push("bark");
   return sounds;
 }

@@ -1,5 +1,5 @@
 import type { Point, Solid } from "../game/types";
-import { barkAt, barking, mix, NOSE, running, SKID, type DogPose } from "../dog/poses";
+import { barkAt, barking, barksBy, mix, NOSE, running, SKID, type DogPose } from "../dog/poses";
 import type { View } from "./scenery";
 import { WALL_TOP } from "./street";
 
@@ -45,6 +45,8 @@ const slowing = (t: number) => 1 - (1 - Math.min(1, t)) ** 2;
  */
 export class Ending {
   private seconds = 0;
+  /** Whether the dog began to bark during the time that was added last. */
+  barks = false;
   private readonly way: number;
   private readonly stops: number;
   private readonly gravity: number;
@@ -61,7 +63,9 @@ export class Ending {
   }
 
   advance(seconds: number): void {
+    const before = barksBy(this.seconds - this.stops);
     this.seconds += seconds;
+    this.barks = barksBy(this.seconds - this.stops) > before;
   }
 
   /** Just ahead of the dog's nose, so that the tail hangs down in front of it. */

@@ -249,6 +249,29 @@ describe.each(PLACES)("caught %s", (_, before) => {
     expect(jaws.filter((jaw, i) => jaw > 0.5 && jaws[i - 1]! <= 0.5).length).toBeGreaterThanOrEqual(3);
     expect(Math.max(...tails) - Math.min(...tails)).toBeGreaterThan(0.03);
   });
+  it.each(PACES)("says so in the very picture in which the mouth begins to open, for the sound: %s", (_, frames) => {
+    const { scene, draw } = watch();
+    draw(before);
+    expect(scene.barks).toBe(false);
+    let [time, begun] = [0, 0];
+    const opened: number[] = [];
+    let last = 0;
+    for (let i = 0; time < 4; i++) {
+      const seconds = frames[i % frames.length]!;
+      const { jaw } = draw(caught(before), seconds).dog!.pose;
+      time += seconds;
+      if (scene.barks) begun = time;
+      if (scene.barks) opened.push(time);
+      if (jaw > 0.3 && last <= 0.3) expect(time - begun, `mouth open after ${time} s`).toBeLessThanOrEqual(0.15);
+      last = jaw;
+    }
+    // Two barks in every 1.1 seconds, the first before the finish screen covers them.
+    expect(opened[0]).toBeLessThan(1.3);
+    expect(opened.length).toBeGreaterThanOrEqual(5);
+    expect(opened.length).toBeLessThanOrEqual(8);
+    draw(caught(before), 0);
+    expect(scene.barks).toBe(false);
+  });
   it("a restart ends it, with the dog far behind again", () => {
     const { scene, draw } = watch();
     draw(before);

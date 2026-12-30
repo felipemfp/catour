@@ -262,6 +262,12 @@
         #lesson.waits #lesson-title {
           font-size: 1.25rem !important;
         }
+        /* There the time and the dog's distance are beside the buttons. */
+        body[data-playing="chase"] #lesson {
+          top: calc(4.25rem + env(safe-area-inset-top));
+          left: 0;
+          right: 0;
+        }
       }
       #lesson.waits {
         background: #11131c;

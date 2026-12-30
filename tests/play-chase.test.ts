@@ -7,10 +7,13 @@ import type { Entry } from "../src/shared/leaderboard";
 
 /** What was drawn last. */
 let drawn: { level: Level; state: SimState; seconds: number };
+/** Whether the dog on the picture begins to bark. */
+let barks = false;
 vi.mock("../src/render/scene", () => ({
   Scene: class {
     draw(level: Level, _: SimState, state: SimState, __: number, seconds: number) { drawn = { level, state, seconds }; }
     reset() {}
+    get barks() { return barks; }
   },
 }));
 
@@ -60,7 +63,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["performance", "requestAnimationFrame", "setTimeout", "Date"] });
   localStorage.clear();
   localStorage.setItem("catour.trained", "1");
-  [asked, sent, scores] = [[], [], TOO_GOOD];
+  [asked, sent, scores, barks] = [[], [], TOO_GOOD, false];
   vi.stubGlobal("fetch", async (address: string, init: RequestInit) => {
     asked.push(`${init.method ?? "GET"} ${address}`);
     if (init.method !== "POST") return Response.json({ scores });
@@ -336,6 +339,66 @@ describe("after the catch", () => {
     press("r");
     await wait(2500);
     expect([playing(), text("run"), $("finish").hidden]).toEqual(["chase", "Run 2", true]);
+  });
+});
+
+describe("the barks of the ending", () => {
+  it("are heard when they are seen, but not in the pause menu or behind the finish screen", async () => {
+    click("menu-chase");
+    await getCaught();
+    const { Sounds } = await import("../src/audio/sfx");
+    const heard = vi.spyOn(Sounds.prototype, "play");
+    await wait(500);
+    expect(heard).not.toHaveBeenCalled();
+    barks = true;
+    await wait(17);
+    barks = false;
+    await wait(100);
+    expect(heard.mock.calls).toEqual([["bark"]]);
+    barks = true;
+    press("p");
+    await wait(500);
+    expect(heard).toHaveBeenCalledTimes(1);
+    barks = false;
+    press("p");
+    await wait(1000);
+    expect($("finish").hidden).toBe(false);
+    barks = true;
+    await wait(500);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what a chaser has to know", () => {
+  const help = () => $("menu-moves").textContent;
+  it("is said at the start of the first chase of a visit, for some seconds", async () => {
+    click("menu-chase");
+    await wait(500);
+    expect([$("lesson").hidden, text("lesson-title")]).toEqual([false, expect.stringMatching(/mistake.*dog.*sprint/i)]);
+    await wait(6000);
+    expect($("lesson").hidden).toBe(true);
+    press("r");
+    await wait(500);
+    expect($("lesson").hidden).toBe(true);
+  });
+  it("is said in its pause menu, without the purple things that no street has", async () => {
+    click("menu-chase");
+    await wait(300);
+    press("p");
+    expect([menu(), text("menu-text")]).toEqual(["pause", expect.stringMatching(/mistake.*dog.*sprint/i)]);
+    expect(help()).toContain("brake");
+    expect(help()).not.toContain("purple");
+    click("menu-quit");
+    expect(help()).toContain("purple");
+  });
+  it("is not said in a level or its pause menu", async () => {
+    await visit("?level=rooftops-1");
+    click("menu-main");
+    await wait(300);
+    expect($("lesson").hidden).toBe(true);
+    press("p");
+    expect([menu(), text("menu-text")]).toEqual(["pause", ""]);
+    expect(help()).toContain("purple");
   });
 });
 

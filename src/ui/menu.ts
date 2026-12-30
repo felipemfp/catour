@@ -51,6 +51,8 @@ const WORDS: Record<MenuMode, { title: string; text: string; main: string }> = {
   trained: { title: "Well done!", text: "In a run, every dot you catch is worth 200 points.", main: "Play" },
 };
 
+/** What to know in a chase, also at its start. */
+export const CHASE_RULE = "Every mistake lets the dog catch up. Sprint to get away.";
 const CHASE_TEXT = "Now the dog is after you. How long can you get away?";
 
 /** Stops the second tap of a double tap on Play from choosing whatever has appeared below the finger. */
@@ -127,6 +129,7 @@ export class Menu {
       const line = document.createElement("li");
       const what = document.createElement("span");
       const why = document.createElement("small");
+      why.id = `menu-${move}`;
       why.textContent = does;
       what.append(`${name} `, why);
       line.append(control(move as Move, usesTouch()), what);
@@ -154,14 +157,16 @@ export class Menu {
     return this.expected && this.mode === "pause";
   }
 
-  /** `toChase` after a training that somebody did in order to play the chase. */
-  open(mode: MenuMode, toChase = false): void {
+  /** `chase` while one is paused, and after a training that somebody did in order to play it. */
+  open(mode: MenuMode, chase = false): void {
     this.mode = this.root.dataset.mode = mode;
     find("menu-chase").hidden = !this.offersChase || mode === "pause";
-    this.first = toChase && this.offersChase ? "menu-chase" : "menu-main";
+    this.first = chase && mode !== "pause" && this.offersChase ? "menu-chase" : "menu-main";
     const { title, text, main } = WORDS[mode];
     find("menu-title").textContent = title;
-    find("menu-text").textContent = toChase ? CHASE_TEXT : text;
+    find("menu-text").textContent = !chase ? text : mode === "pause" ? CHASE_RULE : CHASE_TEXT;
+    // No street has anything purple.
+    find("menu-claw").textContent = chase && mode === "pause" ? "brake" : MOVES.claw.does;
     find("menu-main").textContent = main;
     if (!this.expected) this.root.showModal();
     this.expected = true;

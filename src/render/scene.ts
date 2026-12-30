@@ -42,6 +42,11 @@ export class Scene {
     this.ending = null;
   }
 
+  /** Whether the dog begins to bark in the picture that was drawn last. Its sound belongs to that moment. */
+  get barks(): boolean {
+    return this.ending?.barks ?? false;
+  }
+
   /** `between` runs from 0 (previous step) to 1 (current step). */
   draw(level: Level, previous: SimState, state: SimState, between: number, seconds: number): void {
     const { ctx, scenery } = this;

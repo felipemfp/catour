@@ -1,7 +1,7 @@
 import { type Kind, Sounds, soundsFor } from "./audio/sfx";
 import { chase, startChase } from "./game/chase";
 import { RunClock } from "./game/clock";
-import { Coach } from "./game/coach";
+import { Coach, type Tip } from "./game/coach";
 import { ticksAt } from "./game/pace";
 import { initialState, step } from "./game/sim";
 import type { Level, Move } from "./game/types";
@@ -21,7 +21,7 @@ import { FinishScreen } from "./ui/finish";
 import { FpsReadout } from "./ui/fps";
 import { Hud } from "./ui/hud";
 import { LessonCard } from "./ui/lesson";
-import { Menu } from "./ui/menu";
+import { CHASE_RULE, Menu } from "./ui/menu";
 
 const TRAINED = "catour.trained";
 /** The id of the level that was played last. */
@@ -32,6 +32,8 @@ const TRAINED_MS = 1500;
 const CHASE = "chase-1";
 /** How long the ending of a chase plays before the finish screen comes, in seconds. */
 const CAUGHT_S = 1.5;
+/** For the first chase of a visit. */
+const CHASE_TIP: Tip = { from: 0, to: 25, text: CHASE_RULE };
 
 paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -182,7 +184,7 @@ function pause(): void {
   // The ending of a chase can be paused as well.
   if (menu.isOpen || finish.isOpen || (state.phase === "finished" && !state.dog)) return;
   sounds.hush();
-  menu.open("pause");
+  menu.open("pause", state.dog !== undefined);
 }
 
 function toggleMute(): void {
@@ -262,9 +264,11 @@ function frame(now: number): void {
     lesson.show(coach.waiting(state) ?? training.tips.find((tip) => x >= tip.from && x < tip.to) ?? null);
     if (!running && began - finishedAt > TRAINED_MS) menu.open("trained", chasing);
   }
+  if (state.dog) lesson.show(running && runNumber() === 1 && state.x < CHASE_TIP.to ? CHASE_TIP : null);
   // Counted in frames, so that it waits in the pause menu and while the page is hidden.
   if (isEnding() && (ending += seconds) >= CAUGHT_S) showFinish();
   scene.draw(level, previous, state, Math.max(0, clock.exactTick - target), seconds);
+  if (scene.barks && isEnding()) sounds.play("bark");
   hud.update(state);
   if (!running) return sharpness.pause();
   sharpness.frame(now);
