@@ -10,6 +10,7 @@ import { graybox } from "./levels/graybox";
 import { training } from "./levels/training";
 import { indoors } from "./render/apartment";
 import { Scene } from "./render/scene";
+import { Sharpness } from "./render/sharpness";
 import { recall, remember } from "./storage";
 import { paintPastEdges } from "./ui/edges";
 import { FinishScreen } from "./ui/finish";
@@ -34,8 +35,10 @@ const only: Level | null = asked === graybox.id ? graybox : choices.find((c) => 
 let chosen = Math.max(0, choices.findIndex((c) => c.level.id === recall(LAST_LEVEL)));
 const main = (): Level => only ?? choices[chosen]!.level;
 const choiceOf = (of: Level) => choices.find((c) => c.level === of);
+/** One for the whole visit: the next level is drawn by the same machine. */
+const sharpness = new Sharpness();
 const newScene = (of: Level) =>
-  new Scene(canvas, choiceOf(of)?.scenery ?? indoors([{ name: "living room", from: 0 }]), query.has("box"));
+  new Scene(canvas, choiceOf(of)?.scenery ?? indoors([{ name: "living room", from: 0 }]), query.has("box"), sharpness);
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
@@ -197,6 +200,7 @@ function frame(now: number): void {
   if (waiting()) {
     clock.pause();
     fps?.pause();
+    sharpness.pause();
     pending = [];
     if (menu.isOpen && !document.hidden) sounds.keepMusicUp("calm");
     else sounds.stopMusic();
@@ -217,7 +221,9 @@ function frame(now: number): void {
   }
   scene.draw(level, previous, state, Math.max(0, clock.exactTick - target), seconds);
   hud.update(state);
-  if (running) fps?.frame(now, performance.now() - began, state.phase === "finished");
+  if (!running) return sharpness.pause();
+  sharpness.frame(now);
+  fps?.frame(now, performance.now() - began, state.phase === "finished");
 }
 const resting = { ...initialState(), phase: "finished" as const };
 
@@ -245,6 +251,7 @@ window.addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => {
   clock.pause();
   fps?.pause();
+  sharpness.pause();
   if (!document.hidden) return;
   pause();
   sounds.stopMusic();

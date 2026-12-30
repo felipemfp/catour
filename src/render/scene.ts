@@ -7,14 +7,13 @@ import { vacuumsNow } from "../game/sim";
 import { drawVacuum } from "./apartment";
 import { LaserDot } from "./dot";
 import type { Scenery } from "./scenery";
+import { Sharpness } from "./sharpness";
 import type { Level, SimState } from "../game/types";
 
 const VIEW_HEIGHT = 6; // metres visible from top to bottom
 const FLOOR_DEPTH = 1; // metres of floor below the cat
 const CAT_AT = 0.25; // how far across the screen the cat stays
 export const HEADROOM = 2.4; // the camera rises once the cat is higher than this, if the scenery does not say otherwise
-/** Canvas pixels per CSS pixel. Phones have up to 3, but that is over twice the work of 2 and hard to tell apart. */
-const SHARPEST = 2;
 
 export class Scene {
   private ctx: CanvasRenderingContext2D;
@@ -23,7 +22,7 @@ export class Scene {
   private tail = new Tail();
   private dot = new LaserDot();
 
-  constructor(private canvas: HTMLCanvasElement, private scenery: Scenery, private showBox = false) {
+  constructor(private canvas: HTMLCanvasElement, private scenery: Scenery, private showBox = false, private sharpness = new Sharpness()) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
   }
 
@@ -79,7 +78,7 @@ export class Scene {
   }
 
   private fit() {
-    const dpr = Math.min(SHARPEST, window.devicePixelRatio || 1);
+    const dpr = Math.min(this.sharpness.most, window.devicePixelRatio || 1);
     const width = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
     const pixels = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== width || this.canvas.height !== pixels) {

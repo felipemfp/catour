@@ -577,6 +577,7 @@ Every task ends with a working game, passing checks and its own pull request.
 - [ ] The page can be played within 3 seconds of opening on a phone over 4G
 - [x] The scripted times are unchanged
 - [x] The sky is painted once instead of in every frame: without a graphics card, a frame at 2880×1800 takes half as long in the apartment and on the rooftops (2026-12-30)
+- [x] A machine that cannot draw so many pixels in time gets a less sharp picture within seconds; others stay at full sharpness (2026-12-30)
 - [ ] A player's MacBook Air that was slow in Chrome runs smoothly (`?fps`)
 
 **Verification:**
