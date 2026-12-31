@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { drawDog } from "../src/dog/draw";
 import { Follower, passing } from "../src/dog/path";
 import { NOSE, running, solveDog, type DogPose } from "../src/dog/poses";
-import type { Solid } from "../src/game/types";
+import { chase, startChase } from "../src/game/chase";
+import type { SimState, Solid } from "../src/game/types";
 import { lay, PIECES, street, type StreetLook, type StreetThing } from "../src/levels/street";
 import { Ending } from "../src/render/ending";
 import { flee, randomly } from "./runner";
@@ -61,6 +62,21 @@ describe("the dog on its way along the street", () => {
       last = now;
     }
   });
+  it("turns into a leap and out of it bit by bit", () => {
+    for (let x = 0; x < ALL.length - 90; x += 0.05) {
+      const turn = Math.abs(at(x + 0.1).pose.tilt - at(x).pose.tilt);
+      expect(turn, `within 10 cm at ${x.toFixed(2)}`).toBeLessThan(0.3);
+    }
+  });
+  it("is drawn turned upwards when it climbs", () => {
+    const top = (tilt: number) => {
+      ctx.clearRect(0, 0, COLUMNS, ROWS);
+      drawDog(ctx as unknown as CanvasRenderingContext2D, { ...running(0), tilt }, 2.4 * M, 3 * M, M);
+      const pixels = new Uint32Array(ctx.getImageData(0, 0, COLUMNS, ROWS).data.buffer);
+      return pixels.findIndex((p) => p >>> 24 > 128) / COLUMNS / M;
+    };
+    expect(top(0) - top(0.7)).toBeGreaterThan(0.05);
+  });
   it("gallops on the ground where nothing is in its way", () => {
     expect(passing(3, things)).toEqual({ y: 0, pose: running(3), aloft: false });
   });
@@ -110,6 +126,31 @@ describe("the dog behind a cat that stops", () => {
     const dog = new Follower();
     for (let gap = 6; gap >= 0; gap -= 0.05) expect(dog.follow(20.3, gap, bin, 1 / 60).x).toBeLessThanOrEqual(20.3 + gap * 0.6 + 1e-9);
     expect(dog.follow(20.3, 0, bin, 1 / 60).x).toBeCloseTo(20.3, 9);
+  });
+  it.each(["van", "skip"] as const)("neither hangs nor slides back close behind a cat that kicks off a %s", (look) => {
+    const o = { ...things.find((t) => t.look === look)!, x: 30 };
+    const level = { id: "test", length: 100, dotRoute: [], solids: [o] };
+    for (const gap of [0.3, 0.4, 0.7, 1.2, 1.6]) for (const kick of [60, 70, 80]) {
+      let s: SimState = { ...startChase(), x: 25.5, vx: 6, dog: { gap } };
+      const dog = new Follower();
+      const seen: { x: number; y: number }[] = [];
+      let farthest = 0;
+      for (let i = 0; i < 260 && s.phase !== "finished"; i++) {
+        s = chase(s, i === 20 || i === kick ? ["leap"] : [], level);
+        if (i % 2) continue;
+        const now = dog.follow(s.x - s.dog!.gap, s.dog!.gap, level.solids, 1 / 60);
+        const where = `${gap} m behind, kick at ${kick}, after ${i} steps`;
+        expect(depth(now, level.solids), where).toBeLessThanOrEqual(ALLOWED);
+        expect(now.x, where).toBeLessThanOrEqual(s.x + 1e-9);
+        farthest = Math.max(farthest, now.x);
+        expect(farthest - now.x, `back, ${where}`).toBeLessThan(0.1);
+        seen.push(now);
+        const lately = seen.slice(-10);
+        const moved = lately.slice(1).reduce((sum, p, k) => sum + Math.hypot(p.x - lately[k]!.x, p.y - lately[k]!.y), 0);
+        if (lately.length === 10 && now.y > 0.12 && now.y < o.h) expect(moved, `hangs, ${where}`).toBeGreaterThan(0.2);
+        if (seen.length > 1) expect(Math.abs(now.y - seen.at(-2)!.y), `jumps, ${where}`).toBeLessThan(0.45);
+      }
+    }
   });
   it("in whole runs of a clumsy cat it goes through nothing, hardly ever hangs, and stays where the rules put it for most of the time", () => {
     let [frames, away, hangs, longest] = [0, 0, 0, 0];

@@ -15,6 +15,8 @@ const CLEARS = 0.1;
 const STEEPEST = 0.75;
 /** Its legs are drawn up within so many metres of a leap. */
 const TUCKS = 0.3;
+/** and it turns into the leap within so many. */
+const TURNS = 0.7;
 /** From here to there, seen from its middle, it is flat when something hangs above it, and so far it takes to get down. */
 const [NOSE_ROOM, RUMP_ROOM, DUCKS] = [NOSE + 0.1, 0.72, 0.75];
 
@@ -35,7 +37,7 @@ function over(o: Solid, x: number): { y: number; aloft: number } {
   const highest = from + 0.15 + 0.2 * top;
   const wide = (highest - from + 0.3) / Math.sqrt(1 - top / peak);
   const lands = highest + wide * Math.sqrt(1 - top / peak);
-  const drop = 0.9 + 0.5 * top;
+  const drop = 0.65 + 0.65 * top;
   if (x < lands) return { y: Math.max(0, peak * (1 - ((x - highest) / wide) ** 2)), aloft: Math.min(x - highest + wide, lands - x) };
   if (x < to) return { y: top, aloft: 0 };
   return { y: Math.max(0, top * (1 - ((x - to) / drop) ** 2)), aloft: Math.min(x - to, to + drop - x) };
@@ -60,7 +62,7 @@ export function passing(nose: number, solids: readonly Solid[]): Passing {
     front = Math.max(front, b.y);
     air = Math.max(air, a.aloft, b.aloft);
   }
-  const tilt = Math.min(STEEPEST, Math.max(-STEEPEST, Math.atan2(front - hind, REACH * 2)));
+  const tilt = Math.min(STEEPEST, Math.max(-STEEPEST, Math.atan2(front - hind, REACH * 2))) * smooth(air / TURNS);
   const leaps = air > 0 ? { ...mix(running(nose), LEAP, smooth(air / TUCKS)), tilt } : running(nose);
   return { y: (hind + front) / 2, pose: flat > 0 ? mix(leaps, crawling(nose), flat) : leaps, aloft: air > 0 };
 }
@@ -69,8 +71,16 @@ export function passing(nose: number, solids: readonly Solid[]): Passing {
 const LEAPS_ON = 6;
 /** and what the dog has gained by it is lost again over this share of the way it runs. */
 const GIVES_BACK = 0.3;
-/** It never gets nearer to the cat than by this share of its distance. */
+/** It gets no nearer to the cat than by this share of its distance, */
 const NEARER = 0.6;
+/** or by this one where it only keeps its place because the cat comes back. */
+const STAYS = 0.95;
+/** Slower than this it cannot leap, if there is no room to finish the leap either: it drops back to the ground, */
+const STALLS = 2.5;
+/** within so many seconds. */
+const DROPS_S = 0.15;
+/** When it leaps again it is on its usual way at the latest this far before the thing. */
+const LEAPS_WITHIN = 0.7;
 
 /**
  * Where the dog is drawn. By the rules it is as slow as the cat when the cat brakes or hits a wall, but in the air
@@ -79,17 +89,39 @@ const NEARER = 0.6;
 export class Follower {
   private last: number | null = null;
   private lead = 0;
+  /** How far the cat has come back towards it, while it kept its place. */
+  private held = 0;
+  /** From 0 to 1: how far it has given up the leap that it had begun. */
+  private dropped = 0;
 
   /** `nose` is where the dog is by the rules, `gap` metres behind the cat. */
   follow(nose: number, gap: number, solids: readonly Solid[], seconds: number): Passing & { x: number } {
     // The first time nobody knows yet how fast it is.
     const way = this.last === null ? Infinity : nose - this.last;
     this.last = nose;
-    if (passing(nose + this.lead, solids).aloft) this.lead += Math.max(0, LEAPS_ON * seconds - way);
-    else this.lead = Math.max(0, this.lead - (way > 0 ? way * GIVES_BACK : way));
-    // Close behind the cat there is no room for this.
-    this.lead = Math.min(this.lead, gap * NEARER);
+    const { aloft } = passing(nose + this.lead, solids);
+    let stalls = false;
+    if (way < 0) {
+      this.lead -= way;
+      this.held -= way;
+    } else this.held = Math.max(0, this.held - way * GIVES_BACK);
+    if (aloft && way < LEAPS_ON * seconds) {
+      const wanted = this.lead + LEAPS_ON * seconds - Math.max(0, way);
+      this.lead = Math.max(this.lead, Math.min(wanted, gap * NEARER));
+      stalls = this.lead < wanted && way < STALLS * seconds;
+    } else if (!aloft && way > 0) this.lead = Math.max(0, this.lead - way * GIVES_BACK);
+    this.lead = Math.min(this.lead, gap * NEARER + this.held, gap * STAYS);
     const x = nose + this.lead;
-    return { x, ...passing(x, solids) };
+    this.dropped = clamp(this.dropped + (stalls ? seconds : -seconds) / DROPS_S);
+    return { x, ...this.drop(x, solids) };
+  }
+
+  private drop(x: number, solids: readonly Solid[]): Passing {
+    const leap = passing(x, solids);
+    if (!this.dropped) return leap;
+    const next = Math.min(...solids.filter((o) => o.y === 0 && o.x > x).map((o) => o.x));
+    const part = smooth(this.dropped) * smooth((next - x) / LEAPS_WITHIN);
+    const ground = passing(x, solids.filter((o) => o.x < x || o.y > 0));
+    return { y: leap.y + (ground.y - leap.y) * part, pose: mix(leap.pose, ground.pose, part), aloft: part < 1 ? leap.aloft : ground.aloft };
   }
 }

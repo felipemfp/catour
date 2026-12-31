@@ -57,7 +57,8 @@ export class Ending {
   private readonly ahead: Solid[];
 
   /** `from` is the bottom left corner of the cat as it was last drawn, `nose` where the dog's nose was. */
-  constructor(private from: Point, private nose: number, solids: readonly Solid[]) {
+  constructor(private from: Point, private nose: number, street: readonly Solid[]) {
+    const solids = street.filter((o) => o.x < nose + 12 && o.x + o.w > nose - 6);
     this.way = stopFrom(nose, solids);
     this.before = passing(nose, solids);
     this.ahead = solids.filter((o) => o.x < nose + this.way);
