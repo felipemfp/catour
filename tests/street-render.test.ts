@@ -181,6 +181,22 @@ it("the dog can be told from the black cat and from the dark things in every pos
   });
 });
 
+it("the dog's ear grows out of its head without a gap", () => {
+  const M = 400;
+  for (const pose of [running(0), running(1.2), LEAP, SKID, barking(0), barking(0.06), barking(0.12)]) {
+    const canvas = createCanvas(3 * M, 2 * M);
+    const ctx = canvas.getContext("2d");
+    drawDog(ctx as unknown as CanvasRenderingContext2D, pose, 2 * M, 1.5 * M, M);
+    const colour = (x: number, y: number) => {
+      const [cos, sin] = [Math.cos(pose.headTilt), Math.sin(pose.headTilt)];
+      const [rx, ry] = [pose.headX + x * cos - y * sin, pose.headY + 0.019 + x * sin + y * cos];
+      return [...ctx.getImageData(Math.round((2 - NOSE + rx * SIZE) * M), Math.round((1.5 - ry * SIZE) * M), 1, 1).data].join();
+    };
+    const skull = colour(0, 0);
+    for (const x of [-0.028, -0.022, -0.016, -0.01, -0.004]) for (const y of [0.022, 0.027, 0.032]) expect(colour(x, y), `${x}, ${y}`).toBe(skull);
+  }
+});
+
 describe("a chase", () => {
   it("shows the dog's nose as far behind the cat as the rules say, on its own way past the things, between two steps too", () => {
     for (const gap of [8, 3.2, 0.4]) for (const y of [0, 1.9]) {

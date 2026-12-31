@@ -54,9 +54,10 @@ export function drawDog(ctx: CanvasRenderingContext2D, pose: DogPose, x: number,
   /** The ears stand up, lean back when it runs, and lie flat when it is on its belly. */
   const ears = 0.1 + 0.5 * Math.min(1, Math.max(0, -pose.ear / 1.5)) + 0.9 * pose.flat - 0.7 * pose.headTilt;
   const ear = (x: number, wide: number) => onHead(() => from({ x, y: 0.024 }, ears, () => {
-    ctx.moveTo(-wide, -0.008);
-    ctx.quadraticCurveTo(-wide * 0.9, 0.05, 0.004, 0.092);
-    ctx.quadraticCurveTo(wide * 1.1, 0.045, wide, -0.004);
+    // In the direction of every other shape: where two of opposite directions meet, a fill leaves a hole.
+    ctx.moveTo(wide, -0.004);
+    ctx.quadraticCurveTo(wide * 1.1, 0.045, 0.004, 0.092);
+    ctx.quadraticCurveTo(-wide * 0.9, 0.05, -wide, -0.008);
   }));
 
   fill(FAR, () => { hindLeg(ctx, hindFar); frontLeg(ctx, frontFar); ear(0.006, 0.018); });
@@ -71,7 +72,7 @@ export function drawDog(ctx: CanvasRenderingContext2D, pose: DogPose, x: number,
     tail(ctx, { x: hip.x - 0.035, y: hip.y + 0.028 }, pose.tail);
     // A deep chest, a narrow waist and a long neck.
     limb(ctx, curve([
-      { x: hip.x - 0.012, y: hip.y + 0.004, r: 0.048 }, { ...hip, y: hip.y + 0.006, r: 0.052 }, { ...mid, y: mid.y + 0.016, r: 0.044 },
+      { x: hip.x - 0.012, y: hip.y + 0.004, r: 0.048 }, { ...hip, y: hip.y + 0.006, r: 0.052 }, { ...mid, y: mid.y + 0.011, r: 0.049 },
       { x: chest.x - 0.012, y: chest.y - 0.004, r: 0.07 }, { x: chest.x + 0.012, y: chest.y + 0.006, r: 0.062 }, { ...neck, r: 0.038 }, { ...head, r: 0.036 },
     ], 2));
     hindLeg(ctx, hindNear);
@@ -79,13 +80,15 @@ export function drawDog(ctx: CanvasRenderingContext2D, pose: DogPose, x: number,
     onHead(() => limb(ctx, [{ x: 0.004, y: 0.004, r: 0.036 }, { x: 0.045, y: -0.001, r: 0.022 }, { x: 0.101, y: -0.004, r: 0.0145 }]));
     ear(-0.018, 0.02);
   });
+  /** The breast is against the ground when it lies flat. */
+  const breast = Math.max(0, 1 - 2.5 * pose.flat);
   fill(RUST, () => {
     sock(ctx, hindNear);
     sock(ctx, frontNear);
     // The side of the muzzle, a spot above the eye, and one on the breast.
     onHead(() => limb(ctx, [{ x: 0.03, y: -0.014, r: 0.012 }, { x: 0.086, y: -0.01, r: 0.0085 }]));
     onHead(() => limb(ctx, [{ x: 0.03, y: 0.027, r: 0.0065 }]));
-    limb(ctx, [{ x: chest.x + 0.045, y: chest.y - 0.012, r: 0.022 }, { x: chest.x + 0.054, y: chest.y + 0.014, r: 0.013 }]);
+    limb(ctx, [{ x: chest.x + 0.045, y: chest.y - 0.012, r: 0.022 * breast }, { x: chest.x + 0.054, y: chest.y + 0.014, r: 0.013 * breast }]);
   });
   if (pose.jaw > 0.2) fill(TONGUE, () => onJaw(() => limb(ctx, [{ x: 0.05, y: 0.007, r: 0.008 }, { x: 0.066, y: 0.007, r: 0.009 }, { x: 0.077, y: -0.01, r: 0.009 }])));
   // The light of the moon along its back.
