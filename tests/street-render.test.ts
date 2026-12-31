@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawCat } from "../src/cat/draw";
 import { drawDog } from "../src/dog/draw";
 import { passing } from "../src/dog/path";
-import { barking, NOSE, running, SIZE, solveDog, STRIDE, type DogPose } from "../src/dog/poses";
+import { barking, crawling, LEAP, NOSE, running, SIZE, SKID, solveDog, STRIDE, type DogPose } from "../src/dog/poses";
 import { startChase } from "../src/game/chase";
 import { CAT_WIDTH } from "../src/game/collide";
 import { initialState } from "../src/game/sim";
@@ -161,6 +161,23 @@ describe("the dog's gallop", () => {
       expect((right - left) / M).toBeGreaterThan(0.95);
       expect((right - left) / M).toBeLessThan(1.6); // with its tail and its legs stretched out
     }
+  });
+});
+
+it("the dog can be told from the black cat and from the dark things in every pose", () => {
+  const M = 60; // about as large as on a phone
+  const poses = [running(0), running(1.2), LEAP, SKID, barking(0.1), crawling(0)];
+  poses.forEach((pose, i) => {
+    const canvas = createCanvas(3 * M, 2 * M);
+    const ctx = canvas.getContext("2d");
+    drawDog(ctx as unknown as CanvasRenderingContext2D, pose, 2 * M, 1.5 * M, M);
+    const { data } = ctx.getImageData(0, 0, 3 * M, 2 * M);
+    let [all, bright] = [0, 0];
+    for (let k = 0; k < data.length; k += 4) if (data[k + 3]! > 200) {
+      all++;
+      if (0.3 * data[k]! + 0.6 * data[k + 1]! + 0.1 * data[k + 2]! > 80) bright++;
+    }
+    expect(bright / all, `pose ${i}`).toBeGreaterThan(0.18);
   });
 });
 

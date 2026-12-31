@@ -20,7 +20,7 @@ export interface DogPose {
   headTilt: number;
   /** 0 is a closed mouth, 1 is wide open. */
   jaw: number;
-  /** Where the ear points, in radians: 0 hangs straight down, negative streams behind. */
+  /** How the ears stand: 0 and more is upright, -1.5 leans back as far as they go. */
   ear: number;
   /** Direction of the tail, in radians. */
   tail: number;
