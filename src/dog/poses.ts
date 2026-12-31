@@ -28,6 +28,10 @@ export interface DogPose {
   hindFarX: number; hindFarY: number;
   frontNearX: number; frontNearY: number;
   frontFarX: number; frontFarY: number;
+  /** The whole dog is turned by this many radians around the ground below its middle; positive climbs. */
+  tilt: number;
+  /** 0 is as it is, 1 is pressed flat against the ground. */
+  flat: number;
 }
 
 export interface DogSkeleton {
@@ -43,6 +47,8 @@ export function solveDog(p: DogPose): DogSkeleton {
   const [hip, chest] = [{ x: p.hipX, y: p.hipY }, { x: p.chestX, y: p.chestY }];
   const hind = { x: hip.x, y: hip.y - 0.015 };
   const front = { x: chest.x + 0.01, y: chest.y - 0.025 };
+  // A bent leg of a dog on its belly would reach into the ground.
+  const above = (l: Leg): Leg => ({ ...l, knee: { ...l.knee, y: Math.max(0, l.knee.y) }, ankle: { ...l.ankle, y: Math.max(0, l.ankle.y) } });
   return {
     hip, chest,
     mid: { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 + p.arch },
@@ -52,7 +58,7 @@ export function solveDog(p: DogPose): DogSkeleton {
       leg(hind, { x: p.hindFarX, y: p.hindFarY }, HIND_BONES, 1),
       leg(front, { x: p.frontNearX, y: p.frontNearY }, FRONT_BONES, -1),
       leg(front, { x: p.frontFarX, y: p.frontFarY }, FRONT_BONES, -1),
-    ],
+    ].map(above),
   };
 }
 
@@ -97,6 +103,25 @@ export function running(x: number): DogPose {
     ear: -0.95 + 0.55 * Math.cos(TAU * (cycle - 0.45)), tail: 2.45 + 0.35 * Math.cos(TAU * (cycle - 0.85)),
     hindNearX: hindNear.x, hindNearY: hindNear.y, hindFarX: hindFar.x, hindFarY: hindFar.y,
     frontNearX: frontNear.x, frontNearY: frontNear.y, frontFarX: frontFar.x, frontFarY: frontFar.y,
+    tilt: 0, flat: 0,
+  };
+}
+
+/** In the air, with its legs drawn up and its ears flying. */
+export const LEAP: DogPose = {
+  hipX: -0.14, hipY: 0.225, chestX: 0.13, chestY: 0.24, arch: 0.012, headX: HEAD_X, headY: 0.345, headTilt: 0.05, jaw: 0.3, ear: -1.3, tail: 2.8,
+  hindNearX: -0.2, hindNearY: 0.09, hindFarX: -0.15, hindFarY: 0.1, frontNearX: 0.2, frontNearY: 0.115, frontFarX: 0.25, frontFarY: 0.135,
+  tilt: 0, flat: 0,
+};
+
+/** On its belly, with its nose at `x`: the paws scrabble along the ground. */
+export function crawling(x: number): DogPose {
+  const paddle = (phase: number) => 0.05 * Math.cos(TAU * (x / 0.9 + phase));
+  return {
+    hipX: -0.13, hipY: 0.05, chestX: 0.09, chestY: 0.058, arch: 0, headX: HEAD_X, headY: 0.055, headTilt: 0, jaw: 0, ear: -1.5, tail: 3.1,
+    hindNearX: -0.26 + paddle(0), hindNearY: 0, hindFarX: -0.24 + paddle(0.5), hindFarY: 0,
+    frontNearX: 0.24 + paddle(0.5), frontNearY: 0, frontFarX: 0.26 + paddle(0), frontFarY: 0,
+    tilt: 0, flat: 1,
   };
 }
 
@@ -104,6 +129,7 @@ export function running(x: number): DogPose {
 export const SKID: DogPose = {
   hipX: -0.125, hipY: 0.135, chestX: 0.095, chestY: 0.2, arch: 0.02, headX: 0.15, headY: 0.33, headTilt: 0.15, jaw: 0, ear: 0.7, tail: 2.1,
   hindNearX: 0.02, hindNearY: 0, hindFarX: -0.03, hindFarY: 0, frontNearX: 0.24, frontNearY: 0, frontFarX: 0.2, frontFarY: 0,
+  tilt: 0, flat: 0,
 };
 
 /** When the barks of a round begin, in seconds: two quick ones, then a breath. */
@@ -134,5 +160,6 @@ export function barking(seconds: number): DogPose {
     tail: 2 + 0.38 * Math.sin((TAU * seconds * 3) / ROUND),
     hindNearX: -0.13, hindNearY: 0, hindFarX: -0.08, hindFarY: 0,
     frontNearX: 0.11 + 0.05 * up, frontNearY: 0.055 * up, frontFarX: 0.15 + 0.05 * up, frontFarY: 0.075 * up,
+    tilt: 0, flat: 0,
   };
 }

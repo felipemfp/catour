@@ -47,7 +47,7 @@ Without it the game still runs, and says that the leaderboard is unavailable.
 
 `npm run check` runs the type check, the build and all tests. The game's tests also run before every commit; the leaderboard server's tests are `npm run test:worker`.
 
-The street of the chase is put together from handmade pieces in `src/levels/street.ts`, in an order drawn anew for every run. The dog's rules are in `src/game/chase.ts`, and how the game gets faster in `src/game/pace.ts`.
+The street of the chase is put together from handmade pieces in `src/levels/street.ts`, in an order drawn anew for every run. The dog's rules are in `src/game/chase.ts`, and how the game gets faster in `src/game/pace.ts`. How the dog leaps over things, runs along them or goes flat below them is in `src/dog/path.ts`; it is only a picture, and the rules do not know about it.
 
 A level is one file in `src/levels`, listed in `src/levels/index.ts` (the live site offers it once `drawn` is true), with its limits for the server in `src/shared/levels.ts`. How its place looks is a `Scenery` in `src/render`: near-black is solid, mid-blue is only decoration, and purple can be climbed. `tests/levels.test.ts` finds good runs by itself and checks that a level can be finished, forgives small mistakes and makes both speed and catches worth it.
 

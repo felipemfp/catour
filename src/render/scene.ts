@@ -3,13 +3,14 @@ import { drawCat } from "../cat/draw";
 import { solve } from "../cat/rig";
 import { Tail } from "../cat/tail";
 import { drawDog } from "../dog/draw";
-import { running } from "../dog/poses";
+import { Follower } from "../dog/path";
+import type { DogPose } from "../dog/poses";
 import { CAT_WIDTH, height } from "../game/collide";
 import { vacuumsNow } from "../game/sim";
 import { drawVacuum } from "./apartment";
 import { LaserDot } from "./dot";
 import { Ending } from "./ending";
-import type { Scenery, View } from "./scenery";
+import type { Scenery } from "./scenery";
 import { Sharpness } from "./sharpness";
 import type { Level, SimState } from "../game/types";
 
@@ -24,6 +25,7 @@ export class Scene {
   private cat = new CatAnimator();
   private tail = new Tail();
   private dot = new LaserDot();
+  private dog = new Follower();
   /** The level that was drawn last, and how high it ends. */
   private level: Level | null = null;
   private end = 0;
@@ -39,6 +41,7 @@ export class Scene {
     this.cat = new CatAnimator();
     this.tail.reset();
     this.dot.reset();
+    this.dog = new Follower();
     this.ending = null;
   }
 
@@ -55,11 +58,13 @@ export class Scene {
     let catX = previous.x + (state.x - previous.x) * between;
     let catY = previous.y + (state.y - previous.y) * between;
     const gap = state.dog && (previous.dog ?? state.dog).gap + (state.dog.gap - (previous.dog ?? state.dog).gap) * between;
+    let dog: { x: number; y: number; pose: DogPose } | null = gap === undefined ? null : this.dog.follow(catX - gap, gap, level.solids, this.ending ? 0 : seconds);
     if (state.phase !== "finished" || !state.dog) this.ending = null;
     else {
       this.ending ??= new Ending({ x: catX, y: catY }, catX - gap!, level.solids);
       this.ending.advance(seconds);
       ({ x: catX, y: catY } = this.ending.cat);
+      dog = this.ending.dog;
     }
     const { ending } = this;
     const wanted = Math.max(0, catY - (scenery.headroom ?? HEADROOM));
@@ -82,7 +87,10 @@ export class Scene {
     // A little wider than the screen, because decoration can stick out of its solid.
     const visible = level.solids.filter((o) => o.x < right + 1 && o.x + o.w > left - 1);
     for (const o of visible) scenery.behind(ctx, o, view);
-    if (gap !== undefined) this.drawDog(catX - gap, view);
+    if (dog) { // behind the front of all things, but never inside one
+      drawDog(ctx, dog.pose, px(dog.x), py(dog.y), scale);
+      ending?.drawAround(ctx, view);
+    }
     for (const o of visible) scenery.solid(ctx, o, view);
     const before = vacuumsNow(previous, level);
     vacuumsNow(state, level).forEach((o, i) => {
@@ -103,13 +111,6 @@ export class Scene {
       ctx.lineWidth = 2;
       ctx.strokeRect(px(catX), py(catY + tall), CAT_WIDTH * scale, tall * scale);
     }
-  }
-
-  /** On the ground behind all things, so it never has to go around one. */
-  private drawDog(nose: number, view: View): void {
-    const { x, pose } = this.ending?.dog ?? { x: nose, pose: running(nose) };
-    drawDog(this.ctx, pose, view.px(x), view.py(0), view.scale);
-    this.ending?.drawAround(this.ctx, view);
   }
 
   private fit() {

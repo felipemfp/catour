@@ -1,5 +1,6 @@
 import type { Point, Solid } from "../game/types";
-import { barkAt, barking, barksBy, mix, NOSE, running, SKID, type DogPose } from "../dog/poses";
+import { passing } from "../dog/path";
+import { barkAt, barking, barksBy, mix, NOSE, SKID, type DogPose } from "../dog/poses";
 import type { View } from "./scenery";
 import { WALL_TOP } from "./street";
 
@@ -10,30 +11,30 @@ const CLEARS = 0.25;
 /** The picture comes to rest a little later than the cat. */
 const CAMERA_S = 1.1;
 
-/** The dog comes to a stop within this many metres, */
-const [SHORTEST, FARTHEST] = [0.3, 5.2];
-/** slowing down evenly from a run. A long way takes longer, but never more than so many seconds. */
+/** The dog comes to a stop within this many metres, or it would have to be too fast. */
+const FARTHEST = 7.1;
+/** It slows down evenly from a run. A long way takes longer, but never more than so many seconds. */
 const RUN_SPEED = 6;
-const LONGEST_S = 1.1;
+const LONGEST_S = 1.2;
 /** Before it stands, it skids for so long. */
 const SKID_S = 0.4;
 const BLEND_S = 0.12;
-/** From the nose to the rump. */
+/** What it was doing when it had the cat turns into its last run within this time. */
+const TURN_S = 0.25;
+/** From the nose to the rump, and the room it needs around it to stand. */
 const DOG_LENGTH = NOSE * 1.7;
-/** Things this high hide a standing dog. */
-const HIDES = 1;
+const ROOM = 0.12;
 
-/** Where the dog stops: best a short way on, but not behind something tall. */
+/** The first clear ground on which the dog can stand, at best a short way on. */
 function stopFrom(nose: number, solids: readonly Solid[]): number {
-  const tall = solids.filter((o) => o.y + o.h > 0.4 && o.x < nose + FARTHEST && o.x + o.w > nose - DOG_LENGTH);
-  let [best, least] = [SHORTEST, Infinity];
-  for (let way = SHORTEST; way <= FARTHEST; way += 0.1) {
-    const [from, to] = [nose + way - DOG_LENGTH, nose + way];
-    const hidden = tall.reduce((sum, o) => sum + Math.max(0, Math.min(to, o.x + o.w) - Math.max(from, o.x)) * Math.min(HIDES, o.y + o.h), 0);
-    const cost = hidden + Math.abs(way - 1.2) * 0.08;
-    if (cost < least) [best, least] = [way, cost];
-  }
-  return best;
+  const clear = (way: number) => {
+    const x = nose + way;
+    if (solids.some((o) => o.x < x + ROOM && o.x + o.w > x - DOG_LENGTH - ROOM)) return false;
+    const { y, pose } = passing(x, solids.filter((o) => o.x < x));
+    return y === 0 && pose.flat === 0;
+  };
+  const ways = Array.from({ length: Math.round(FARTHEST * 20) + 1 }, (_, i) => i / 20).filter(clear);
+  return ways.sort((a, b) => Math.abs(a - 1.2) - Math.abs(b - 1.2))[0] ?? 0;
 }
 
 /** From 0 to 1, slowing down evenly. */
@@ -51,10 +52,15 @@ export class Ending {
   private readonly stops: number;
   private readonly gravity: number;
   private readonly push: number;
+  /** What the dog was doing, and the things that it still has to get past. */
+  private readonly before: { y: number; pose: DogPose };
+  private readonly ahead: Solid[];
 
   /** `from` is the bottom left corner of the cat as it was last drawn, `nose` where the dog's nose was. */
   constructor(private from: Point, private nose: number, solids: readonly Solid[]) {
     this.way = stopFrom(nose, solids);
+    this.before = passing(nose, solids);
+    this.ahead = solids.filter((o) => o.x < nose + this.way);
     this.stops = Math.min(LONGEST_S, Math.max(SKID_S, (2 * this.way) / RUN_SPEED));
     // The arc through the start, the highest point and the wall that takes exactly SPRING_S.
     const peak = Math.max(from.y, WALL_TOP) + CLEARS;
@@ -96,12 +102,17 @@ export class Ending {
     return { angle: 4.1 + 0.22 * swing, curl: 0.5 + 0.9 * swing };
   }
 
-  get dog(): { x: number; pose: DogPose } {
+  get dog(): { x: number; y: number; pose: DogPose } {
     const { seconds, stops } = this;
     const x = this.nose + this.way * slowing(seconds / stops);
     const part = (from: number) => Math.min(1, Math.max(0, (seconds - from) / BLEND_S));
-    const skids = mix(running(x), SKID, part(stops - SKID_S));
-    return { x, pose: mix(skids, barking(Math.max(0, seconds - stops)), part(stops - BLEND_S)) };
+    const run = passing(x, this.ahead);
+    const turned = slowing(seconds / TURN_S);
+    const y = this.before.y + (run.y - this.before.y) * turned;
+    // It cannot skid before it is down on the ground.
+    const down = Math.max(0, 1 - y / 0.1) * (1 - run.pose.flat);
+    const skids = mix(mix(this.before.pose, run.pose, turned), SKID, part(stops - SKID_S) * down);
+    return { x, y, pose: mix(skids, barking(Math.max(0, seconds - stops)), part(stops - BLEND_S)) };
   }
 
   /** Dust below the skidding feet, and three short lines before the mouth with every bark. */

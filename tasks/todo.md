@@ -728,6 +728,7 @@ A player asked for it: an endless run with a dog behind the cat, scored on survi
 - [x] Its own top 5, in seconds; the levels and their texts are unchanged
 - [x] The street and the dog are drawn, with an ending in which the cat gets away
 - [x] The dog can be heard
+- [x] The dog goes through nothing: it leaps over things, runs along their tops or goes flat below them
 - [ ] Merged and live
 - [ ] Felipe has played it on a phone and on a PC
 

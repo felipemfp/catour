@@ -14,9 +14,11 @@ const TAG = "#ffd65a";
 const TONGUE = "#ee8f98";
 /** The rig's joints are the centres of the paws. */
 const PAW = 0.021;
+/** How much of its height a dog loses that is pressed flat. */
+const FLATTENS = 0.5;
 
 /**
- * Draws the dog with the ground at `y`, and with its nose at `x` while it runs, in canvas pixels.
+ * Draws the dog with what it stands on at `y`, and with its nose at `x` while it runs, in canvas pixels.
  * Everything of one colour is filled in one go: many small fills take longer.
  */
 export function drawDog(ctx: CanvasRenderingContext2D, pose: DogPose, x: number, y: number, scale: number): void {
@@ -45,7 +47,8 @@ export function drawDog(ctx: CanvasRenderingContext2D, pose: DogPose, x: number,
 
   ctx.save();
   ctx.translate(x - NOSE * scale, y);
-  ctx.scale(scale * SIZE, -scale * SIZE);
+  ctx.scale(scale * SIZE, -scale * SIZE * (1 - FLATTENS * pose.flat));
+  ctx.rotate(pose.tilt);
   ctx.translate(0, PAW);
   fill(FAR, () => { hindLeg(ctx, hindFar); frontLeg(ctx, frontFar); });
   if (pose.jaw > 0.05) fill(DARK, () => onHead(() => {

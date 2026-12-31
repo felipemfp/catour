@@ -2,6 +2,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawCat } from "../src/cat/draw";
 import { drawDog } from "../src/dog/draw";
+import { passing } from "../src/dog/path";
 import { barking, NOSE, running, SIZE, solveDog, STRIDE, type DogPose } from "../src/dog/poses";
 import { startChase } from "../src/game/chase";
 import { CAT_WIDTH } from "../src/game/collide";
@@ -164,21 +165,34 @@ describe("the dog's gallop", () => {
 });
 
 describe("a chase", () => {
-  it("shows the dog's nose as far behind the cat as the rules say, on the ground, between two steps too", () => {
-    const { draw } = watch(street(1));
+  it("shows the dog's nose as far behind the cat as the rules say, on its own way past the things, between two steps too", () => {
     for (const gap of [8, 3.2, 0.4]) for (const y of [0, 1.9]) {
-      const { cat, dog } = draw(at(100, gap, { y }));
+      const { cat, dog } = watch(street(1)).draw(at(100, gap, { y }));
       expect(cat.x - CAT_WIDTH / 2 - dog!.x).toBeCloseTo(gap, 5);
-      expect(dog!.y).toBeCloseTo(0, 5);
+      expect(dog!.y).toBeCloseTo(passing(100 - gap, street(1).solids).y, 5);
     }
-    const between = draw(at(101, 2), FRAME, at(100, 4), 0.25);
+    const between = watch(street(1)).draw(at(101, 2), FRAME, at(100, 4), 0.25);
     expect(between.dog!.x).toBeCloseTo(100.25 - 3.5, 5);
   });
   it("moves the dog's legs with the way it runs and not with the time", () => {
     const { draw } = watch(street(1));
-    const still = draw(at(100, 3)).dog!.pose;
-    expect(draw(at(100, 3), 0.1).dog!.pose).toEqual(still);
-    expect(draw(at(100.4, 3), 0).dog!.pose).not.toEqual(still);
+    const still = draw(at(8, 3)).dog!.pose;
+    expect(draw(at(8, 3), 0.1).dog!.pose).toEqual(still);
+    expect(draw(at(8.4, 3), 0).dog!.pose).not.toEqual(still);
+  });
+  it("lets the dog finish a leap when the cat stops, but not in the pause menu, and forgets it on a restart", () => {
+    const { scene, draw } = watch();
+    const bin = one("bin");
+    const stopped = at(bin.x + 6, 5.4);
+    const { dog } = draw(stopped);
+    expect(dog!.y).toBeGreaterThan(bin.h);
+    for (let i = 0; i < 60; i++) expect(draw(stopped, 0).dog).toEqual(dog);
+    for (let i = 0; i < 40; i++) draw(stopped);
+    const landed = draw(stopped).dog!;
+    expect(landed.y).toBeCloseTo(0, 5);
+    expect(landed.x).toBeGreaterThan(dog!.x + 1);
+    scene.reset();
+    expect(draw(stopped).dog!.x).toBeCloseTo(dog!.x, 5);
   });
   it("leaves more room behind the cat than the other levels, which stay without a dog", () => {
     expect(watch(street(1)).draw(at(100, 3)).across).toBeCloseTo(0.36 + (CAT_WIDTH / 2 * TALL) / 6 / WIDE, 5);
@@ -225,7 +239,7 @@ describe.each(PLACES)("caught %s", (_, before) => {
       // Faster than a sprint, but never from one place to another. The nose had 2 cm to go.
       expect(Math.hypot(now.cat.x - last.cat.x, now.cat.y - last.cat.y), `after ${time} s`).toBeLessThanOrEqual(16 * seconds + 1e-6);
       expect(Math.abs(now.dog!.x - last.dog!.x), `after ${time} s`).toBeLessThanOrEqual(12 * seconds + 0.021);
-      expect(now.dog!.y).toBeCloseTo(0, 5);
+      if (time >= 1.2) expect(now.dog!.y, `after ${time} s`).toBeCloseTo(0, 5);
       if (time >= 0.7) expect(now.cat.y, `after ${time} s`).toBeCloseTo(WALL_TOP, 5);
       last = now;
     }
@@ -262,7 +276,8 @@ describe.each(PLACES)("caught %s", (_, before) => {
       time += seconds;
       if (scene.barks) begun = time;
       if (scene.barks) opened.push(time);
-      if (jaw > 0.3 && last <= 0.3) expect(time - begun, `mouth open after ${time} s`).toBeLessThanOrEqual(0.15);
+      // It pants while it runs, but never this wide.
+      if (jaw > 0.6 && last <= 0.6) expect(time - begun, `mouth open after ${time} s`).toBeLessThanOrEqual(0.15);
       last = jaw;
     }
     // Two barks in every 1.1 seconds, the first before the finish screen covers them.
@@ -291,14 +306,13 @@ it("the dog keeps its feet on the ground or above it while it stops and barks", 
   for (let i = 0; i < 100; i++) for (const { toe, tip } of solveDog(draw(caught(before)).dog!.pose).legs) expect(Math.min(toe.y, tip.y) * SIZE).toBeGreaterThan(-0.02);
 });
 
-it("the dog comes to a stop where it can be seen, if there is such a place within reach", () => {
+it("the dog comes to a stop where it can be seen", () => {
   const length = NOSE * 1.7;
   for (const o of things) for (let x = o.x - 0.5; x < o.x + o.w; x += 0.5) {
     const ending = new Ending({ x, y: o.y > 0 ? 0 : o.h }, x, things);
     ending.advance(1.3);
     const { dog } = ending;
     const hidden = things.filter((t) => t.y + t.h > 1).reduce((sum, t) => sum + Math.max(0, Math.min(dog.x, t.x + t.w) - Math.max(dog.x - length, t.x)), 0);
-    // From the front end of a lorry, 5 metres long, the way is too long. Then a part of the dog has to do.
-    if (o.look !== "lorry" || x > o.x + 1.2) expect(hidden, `caught at the ${o.look}, ${(x - o.x).toFixed(1)} m along`).toBeLessThan(0.25);
+    expect(hidden, `caught at the ${o.look}, ${(x - o.x).toFixed(1)} m along`).toBeLessThan(0.25);
   }
 });
