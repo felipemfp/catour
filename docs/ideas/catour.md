@@ -11,7 +11,7 @@ How might we make a tiny browser game where moving like a cat feels so good that
 
 A black cat silhouette chases a laser dot through a dark apartment at 3 a.m. It takes the flow of Vector and turns the chase around: the cat is the hunter. The dot traces a good route, so it teaches the level without a tutorial, and it pulls away when the cat loses momentum.
 
-The cat never dies. A bad landing becomes a mid-air twist and a stumble that costs speed. Every run reaches the end of the level, so every run earns a score.
+The cat never dies. A bad landing becomes a mid-air twist and a stumble that costs speed. Every run reaches the end of the level, so every run earns a score. Only the dog chase, added later, ends when the dog catches up: the cat gets away unharmed, and the score is how long that took.
 
 The cat runs automatically. Four moves work the same way on both devices:
 
@@ -66,7 +66,7 @@ If the weekend or two runs short, cut apartment detail first. Do not cut animati
 ## Not Doing (and Why)
 
 - **More levels in the MVP:** they come later, each handcrafted. The first must prove the movement.
-- **Endless or generated levels:** flow comes from handcrafted spacing.
+- **Generated levels:** flow comes from handcrafted spacing. The dog chase is endless, but made of handcrafted pieces in a shuffled order.
 - **Accounts or logins:** three initials are enough for friends. Two people can share the same initials.
 - **Serious anti-cheat:** the browser reports the score, so a determined player can fake one. The server rejects impossible scores, and that is enough among friends.
 - **Friends' cats and ghost races:** a strong second release, once running is fun.

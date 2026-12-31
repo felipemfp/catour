@@ -8,7 +8,7 @@ const EYE = "#ffd65a";
 /** Radius of a paw. Joints are paw centres, so the cat is drawn this much higher. */
 const PAW = 0.015;
 
-interface Blob extends Point { r: number }
+export interface Blob extends Point { r: number }
 
 /** Draws the cat with `x`, `y` (canvas pixels) at the bottom middle of its collision box. */
 export function drawCat(
@@ -95,13 +95,13 @@ function chain(ctx: CanvasRenderingContext2D, blobs: Blob[]): void {
   }
 }
 
-/** A smooth curve through the given circles. */
-function curve(blobs: Blob[]): Blob[] {
+/** A smooth curve through the given circles, with this many steps from one to the next. */
+export function curve(blobs: Blob[], steps = 5): Blob[] {
   const out: Blob[] = [];
   const at = (i: number) => blobs[Math.min(blobs.length - 1, Math.max(0, i))]!;
   for (let i = 0; i < blobs.length - 1; i++) {
-    for (let k = 0; k < 5; k++) {
-      const t = k / 5;
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
       const mix = (key: "x" | "y" | "r") => {
         const [p0, p1, p2, p3] = [at(i - 1)[key], at(i)[key], at(i + 1)[key], at(i + 2)[key]];
         return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t

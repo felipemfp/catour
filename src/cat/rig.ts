@@ -110,7 +110,7 @@ function heel(root: Point, want: Point, bend: 1 | -1): number {
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 /** `bend` is 1 for a knee, which points forward, and -1 for an elbow, which points back. */
-function leg(root: Point, want: Point, bones: readonly [number, number, number], bend: 1 | -1): Leg {
+export function leg(root: Point, want: Point, bones: readonly [number, number, number], bend: 1 | -1): Leg {
   const [upper, lower, foot] = bones;
   // Close to the body the direction to the foot spins quickly, so treat it as further down.
   const lean = Math.atan2(Math.max(MIN_DROP, root.y - want.y), root.x - want.x) + heel(root, want, bend);

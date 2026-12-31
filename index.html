@@ -100,6 +100,12 @@
       #timer {
         display: flex;
         font-size: 1.5rem;
+      }
+      /* Room for 100.00, or the dog's distance would move while it is being read. */
+      body[data-playing="chase"] #timer {
+        min-width: 3.6em;
+      }
+      :is(#timer, #gap) {
         span {
           width: 0.66em; /* the widest digit */
           text-align: center;
@@ -120,6 +126,26 @@
         border-radius: 50%;
         background: #ff2b3d;
         box-shadow: 0 0 0.5rem #ff2b3d;
+      }
+      #dog {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin: 0 -0.5rem; /* the coloured box reaches into the gaps beside it */
+        padding: 0 0.5rem;
+        border-radius: 0.5rem;
+        font-size: 1.5rem;
+        white-space: nowrap;
+        &.near {
+          background: #d8344f;
+        }
+        > span,
+        #gap {
+          display: flex;
+        }
+        > span {
+          gap: 0.2em;
+        }
       }
       #mute {
         margin-left: auto;
@@ -200,7 +226,9 @@
           display: none;
         }
       }
-      body[data-playing="run"] #skip,
+      body:not([data-playing="training"]) #skip,
+      body:not([data-playing="chase"]) #dog,
+      body[data-playing="chase"] #catch-count,
       body[data-playing="training"] :is(#timer, #run, #restart),
       body:has(#menu[open]) :is(#hud, #lesson) {
         display: none;
@@ -233,6 +261,12 @@
         }
         #lesson.waits #lesson-title {
           font-size: 1.25rem !important;
+        }
+        /* There the time and the dog's distance are beside the buttons. */
+        body[data-playing="chase"] #lesson {
+          top: calc(4.25rem + env(safe-area-inset-top));
+          left: 0;
+          right: 0;
         }
       }
       #lesson.waits {
@@ -339,15 +373,22 @@
           white-space: nowrap;
           font-size: 0.95rem;
         }
-        #menu-main {
+        :is(#menu-main, #menu-chase) {
           border-color: #d8344f;
           background: #d8344f;
           font-size: 1.25rem;
+          line-height: 1.15;
+        }
+        small {
+          display: block;
+          font-size: 0.75rem;
+          line-height: 1.2;
         }
       }
       /* Side by side; alone, each takes the whole row. */
       #menu[data-mode="pause"] #menu-main,
       #menu[data-mode="pause"] #menu-quit:has(+ [hidden]),
+      #menu-chase:not([hidden]) ~ #menu-train,
       #menu:not([data-mode="pause"]) #menu-full:has(+ [hidden]),
       #menu-full[hidden] + #menu-install {
         grid-column: 1 / -1;
@@ -355,8 +396,20 @@
       #menu[data-mode="pause"] :is(#menu-install, #menu-home) {
         display: none;
       }
+      /* Four rows of buttons need the room. */
+      @media (max-height: 360px) {
+        #menu[data-mode="start"] #menu-title {
+          font-size: 2.5rem;
+        }
+        #menu-text {
+          line-height: 1.2;
+        }
+        #menu-actions {
+          margin-top: 0.5rem;
+        }
+      }
       /* A phone's browser with its bars open. */
-      @media (max-height: 310px) {
+      @media (max-height: 325px) {
         #menu-actions {
           gap: 0.35rem;
           margin-top: 0.4rem;
@@ -564,6 +617,10 @@
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
       }
+      /* "Caught after 123.45 s" is longer than any points. */
+      body[data-playing="chase"] #finish-score {
+        font-size: clamp(1.5rem, 4vw, 3rem);
+      }
       #rotate {
         display: none;
         padding: 2rem;
@@ -622,6 +679,14 @@
     <div id="hud">
       <span id="timer">0.00</span>
       <span id="catch-count"><span class="dot"></span><span id="catches" aria-label="Catches">0</span></span>
+      <span id="dog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6.5 10 5 2l5 4.5h4L19 2l-1.5 8" />
+          <path d="M6.5 10c-.3 3.2 1.7 4.3 2.3 6.8.6 2.6 1.5 4.2 3.2 4.2s2.6-1.6 3.2-4.2c.6-2.5 2.6-3.6 2.3-6.8" />
+          <path d="M9.5 10.5v.5M14.5 10.5v.5M11 17.5h2l-1 1z" />
+        </svg>
+        <span><span id="gap" aria-label="Metres to the dog"></span> m</span>
+      </span>
       <span id="run"></span>
       <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -644,7 +709,7 @@
     <div id="finish" hidden>
       <div id="finish-summary">
         <div id="finish-score"></div>
-        <div><span id="finish-time"></span> · <span id="finish-catches"></span></div>
+        <div id="finish-details"><span id="finish-time"></span> · <span id="finish-catches"></span></div>
         <div id="finish-runs"></div>
         <div id="finish-actions">
           <button id="finish-next" type="button"><span></span> <kbd>N</kbd></button>
@@ -674,6 +739,7 @@
           <p id="menu-text"></p>
           <div id="menu-actions">
             <button id="menu-main" type="button" autofocus>Play</button>
+            <button id="menu-chase" type="button">Chase <small>Outrun the dog</small></button>
             <button id="menu-restart" type="button">Restart</button>
             <button id="menu-train" type="button">Training</button>
             <button id="menu-effects" type="button">Effects: on</button>

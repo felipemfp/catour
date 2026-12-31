@@ -1,11 +1,12 @@
 import type { SimState } from "../game/types";
 import { fetchScores, newRunId, submitRun } from "../net/leaderboard";
-import { score } from "../shared/score";
+import { rulesOf } from "../shared/levels";
+import { score, scoreOf } from "../shared/score";
 import { recall, remember } from "../storage";
 import { formatTime, timeMs } from "./hud";
 import { Initials } from "./initials";
 import { usesTouch } from "./moves";
-import { Results } from "./results";
+import { inSeconds, Results } from "./results";
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -15,10 +16,11 @@ const GUARD_MS = 400;
 const LAST_INITIALS = "catour.initials";
 
 /** What the finish screen says about a run. */
-export function summary({ tick, dot }: SimState, run: number) {
+export function summary(state: SimState, run: number) {
+  const { dot } = state;
   return {
-    points: `${score(timeMs(tick), dot.catches)} points`,
-    time: `${formatTime(tick)} s`,
+    points: `${score(timeMs(state), dot.catches)} points`,
+    time: `${formatTime(state)} s`,
     catches: count(dot.catches, "catch", "catches"),
     runs: `${count(run, "run", "runs")} this session`,
   };
@@ -35,6 +37,8 @@ export class FinishScreen {
 
   /** The level of the run on the screen. */
   private levelId = "";
+  /** It was a chase, where only the time counts. */
+  private survival = false;
 
   /** `onRestart` also comes from a tap anywhere beside the buttons. */
   constructor(onRestart: () => void, private onNext: () => void, onMenu: () => void) {
@@ -88,8 +92,11 @@ export class FinishScreen {
   /** `next` is what the button for going on says; without it there is none. */
   show(state: SimState, run: number, levelId: string, levelName: string, next: string | null): void {
     this.levelId = levelId;
+    const rules = rulesOf(levelId)!;
+    this.survival = rules.survival === true;
     const { points, time, catches, runs } = summary(state, run);
-    find("finish-score").textContent = points;
+    find("finish-score").textContent = this.survival ? `Caught after ${time}` : points;
+    find("finish-details").hidden = this.survival;
     find("finish-time").textContent = time;
     find("finish-catches").textContent = catches;
     find("finish-runs").textContent = `${levelName} · ${runs}`;
@@ -98,9 +105,10 @@ export class FinishScreen {
     this.root.hidden = false;
     this.initials = new Initials(recall(LAST_INITIALS) ?? "");
     this.changedAt = performance.now();
-    const ms = timeMs(state.tick);
+    const ms = timeMs(state);
+    const { catches: caught } = state.dot;
     void this.results.start({
-      runId: newRunId(), timeMs: ms, catches: state.dot.catches, score: score(ms, state.dot.catches),
+      runId: newRunId(), timeMs: ms, catches: caught, score: scoreOf(rules, ms, caught), survival: this.survival,
     });
   }
 
@@ -159,7 +167,7 @@ export class FinishScreen {
       ...(scores ?? []).map((entry, i) => {
         const row = document.createElement("li");
         row.className = i === mine ? "mine" : "";
-        for (const text of [`${i + 1}`, entry.initials, `${entry.score}`]) {
+        for (const text of [`${i + 1}`, entry.initials, this.survival ? inSeconds(entry.score) : `${entry.score}`]) {
           const cell = document.createElement("span");
           cell.textContent = text;
           row.append(cell);

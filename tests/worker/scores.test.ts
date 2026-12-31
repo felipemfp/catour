@@ -147,3 +147,21 @@ describe("invalid input gets a 400 and is not stored", () => {
     expect((await post(run(timeMs, { catches }))).status).toBe(200);
   });
 });
+
+describe("the chase", () => {
+  it("ranks the longest first, apart from the levels", async () => {
+    for (const [initials, timeMs] of [["AAA", 50_000], ["BBB", 200_000], ["CCC", 90_000]] as const) await post(run(timeMs, { initials }), "chase-1");
+    const { scores } = await answer(await get("chase-1"));
+    expect(scores.map((s) => [s.initials, s.score])).toEqual([["BBB", 20_000], ["CCC", 9000], ["AAA", 5000]]);
+    expect(await names()).toBe("");
+  });
+  it("accepts the shortest one there can be", async () => {
+    // The quickest catch that a search over many streets and keys found.
+    expect((await post(run(3210), "chase-1")).status).toBe(200);
+  });
+  it.each([
+    ["shorter than the dog needs", run(2000)],
+    ["longer than any chase", run(600_001)],
+    ["with a catch, where there is no dot", run(60_000, { catches: 1 })],
+  ])("refuses a run %s", async (_, body) => expect((await post(body, "chase-1")).status).toBe(400));
+});

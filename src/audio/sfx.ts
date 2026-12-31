@@ -6,12 +6,15 @@ import { Music, TUNES } from "./music";
 import { playVoices, synthesize } from "./synth";
 
 /** A stumble is running into something; a fall is a missed jump. */
-export type Sound = "leap" | "land" | "stumble" | "fall" | "catch" | "finish";
+export type Sound = "leap" | "land" | "stumble" | "fall" | "catch" | "finish" | "bark";
 
 /** Recordings of real cats. Where they come from is in cat/README.md. */
 const CRIES: Partial<Record<Sound, string>> = { stumble: bump, fall };
 /** Loud enough to stand out from the music. */
 const CRY_VOLUME = 0.8;
+
+/** The dog barks each time it gets closer than one of these, in metres. */
+const BARKS = [5, 3, 1.5];
 
 /** The sounds of one step of the run. */
 export function soundsFor(before: SimState, after: SimState): Sound[] {
@@ -22,7 +25,8 @@ export function soundsFor(before: SimState, after: SimState): Sound[] {
   if (before.phase === "air" && (after.phase === "run" || after.phase === "ride")) sounds.push("land");
   if (entered && after.phase === "stumble") sounds.push(before.phase === "twist" ? "fall" : "stumble");
   if (after.dot.catches > before.dot.catches) sounds.push("catch");
-  if (entered && after.phase === "finished") sounds.push("finish");
+  if (entered && after.phase === "finished") sounds.push(after.dog ? "leap" : "finish"); // from the dog, onto the wall
+  else if (BARKS.some((at) => before.dog && after.dog && before.dog.gap >= at && after.dog.gap < at)) sounds.push("bark");
   return sounds;
 }
 

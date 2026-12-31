@@ -1,48 +1,64 @@
 import { type Kind, Sounds, soundsFor } from "./audio/sfx";
+import { chase, startChase } from "./game/chase";
 import { RunClock } from "./game/clock";
-import { Coach } from "./game/coach";
+import { Coach, type Tip } from "./game/coach";
+import { ticksAt } from "./game/pace";
 import { initialState, step } from "./game/sim";
 import type { Level, Move } from "./game/types";
 import { listenToKeyboard } from "./input/keyboard";
 import { listenToSwipes } from "./input/swipe";
 import { offered } from "./levels";
 import { graybox } from "./levels/graybox";
+import { street } from "./levels/street";
 import { training } from "./levels/training";
 import { indoors } from "./render/apartment";
 import { Scene } from "./render/scene";
 import { Sharpness } from "./render/sharpness";
+import { onTheStreet } from "./render/street";
 import { recall, remember } from "./storage";
 import { paintPastEdges } from "./ui/edges";
 import { FinishScreen } from "./ui/finish";
 import { FpsReadout } from "./ui/fps";
-import { Hud } from "./ui/hud";
+import { Hud, timeMs } from "./ui/hud";
 import { LessonCard } from "./ui/lesson";
-import { Menu } from "./ui/menu";
+import { CHASE_RULE, Menu } from "./ui/menu";
 
 const TRAINED = "catour.trained";
 /** The id of the level that was played last. */
 const LAST_LEVEL = "catour.level";
 /** How long the cat sits at the end of the training before the menu comes. */
 const TRAINED_MS = 1500;
+/** The id of every chase, whatever its street. */
+const CHASE = "chase-1";
+/** How long the ending of a chase plays before the finish screen comes, in seconds. */
+const CAUGHT_S = 1.5;
+/** For the first chase of a visit. */
+const CHASE_TIP: Tip = { from: 0, to: Infinity, text: CHASE_RULE };
+const CHASE_TIP_MS = 4500;
 
 paintPastEdges();
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const query = new URLSearchParams(location.search);
 const asked = query.get("level");
 const choices = offered(location.hostname);
-/** `?level=` with the id of a level plays only that one, `graybox` being the old test level; `?box` shows the collision box; `?fps` measures the frames. */
+/** `?level=` with the id of a level plays only that one, `graybox` being the old test level and `chase-1` the chase; `?box` shows the collision box; `?fps` measures the frames. */
 const only: Level | null = asked === graybox.id ? graybox : choices.find((c) => c.level.id === asked)?.level ?? null;
+const onlyChase = asked === CHASE;
+const onlyOne = only !== null || onlyChase;
 let chosen = Math.max(0, choices.findIndex((c) => c.level.id === recall(LAST_LEVEL)));
 const main = (): Level => only ?? choices[chosen]!.level;
 const choiceOf = (of: Level) => choices.find((c) => c.level === of);
 /** One for the whole visit: the next level is drawn by the same machine. */
 const sharpness = new Sharpness();
-const newScene = (of: Level) =>
-  new Scene(canvas, choiceOf(of)?.scenery ?? indoors([{ name: "living room", from: 0 }]), query.has("box"), sharpness);
+const livingRoom = indoors([{ name: "living room", from: 0 }]);
+const sceneryOf = (of: Level) => (of.id === CHASE ? onTheStreet : choiceOf(of)?.scenery ?? livingRoom);
+const newScene = (of: Level) => new Scene(canvas, sceneryOf(of), query.has("box"), sharpness);
 const fps = query.has("fps") ? new FpsReadout(canvas) : null;
 /** Matches the media query in index.html that shows the "rotate your phone" screen. */
 const heldUpright = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
 
+/** Whether the next real run is a chase. */
+let chasing = onlyChase;
 let level = main();
 let scene = newScene(level);
 /** Leads through the training; null in a real run. */
@@ -51,15 +67,17 @@ let clock = new RunClock();
 let previous = initialState();
 let state = previous;
 let pending: Move[] = [];
-/** How many runs of each level there were on this visit. */
-const runs = new Map<Level, number>();
-const runNumber = () => runs.get(level) ?? 0;
+/** How many runs of each level there were on this visit, by its id: every chase has a street of its own. */
+const runs = new Map<string, number>();
+const runNumber = () => runs.get(level.id) ?? 0;
 function countRun(): void {
-  runs.set(level, runNumber() + 1);
+  runs.set(level.id, runNumber() + 1);
   hud.showRun(runNumber());
 }
 let lastFrame = 0;
 let finishedAt = 0;
+/** How many seconds of the ending of a chase were shown. */
+let ending = 0;
 
 const sounds = new Sounds();
 const lesson = new LessonCard();
@@ -74,13 +92,15 @@ function markTrained(): void {
 
 /** Puts the cat at the beginning of the training, or of a real run. */
 function begin(trains: boolean): void {
-  const next = trains ? training : main();
+  const flees = chasing && !trains;
+  const next = trains ? training : flees ? street(Math.floor(Math.random() * 2 ** 32)) : main();
   if (next !== level) scene = newScene(next);
   level = next;
   coach = trains ? new Coach(training.lessons) : null;
-  document.body.dataset.playing = trains ? "training" : "run";
-  clock = new RunClock();
-  previous = state = initialState();
+  document.body.dataset.playing = trains ? "training" : flees ? "chase" : "run";
+  clock = flees ? new RunClock(ticksAt) : new RunClock();
+  previous = state = flees ? startChase() : initialState();
+  ending = 0;
   pending = [];
   scene.reset();
   fps?.restart();
@@ -95,7 +115,18 @@ function startRun(): void {
 }
 
 function play(): void {
-  if (trained && !only && choices.length > 1) return menu.openLevels(chosen);
+  chasing = onlyChase;
+  if (trained && !onlyOne && choices.length > 1) return menu.openLevels(chosen);
+  setOff();
+}
+
+function playChase(): void {
+  chasing = true;
+  setOff();
+}
+
+/** Somebody new gets the training first. */
+function setOff(): void {
   menu.leave();
   if (trained || only === graybox) startRun();
   else begin(true);
@@ -110,6 +141,7 @@ function choose(index: number): void {
 function restart(): void {
   if (menu.isPause) menu.close();
   if (waiting() || finish.busy) return;
+  if (isEnding()) return showFinish();
   menu.goFullscreen();
   begin(coach !== null);
   if (!coach) countRun();
@@ -117,7 +149,7 @@ function restart(): void {
 
 /** What comes after the level that was played: another one, or the choice of all of them after the last. */
 function nextName(): string | null {
-  if (only || choices.length < 2) return null;
+  if (chasing || onlyOne || choices.length < 2) return null;
   const next = choices[chosen + 1];
   return next ? `Next: ${next.name}` : "Choose a level";
 }
@@ -138,16 +170,27 @@ function skipTraining(): void {
   startRun();
 }
 
+function train(): void {
+  if (isEnding()) return showFinish();
+  begin(true);
+}
+
 function openStart(): void {
   if (finish.busy) return;
+  if (isEnding()) {
+    menu.close();
+    return showFinish();
+  }
+  chasing = onlyChase;
   begin(false);
   menu.open("start");
 }
 
 function pause(): void {
-  if (menu.isOpen || finish.isOpen || state.phase === "finished") return;
+  // The ending of a chase can be paused as well.
+  if (menu.isOpen || finish.isOpen || (state.phase === "finished" && !state.dog)) return;
   sounds.hush();
-  menu.open("pause");
+  menu.open("pause", state.dog !== undefined);
 }
 
 function toggleMute(): void {
@@ -181,16 +224,24 @@ function advance(target: number): void {
       return;
     }
     previous = state;
-    state = step(state, moves, level);
+    state = (state.dog ? chase : step)(state, moves, level);
     pending = [];
     for (const sound of soundsFor(previous, state)) sounds.play(sound);
     if (state.phase === "finished") {
       previous = state;
       finishedAt = performance.now();
       if (coach) markTrained();
-      else finish.show(state, runNumber(), level.id, choiceOf(level)?.name ?? "Test level", nextName());
+      else if (!state.dog) showFinish();
     }
   }
+}
+
+/** The dog has the cat, but the finish screen is not there yet. Leaving now would lose a run for the top 5. */
+const isEnding = () => state.dog !== undefined && state.phase === "finished" && !finish.isOpen;
+
+function showFinish(): void {
+  const name = state.dog ? "Chase" : choiceOf(level)?.name ?? "Test level";
+  finish.show(state, runNumber(), level.id, name, nextName());
 }
 
 function frame(now: number): void {
@@ -217,9 +268,13 @@ function frame(now: number): void {
   if (coach) {
     const { x } = state;
     lesson.show(coach.waiting(state) ?? training.tips.find((tip) => x >= tip.from && x < tip.to) ?? null);
-    if (!running && began - finishedAt > TRAINED_MS) menu.open("trained");
+    if (!running && began - finishedAt > TRAINED_MS) menu.open("trained", chasing);
   }
+  if (state.dog) lesson.show(running && runNumber() === 1 && timeMs(state) < CHASE_TIP_MS ? CHASE_TIP : null);
+  // Counted in frames, so that it waits in the pause menu and while the page is hidden.
+  if (isEnding() && (ending += seconds) >= CAUGHT_S) showFinish();
   scene.draw(level, previous, state, Math.max(0, clock.exactTick - target), seconds);
+  if (scene.barks && isEnding()) sounds.play("bark");
   hud.update(state);
   if (!running) return sharpness.pause();
   sharpness.frame(now);
@@ -234,7 +289,7 @@ const hud = new Hud({
   onPause: () => (menu.isPause ? menu.close() : pause()),
   onSkip: skipTraining,
 });
-const menu = new Menu({ play, choose, resume: () => {}, restart, train: () => begin(true), quit: openStart, toggleSound }, choices);
+const menu = new Menu({ play, chase: playChase, choose, resume: () => {}, restart, train, quit: openStart, toggleSound }, choices, !onlyOne);
 const finish = new FinishScreen(restart, goOn, openStart);
 showSound();
 listenToKeyboard(onMove);

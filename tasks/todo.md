@@ -715,3 +715,21 @@ A player asked for it: after a finish, the next level was three presses away.
 - [ ] Felipe has seen it on a phone
 
 **Files:** `src/ui/finish.ts`, `src/play.ts`, `index.html`
+
+### Task 35: The dog chase
+
+A player asked for it: an endless run with a dog behind the cat, scored on survival time.
+
+**Acceptance criteria:**
+- [x] A street of handmade pieces, shuffled anew for every run; harder pieces first, then a faster game
+- [x] The dog gains only on mistakes and falls back when the cat sprints; its first touch ends the run
+- [x] Chase has its own button beside Play, by touch, mouse and arrow keys; the start menu fits without scrolling from 568x300 up
+- [x] The time and the dog's distance are on the screen; the time shown is the one that is saved
+- [x] Its own top 5, in seconds; the levels and their texts are unchanged
+- [x] The street and the dog are drawn, with an ending in which the cat gets away
+- [x] The dog can be heard
+- [x] The dog goes through nothing: it leaps over things, runs along their tops or goes flat below them
+- [ ] Merged and live
+- [ ] Felipe has played it on a phone and on a PC
+
+**Files:** `src/game/chase.ts`, `src/game/pace.ts`, `src/levels/street.ts`, `src/render/street.ts`, `src/render/ending.ts`, `src/dog/`, `src/play.ts`, `src/ui/`, `index.html`

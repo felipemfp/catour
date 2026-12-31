@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { initialState } from "../src/game/sim";
-import { score } from "../src/shared/score";
+import { rulesOf } from "../src/shared/levels";
+import { score, scoreOf } from "../src/shared/score";
 import { summary } from "../src/ui/finish";
 
 it.each([
@@ -26,4 +27,13 @@ it("the finish screen counts catches and runs", () => {
   const end = (catches: number) => ({ ...initialState(), tick: 7200, dot: { lead: 12, catches } });
   expect(summary(end(3), 2)).toEqual({ points: "6600 points", time: "60.00 s", catches: "3 catches", runs: "2 runs this session" });
   expect(summary(end(1), 1)).toEqual({ points: "6200 points", time: "60.00 s", catches: "1 catch", runs: "1 run this session" });
+});
+
+it("in a chase, longer is better, by the hundredth of a second", () => {
+  const { chase, apartment } = { chase: rulesOf("chase-1")!, apartment: rulesOf("apartment-1")! };
+  expect(scoreOf(chase, 83_429, 0)).toBe(8342);
+  expect(scoreOf(chase, 83_430, 0)).toBe(8343);
+  expect(scoreOf(chase, 300_000, 0)).toBeGreaterThan(scoreOf(chase, 200_000, 0));
+  expect(scoreOf(apartment, 60_000, 3)).toBe(6600);
+  expect(rulesOf("nowhere")).toBeUndefined();
 });

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ticksAt } from "../src/game/pace";
 import { FpsReadout, FrameMeter, tellFreezes } from "../src/ui/fps";
 
 const still = { tick: 0, x: 0 };
@@ -61,6 +62,12 @@ describe("freezes", () => {
       { from: 5100, to: 5400, at: 0.1, x: 1, game: 3 },
       { from: 90_000, to: 90_150, at: 0.4, x: 8, game: 4 },
     ]);
+  });
+  it("in a chase, which gets faster, still says the time on the screen", () => {
+    const meter = new FrameMeter();
+    meter.frame(0, 2, { tick: ticksAt(150), x: 1100, dog: { gap: 4 } });
+    meter.frame(300, 2, { tick: ticksAt(150.1), x: 1101, dog: { gap: 4 } });
+    expect(meter.summary().freezes[0]!.at).toBeCloseTo(150, 1);
   });
   const freeze = (at: number, ms: number, game = 2) => ({ from: at * 1000, to: at * 1000 + ms, at, x: at * 6, game });
 

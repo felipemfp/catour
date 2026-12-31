@@ -2,7 +2,7 @@
 
 Cat + Parkour. Play it at [catour.felipemfp.dev](https://catour.felipemfp.dev).
 
-A cat chases a laser dot at 3 a.m. The run is scored on time and catches, and the best 5 runs of each level go on its leaderboard. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs and what froze it, or `?level=` with a level's id to open only that one (`graybox` is the old test level). The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
+A cat chases a laser dot at 3 a.m. The run is scored on time and catches, and the best 5 runs of each level go on its leaderboard. In the chase it is the other way round: a dog is after the cat, and only the time it gets away counts. Add `?view=cat` to the address to see the cat alone in any pose, `?box` to see its collision box, `?fps` to measure how smoothly it runs and what froze it, or `?level=` with a level's id to open only that one (`chase-1` is the chase, `graybox` the old test level). The idea is in [docs/ideas/catour.md](docs/ideas/catour.md) and the plan in [tasks/plan.md](tasks/plan.md).
 
 ## Play
 
@@ -17,7 +17,9 @@ A cat chases a laser dot at 3 a.m. The run is scored on time and catches, and th
 
 Play asks which level to run: the apartment, the rooftops, the stairwell, the corner shop or the flat next door. In the flat next door, green lights mark robot vacuums: get on one, then leap and slip to stay on.
 
-The very first Play starts a short training, which can be skipped and is always in the menu. It has no leaderboard.
+**Chase** is a street without an end, and a new one every run. The dog comes closer whenever the cat stumbles, brakes or slips for nothing, and falls back a little when it sprints. After 90 seconds everything slowly gets faster. The number beside the dog's head is how many metres it is behind; at 0 the run is over, and the cat gets away unharmed. The longest times make the top 5.
+
+The very first Play or Chase starts a short training, which can be skipped and is always in the menu. It has no leaderboard.
 
 P or Escape pauses, R or the Restart button starts over, N goes on to the next level after a finish, and M or the speaker button mutes. The menu turns effects and music on and off separately. Phones play in landscape.
 
@@ -44,6 +46,8 @@ npm run dev
 Without it the game still runs, and says that the leaderboard is unavailable.
 
 `npm run check` runs the type check, the build and all tests. The game's tests also run before every commit; the leaderboard server's tests are `npm run test:worker`.
+
+The street of the chase is put together from handmade pieces in `src/levels/street.ts`, in an order drawn anew for every run. The dog's rules are in `src/game/chase.ts`, and how the game gets faster in `src/game/pace.ts`. How the dog leaps over things, runs along them or goes flat below them is in `src/dog/path.ts`; it is only a picture, and the rules do not know about it.
 
 A level is one file in `src/levels`, listed in `src/levels/index.ts` (the live site offers it once `drawn` is true), with its limits for the server in `src/shared/levels.ts`. How its place looks is a `Scenery` in `src/render`: near-black is solid, mid-blue is only decoration, and purple can be climbed. `tests/levels.test.ts` finds good runs by itself and checks that a level can be finished, forgives small mistakes and makes both speed and catches worth it.
 

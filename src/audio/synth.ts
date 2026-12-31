@@ -42,6 +42,12 @@ const VOICES: Record<Sound, Voice[]> = {
     { wave: "triangle", from: 784, to: 784, at: 0.22, length: 0.2, loud: 0.3 },
     { wave: "triangle", from: 1047, to: 1047, at: 0.33, length: 0.6, loud: 0.35 },
   ],
+  // A hoarse voice that drops quickly, and a breath on top.
+  bark: [
+    { wave: "sawtooth", from: 430, to: 194, length: 0.15, loud: 0.5, dull: 1400 },
+    { wave: "square", from: 654, to: 258, length: 0.09, loud: 0.16, dull: 1400 },
+    { wave: "noise", from: 2600, to: 500, length: 0.09, loud: 0.3 },
+  ],
 };
 
 /** A start or stop faster than this is heard as a click. */
